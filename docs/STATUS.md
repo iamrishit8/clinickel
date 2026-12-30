@@ -1,0 +1,210 @@
+# Status
+
+Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]` active, `[x]` done, `[!]` blocked.
+
+## Phase 0: Foundation
+
+- [x] 0.1 Repo, workspaces, strict TypeScript, lint with module-boundary rules, formatting, git hooks, all documents in 5.4
+- [x] 0.2 Autopilot runner, tested on a dummy package, including the usage-limit retry path
+- [ ] 0.3 Server skeleton: configuration, errors, structured logs with personal data removed, health checks, cloud and hub modes
+- [ ] 0.4 Database: embedded Postgres, migrations, tenant policy helper, seed framework with a realistic demo clinic
+- [ ] 0.5 Transaction pipeline: permission, audit, outbox, idempotency; background jobs
+- [ ] 0.6 Test harness (unit, database, browser) and CI
+- [ ] 0.R Phase 0 review and exit test
+
+## Phase 1: Design system and app shell
+
+- [ ] 1.1 Tokens, both themes, typography, Indian-script fonts
+- [ ] 1.2 Base components: buttons, inputs, selects, dialogs, menus, toasts, tabs
+- [ ] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
+- [ ] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
+- [ ] 1.5 Component gallery with visual and accessibility tests
+- [ ] 1.6 Interface translation framework (English and Hindi first)
+- [ ] 1.R Phase 1 review and exit test
+
+## Phase 2: Identity, access and patients
+
+- [ ] 2.1 Clinics, branches, users, memberships
+- [ ] 2.2 Phone OTP, PIN switching, owner second factor, devices
+- [ ] 2.3 Roles, permissions, separate access by role
+- [ ] 2.4 Audit log and its viewer: who saw or changed what, with before and after
+- [ ] 2.5 Patient registration by phone number, family under one number, duplicate detection and merging
+- [ ] 2.6 Consent records: purpose, language, withdrawal, guardians for minors
+- [ ] 2.7 Clinic setup wizard: hours, doctors, fees, letterhead
+- [ ] 2.R Phase 2 review and exit test
+
+## Phase 3: Offline core
+
+- [ ] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
+- [ ] 3.2 Change log and two-way sync, resumable
+- [ ] 3.3 Conflict rules from 2.2
+- [ ] 3.4 Device outbox and recent-record cache
+- [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
+- [ ] 3.6 Pairing a device by QR; hub health in the owner's screen
+- [ ] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
+- [ ] 3.R Phase 3 review and exit test
+
+## Phase 4: Front desk
+
+- [ ] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
+- [ ] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
+- [ ] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
+- [ ] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
+- [ ] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
+- [ ] 4.6 Public booking page and QR at the door, live token page on the patient's phone
+- [ ] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
+- [ ] 4.8 Doctor-running-late alerts, sent to affected patients
+- [ ] 4.9 Reception day view, printed tokens
+- [ ] 4.R Phase 4 review and exit test
+
+## Phase 5: Doctor's screen
+
+- [ ] 5.1 One-page patient summary: history, allergies, current medicines, last visit
+- [ ] 5.2 Visit notes: complaints, examination, diagnosis, plan, autosave
+- [ ] 5.3 Medicine catalogue: brand, salt, strength, form; fast search that tolerates misspelling
+- [ ] 5.4 Prescription writer: dose, timing, duration, instructions, keyboard-first
+- [ ] 5.5 One-tap templates, the doctor's favourites and usual doses, "repeat last prescription"
+- [ ] 5.6 Safety engine: allergy, interaction, duplicate-medicine; severity levels; override with reason; "Not checked" state
+- [ ] 5.7 Signing, versions, printed and PDF prescription with letterhead and registration number
+- [ ] 5.8 Vitals entry and trend graphs, child growth charts
+- [ ] 5.9 Medical certificates, fitness certificates, referral letters, with a QR code to verify them
+- [ ] 5.10 Stylus writing on tablets, kept as ink beside the structured record
+- [ ] 5.R Phase 5 review and exit test
+
+## Phase 6: Paper and voice to digital (standout 1)
+
+- [ ] 6.1 Camera capture: edge detection, straightening, glare and blur warning, works offline
+- [ ] 6.2 Reading pipeline: Claude vision to structured draft, with a confidence level per field
+- [ ] 6.3 Matching to the medicine catalogue, using the doctor's own past prescribing as a hint
+- [ ] 6.4 Review screen: photo beside draft, each field linked to its place on the paper, uncertain fields must be confirmed
+- [ ] 6.5 Learning each doctor's abbreviations and handwriting corrections
+- [ ] 6.6 Voice dictation, including mixed Hindi and English; provider bake-off
+- [ ] 6.7 Accuracy test set and scorecard, tracked over time
+- [ ] 6.R Phase 6 review and exit test
+
+## Phase 7: Money
+
+- [ ] 7.1 Services, prices, bills, GST handling per item
+- [ ] 7.2 Payments: cash, UPI (dynamic QR), card, split, advance
+- [ ] 7.3 Dues, refunds, cancellation by credit note
+- [ ] 7.4 Discount limits by role, with approval from the owner's phone
+- [ ] 7.5 Daily cash matching: opening, expected, counted, difference with reason
+- [ ] 7.6 Expenses and vendor payments
+- [ ] 7.7 GST reports and Tally export
+- [ ] 7.8 Insurance paperwork: policy details, pre-filled claim forms, document pack, claim status
+- [ ] 7.9 Printed bills, A4 and thermal
+- [ ] 7.R Phase 7 review and exit test
+
+## Phase 8: WhatsApp and the patient's side (standout 2)
+
+- [ ] 8.1 WhatsApp adapter and an on-screen simulator that behaves like a phone
+- [ ] 8.2 Message templates, opt-in and opt-out, sending limits, delivery tracking, SMS fallback, cost per message
+- [ ] 8.3 Booking by chat, token status, family member selection
+- [ ] 8.4 Prescription in the patient's language with a medicine timing chart
+- [ ] 8.5 Reports, bills and full history on request, after OTP
+- [ ] 8.6 Medicine and follow-up reminders, with "taken" and "stop" replies
+- [ ] 8.7 Inbox: every message sorted into booking, report, refill, medical question or other; assignment; response time
+- [ ] 8.8 Paid follow-up questions: price, payment link, doctor answers, automatic refund if unanswered in time
+- [ ] 8.9 Paid online consultations: video, consent, identity check, remote prescribing limits
+- [ ] 8.10 Emergency words trigger an immediate "go to hospital or call 112" reply and a staff alert
+- [ ] 8.R Phase 8 review and exit test
+
+## Phase 9: Long-term care (standout 3)
+
+- [ ] 9.1 Programme engine: enrolment, targets, schedules, tasks
+- [ ] 9.2 Diabetes, BP, thyroid and asthma programmes
+- [ ] 9.3 Daily drop-off list: missed follow-ups, lapsed medicines, unfinished tests; ranked, each with its reason
+- [ ] 9.4 One-tap calling, call outcomes, message follow-up, "recovered patients" count
+- [ ] 9.5 Child vaccination schedule with catch-up doses
+- [ ] 9.6 Pregnancy schedule: visits, tests, risk flags
+- [ ] 9.7 Home BP and sugar readings by WhatsApp or photo, out-of-range values flagged to the doctor
+- [ ] 9.8 Yearly care plans: what is included, purchase, usage, renewal
+- [ ] 9.R Phase 9 review and exit test
+
+## Phase 10: Pharmacy
+
+- [ ] 10.1 Items, batches, expiry, racks, barcode scanning
+- [ ] 10.2 Stock ledger, earliest-expiry-first, stock count and adjustment
+- [ ] 10.3 Billing straight from the prescription, partial dispensing, returns
+- [ ] 10.4 Cheaper substitutes: same salt, strength and form only, with doctor and patient consent recorded
+- [ ] 10.5 Suppliers, purchase orders, receiving goods, purchase returns
+- [ ] 10.6 Reading supplier invoices from a photo
+- [ ] 10.7 Expiry and low-stock alerts, reorder suggestions
+- [ ] 10.8 Refill reminders from days of supply
+- [ ] 10.9 Registers for controlled medicines
+- [ ] 10.R Phase 10 review and exit test
+
+## Phase 11: Labs
+
+- [ ] 11.1 Test catalogue, panels, reference ranges by age and sex
+- [ ] 11.2 Orders to partner labs by API, email or WhatsApp, with sample labels
+- [ ] 11.3 Sample tracking: ordered, collected, sent, received, reported
+- [ ] 11.4 Report intake by upload, email or API; automatic matching to the right patient
+- [ ] 11.5 Reading values from PDF reports; abnormal values highlighted; trend graphs
+- [ ] 11.6 Critical-value alerts with acknowledgement; doctor review before release to the patient
+- [ ] 11.7 Lab prices, settlement with partner labs (no referral commissions)
+- [ ] 11.R Phase 11 review and exit test
+
+## Phase 12: Staff, owner and branches
+
+- [ ] 12.1 Attendance, shifts, leave
+- [ ] 12.2 Salaries, advances, deductions, payslips
+- [ ] 12.3 Task lists, recurring tasks, opening and closing checklists
+- [ ] 12.4 Owner dashboard: revenue, new vs returning, busiest hours, patients lost
+- [ ] 12.5 Nightly WhatsApp summary, with anything unusual called out
+- [ ] 12.6 Multiple doctors: revenue share, separate schedules and templates
+- [ ] 12.7 Multiple branches: shared patients, stock transfer, combined and per-branch reports
+- [ ] 12.R Phase 12 review and exit test
+
+## Phase 13: Growth and public site
+
+- [ ] 13.1 Marketing site, in the reference style, both themes
+- [ ] 13.2 Clinic webpage builder: doctors, timings, map, booking, search-engine data
+- [ ] 13.3 Google review requests after visits
+- [ ] 13.4 Referral tracking: which doctors, patients and campaigns bring people in
+- [ ] 13.5 Health camps: fast bulk registration offline, screening, conversion to patients
+- [ ] 13.6 Consent-based campaigns, with frequency limits
+- [ ] 13.R Phase 13 review and exit test
+
+## Phase 14: Health ID and data import
+
+- [ ] 14.1 ABHA: create, verify, link, scan and share
+- [ ] 14.2 Health records in FHIR format, sharing with consent as provider and as viewer, against the simulator
+- [ ] 14.3 Bulk scan of old paper files, using the Phase 6 pipeline, with a review queue
+- [ ] 14.4 Import from Excel, CSV and other software: column mapping, dry run, duplicate check, undo
+- [ ] 14.5 Full export of a clinic's data, so owners are never locked in
+- [ ] 14.6 Patient rights: access, correction, erasure within legal retention limits
+- [ ] 14.R Phase 14 review and exit test
+
+## Phase 15: Hardening
+
+- [ ] 15.1 Security review against OWASP ASVS, dependency audit, fixes
+- [ ] 15.2 Performance: large clinics, slow phones, a low-end reception PC
+- [ ] 15.3 Full accessibility pass
+- [ ] 15.4 Backup and point-in-time restore, rehearsed and timed
+- [ ] 15.5 Full-day clinic simulation: all roles, with internet, hub and power failures
+- [ ] 15.6 Monitoring, alerts, error tracking
+- [ ] 15.7 In-app help and first-day guide for each role
+- [ ] 15.8 Clean-up: duplication, dead code, documentation check against actual behaviour
+- [ ] 15.R Phase 15 review and exit test
+
+## Phase 16: Go live (needs the owner's accounts)
+
+- [ ] 16.1 Production hosting in India, domains, secrets
+- [ ] 16.2 Replace simulators with real services one at a time, each checked end to end
+- [ ] 16.3 WhatsApp number and template approval
+- [ ] 16.4 Licensed drug database connected and validated against known cases
+- [ ] 16.5 ABDM sandbox, then certification
+- [ ] 16.6 Pilot in one clinic, on paper and Clinickel side by side for the first week
+- [ ] 16.7 Fixes from the pilot, version 1.0
+- [ ] 16.R Phase 16 review and exit test
+
+## Blockers
+
+None.
+
+## Handoff notes
+
+Newest first, a few lines per package.
+
+- **0.1-0.2:** Workspace, lint boundaries, hooks, CI, documents and runner are in place. Only `core` and `contracts` packages exist; create others when first needed, following their `package.json` and `tsconfig.json`.

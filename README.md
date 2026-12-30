@@ -1,0 +1,22 @@
+# Clinickel
+
+Clinic software for front desk, doctor, pharmacy, labs, money, staff, owner and patients on WhatsApp, built to keep working when the internet does not.
+
+Under construction: see [the plan](docs/PLAN.md) and [progress](docs/STATUS.md).
+
+## Develop
+
+Needs Node 24 and pnpm 11.
+
+```sh
+pnpm install
+pnpm check      # format, lint, types, tests
+```
+
+## Unattended build
+
+```sh
+scripts/autopilot.sh --background   # start
+scripts/autopilot.sh --status       # progress
+scripts/autopilot.sh --stop         # stop after the current session
+```
