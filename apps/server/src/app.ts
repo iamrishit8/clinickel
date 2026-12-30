@@ -1,0 +1,85 @@
+import { randomUUID } from 'node:crypto';
+import { AppError } from '@clinickel/core';
+import { Hono } from 'hono';
+import { routePath } from 'hono/route';
+import { secureHeaders } from 'hono/secure-headers';
+import pkg from '../package.json' with { type: 'json' };
+import type { ServerConfig } from './config.ts';
+import { toErrorResponse } from './error-response.ts';
+import { healthRoutes, type HealthCheck } from './health.ts';
+import type { Logger } from './logger.ts';
+import { describeError } from './redact.ts';
+
+export type AppEnv = { Variables: { requestId: string } };
+
+export interface AppOptions {
+  config: ServerConfig;
+  logger: Logger;
+  healthChecks?: HealthCheck[];
+  healthTimeoutMs?: number;
+}
+
+export function createApp({
+  config,
+  logger,
+  healthChecks = [],
+  healthTimeoutMs = 2000,
+}: AppOptions) {
+  const app = new Hono<AppEnv>();
+
+  app.use(async (c, next) => {
+    const started = performance.now();
+    // Always our own ID: a caller-supplied one could carry anything into the logs.
+    const requestId = randomUUID();
+    c.set('requestId', requestId);
+    try {
+      await next();
+    } catch (thrown) {
+      // Hono handles only Error instances; wrap anything else so it gets the same treatment.
+      throw thrown instanceof Error ? thrown : new Error('Non-error thrown', { cause: thrown });
+    }
+    c.res.headers.set('x-request-id', requestId);
+    c.res.headers.set('cache-control', 'no-store');
+    // The route pattern, never the URL: paths and queries can hold phone numbers and tokens.
+    const route = routePath(c, -1);
+    const quiet = route.startsWith('/health/') && c.res.status < 400;
+    logger[quiet ? 'debug' : 'info']('request', {
+      requestId,
+      method: c.req.method,
+      route,
+      status: c.res.status,
+      durationMs: Math.round(performance.now() - started),
+    });
+  });
+
+  // HSTS only in the cloud: the hub is reached by local address, where it would lock devices out.
+  app.use(secureHeaders({ strictTransportSecurity: config.mode === 'cloud' }));
+
+  app.onError((error, c) => {
+    const requestId = c.get('requestId');
+    const { status, body } = toErrorResponse(error, requestId);
+    if (status >= 500) logger.error('request failed', { requestId, ...describeError(error) });
+    return c.json(body, status);
+  });
+
+  app.notFound((c) => {
+    const { status, body } = toErrorResponse(
+      new AppError('not_found', 'Not found.'),
+      c.get('requestId'),
+    );
+    return c.json(body, status);
+  });
+
+  app.route(
+    '/health',
+    healthRoutes({
+      mode: config.mode,
+      version: pkg.version,
+      logger,
+      checks: healthChecks,
+      timeoutMs: healthTimeoutMs,
+    }),
+  );
+
+  return app;
+}

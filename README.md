@@ -10,6 +10,7 @@ Needs Node 24 and pnpm 11.
 
 ```sh
 pnpm install
+pnpm dev        # server as a clinic hub on http://127.0.0.1:3000
 pnpm check      # format, lint, types, tests
 ```
 

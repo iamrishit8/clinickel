@@ -1,0 +1,48 @@
+import { serve } from '@hono/node-server';
+import { createApp } from './app.ts';
+import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
+import { createLogger, type Logger } from './logger.ts';
+import { describeError } from './redact.ts';
+
+const SHUTDOWN_LIMIT_MS = 10_000;
+
+function readConfig(): ServerConfig {
+  try {
+    return loadConfig(process.env);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    createLogger('error').error('invalid configuration', { variables: error.variables });
+    process.exit(1);
+  }
+}
+
+/** Node's default crash report prints the error message, which may hold personal data. */
+function logCrashes(logger: Logger): void {
+  const crash = (error: unknown) => {
+    logger.error('crashed', describeError(error));
+    process.exit(1);
+  };
+  process.on('uncaughtException', crash);
+  process.on('unhandledRejection', crash);
+}
+
+function start(): void {
+  const config = readConfig();
+  const logger = createLogger(config.logLevel);
+  logCrashes(logger);
+
+  const app = createApp({ config, logger });
+  const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, ({ port }) =>
+    logger.info('server started', { mode: config.mode, host: config.host, port }),
+  );
+
+  const stop = (signal: string) => {
+    logger.info('server stopping', { signal });
+    setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
+
+start();

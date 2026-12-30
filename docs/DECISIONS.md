@@ -25,3 +25,15 @@ typescript-eslint supports versions below 6.1. Revisit when it supports 7.
 ## D006 The runner pushes, not the sessions (2026-12-31)
 
 Pushing is deterministic code that first requires a clean tree and passing checks.
+
+## D007 Run TypeScript directly on Node (2026-12-31)
+
+Node 24 strips types itself, so there is no build step in development or for the server. Imports carry `.ts` extensions and only erasable syntax is allowed. Rejected: `tsx` (an extra dependency); compiling to `dist`. Revisit when the hub is packaged (3.5).
+
+## D008 Own logger that redacts by allowlist (2026-12-31)
+
+A log field is hidden unless its name is listed in `redact.ts`; error messages are never logged. Names and clinical text cannot be detected by pattern, so a list of fields to hide would miss some. Rejected: pino with path redaction.
+
+## D009 Mode is always explicit (2026-12-31)
+
+The server refuses to start without `CLINICKEL_MODE`, so a hub cannot silently run as a cloud or the reverse. Rejected: defaulting to one of them.

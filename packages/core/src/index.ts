@@ -21,3 +21,5 @@ export const CORE_MODULES = [
 ] as const;
 
 export type CoreModule = (typeof CORE_MODULES)[number];
+
+export * from './errors.ts';
