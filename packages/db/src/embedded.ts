@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFile, chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
 import { migrateDatabase } from './migrate.ts';
@@ -62,7 +63,9 @@ async function passwords(dataDir: string): Promise<Passwords> {
   if (await exists(path)) return JSON.parse(await readFile(path, 'utf8')) as Passwords;
   const fresh = () => randomBytes(24).toString('base64url');
   const created = { admin: fresh(), app: fresh() };
-  await writeFile(path, JSON.stringify(created), { mode: 0o600 });
+  // Renamed into place, so that a power cut cannot leave half a file.
+  await writeFile(`${path}.new`, JSON.stringify(created), { mode: 0o600, flush: true });
+  await rename(`${path}.new`, path);
   return created;
 }
 
@@ -86,6 +89,28 @@ async function initialise(cluster: string, dataDir: string, password: string): P
   } finally {
     await rm(passwordFile, { force: true });
   }
+}
+
+/** Built beside its final place: an interrupted initdb leaves a folder that looks complete. */
+async function createCluster(cluster: string, dataDir: string, password: string): Promise<void> {
+  const unfinished = `${cluster}.new`;
+  await rm(unfinished, { recursive: true, force: true });
+  await initialise(unfinished, dataDir, password);
+  await rename(unfinished, cluster);
+}
+
+/**
+ * A power cut leaves postmaster.pid behind, and after the restart its process
+ * number may belong to another program. `pg_ctl` would take that program for
+ * the database, so drop a file written before this computer started.
+ */
+async function removeStalePidFile(cluster: string): Promise<void> {
+  const path = join(cluster, 'postmaster.pid');
+  if (!(await exists(path))) return;
+  // The third line is when Postgres started, in seconds since 1970.
+  const startedMs = Number((await readFile(path, 'utf8')).split('\n')[2]) * 1000;
+  const bootedMs = Date.now() - uptime() * 1000;
+  if (startedMs < bootedMs - 60_000) await rm(path);
 }
 
 async function configure(cluster: string): Promise<void> {
@@ -127,11 +152,12 @@ export async function startLocalDatabase(options: LocalDatabaseOptions): Promise
   await chmod(dataDir, 0o700);
   const secret = await passwords(dataDir);
   if (!(await exists(join(cluster, 'PG_VERSION')))) {
-    await initialise(cluster, dataDir, secret.admin);
+    await createCluster(cluster, dataDir, secret.admin);
   }
   await configure(cluster);
 
   const { pg_ctl } = await binaries();
+  await removeStalePidFile(cluster);
   // A server that crashed leaves its database running: use it rather than fail.
   const running = (await run(pg_ctl, ['status', '-D', cluster])) === 0;
   let port = options.port;

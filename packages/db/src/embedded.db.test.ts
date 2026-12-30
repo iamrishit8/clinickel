@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -44,6 +45,26 @@ describe('embedded Postgres', () => {
       await database.close();
     } finally {
       await second.stop();
+    }
+  }, 90_000);
+
+  it('starts after power cuts, without touching the program that took its process number', async () => {
+    const dir = join(dataDir, 'after-power-cut');
+    const cluster = join(dir, 'postgres');
+    // Cut during creation: the unfinished folder already says which version it is.
+    await mkdir(`${cluster}.new`, { recursive: true });
+    await writeFile(join(`${cluster}.new`, 'PG_VERSION'), '18\n');
+    const port = await freePort();
+    await (await startLocalDatabase({ dataDir: dir, port })).stop();
+
+    // Cut while running: the file left behind names a process that now is something else.
+    const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)']);
+    try {
+      await writeFile(join(cluster, 'postmaster.pid'), `${other.pid}\n${cluster}\n1\n${port}\n`);
+      await (await startLocalDatabase({ dataDir: dir, port })).stop();
+      expect(other.exitCode ?? other.signalCode).toBeNull();
+    } finally {
+      other.kill();
     }
   }, 90_000);
 });

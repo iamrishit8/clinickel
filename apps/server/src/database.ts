@@ -25,18 +25,21 @@ export async function openDatabase(config: ServerConfig, logger: Logger): Promis
     if (config.database.adminUrl) await migrateDatabase(config.database.adminUrl);
   }
 
+  let database: Database | undefined;
   try {
-    const database = await connectDatabase(url, options);
+    const connected = await connectDatabase(url, options);
+    database = connected;
     const close = async () => {
-      await database.close();
+      await connected.close();
       await stop();
     };
     if (config.seedDemo) {
-      const seeds = await seedDemoClinic(database);
+      const seeds = await seedDemoClinic(connected);
       if (seeds.length > 0) logger.info('demo clinic seeded', { seeds });
     }
-    return { ...database, close };
+    return { ...connected, close };
   } catch (error) {
+    await database?.close();
     await stop();
     throw error;
   }
