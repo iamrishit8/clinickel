@@ -32,7 +32,9 @@ async function expectReadyThenCleanStop(env: Record<string, string>, seeded: boo
   const { child, nextLog } = run({ CLINICKEL_HOST: '127.0.0.1', CLINICKEL_PORT: '0', ...env });
   try {
     if (seeded) expect(await nextLog()).toMatchObject({ event: 'demo clinic seeded' });
-    const started = await nextLog();
+    let started = await nextLog();
+    // A checkout without a built web app warns about that first.
+    if (started.event === 'web app not built, serving the API only') started = await nextLog();
     expect(started).toMatchObject({ event: 'server started', mode: env.CLINICKEL_MODE });
     const response = await fetch(`http://127.0.0.1:${started.port}/health/ready`);
     expect(await response.json()).toMatchObject({
