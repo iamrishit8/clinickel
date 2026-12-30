@@ -10,7 +10,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 0.4 Database: embedded Postgres, migrations, tenant policy helper, seed framework with a realistic demo clinic
 - [x] 0.5 Transaction pipeline: permission, audit, outbox, idempotency; background jobs
 - [x] 0.6 Test harness (unit, database, browser) and CI
-- [ ] 0.R Phase 0 review and exit test
+- [x] 0.R Phase 0 review and exit test
 
 ## Phase 1: Design system and app shell
 
@@ -207,6 +207,12 @@ None.
 
 Newest first, a few lines per package.
 
+- **0.R:** Exit test, run 2026-12-31:
+  - One command on a clean machine: **pass.** A fresh clone with no installed packages ran `pnpm dev` alone and reported ready, on macOS and in a Debian container (both arm64; Node 24 and pnpm present).
+  - CI green: **passed locally, not checked on GitHub** (nothing pushed yet, D020). Both jobs' commands passed from a clean clone on Linux arm64: 76 unit and database tests, 16 browser tests. GitHub uses Ubuntu x64.
+  - Runner, two packages in separate sessions unattended: **pass** (0.3 to 0.6, see `.autopilot/runner.log`).
+  - Fixed: replayed text results changed type; hub start after a power cut; runner outages, failed verification and uncommitted `[x]`; force-push guard; CI action versions.
+  - Next session: check `gh run list` and fix CI first if it failed. The runner already running has the old code until restarted.
 - **0.6:** Database tests are `*.db.test.ts`; browser tests are in `e2e/` (`pnpm test:e2e`, see TESTING.md). 0.R: CI has never run on GitHub (nothing pushed yet), so "CI is green" in the exit test can only be checked after a push.
 - **0.5:** Write through `execute`, patient reads through `query` (`apps/server/src/pipeline`; ARCHITECTURE "Writes, events and jobs"). No HTTP routes use them yet: Phase 2 builds the `Actor` from the session and requires an `Idempotency-Key` header on device writes. Register event handlers in `main.ts`. 0.6: `createTestDatabase()` includes the job queue.
 - **0.4:** `packages/db`. Reach data only via `database.withTenant(clinicId, ...)`; new tables follow "Adding a table" in ARCHITECTURE.md. 0.5: `main.ts`/`server/src/database.ts` hold the `Database`; pg-boss needs its own schema and grants, and the audit log must revoke UPDATE and DELETE after `protect_tenant_table`. Demo clinic is `DEMO_CLINIC_ID`. Tests: `createTestDatabase()`.

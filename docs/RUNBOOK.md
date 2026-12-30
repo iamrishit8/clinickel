@@ -23,7 +23,7 @@ Background jobs that failed every retry are in `pgboss.job` under `outbox-dead`;
 
 With an external database, the owner must be able to create roles on the first migration, and `clinickel_app` then needs a login: `alter role clinickel_app login password '...'`.
 
-A hub's data directory holds the database, its passwords and `postgres.log`; copy it only while the server is stopped. To reset a development database, stop the server and delete `apps/server/.data`.
+A hub's data directory holds the database, its passwords and `postgres.log`; copy it only while the server is stopped. After a power cut, just start the server again. To reset a development database, stop the server and delete `apps/server/.data`.
 
 Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standard output. Quote the `requestId` from an error to find its log line.
 
@@ -34,5 +34,7 @@ Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standar
 - Stop: `scripts/autopilot.sh --stop`.
 - Blocked package: read "Blockers" in STATUS.md and the log, fix the cause, reset its mark to `[ ]`, delete `.autopilot/state.json`, restart.
 - "not signed in": run the CLI once and `/login`.
+- "still fails after 3 repairs": fix `main` by hand, delete `.autopilot/state.json`, restart.
+- After changing the runner's own code, stop it and start it again.
 
 Deployment, restore and hub support are added in phases 3, 15 and 16.

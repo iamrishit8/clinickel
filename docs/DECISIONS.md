@@ -77,3 +77,15 @@ Playwright starts the server with its embedded database, and a shared fixture bl
 ## D019 Database tests are named `*.db.test.ts` (2026-12-31)
 
 They form their own Vitest project with longer timeouts and can be run or skipped by name. They stay part of `pnpm check`. Browser tests stay outside it, to keep the pre-commit check quick and free of browser downloads.
+
+## D020 A phase's CI is proven on Linux before the push (2026-12-31)
+
+GitHub runs CI only after a push, and the runner pushes only when the phase is done, so "CI is green" cannot be seen first. The review runs both CI jobs from a clean clone in a Linux container instead, records that GitHub itself was not checked, and the next session checks the run. Rejected: a session pushing early, against D006; leaving the review open, which would stop the build.
+
+## D021 The runner repairs `main` and waits for the remote (2026-12-31)
+
+A phase that fails verification gets a repair session, at most three per phase, and then the run stops. An unreachable remote or failed push is retried every five minutes. Rejected: stopping at the first failure, which leaves an unattended build idle.
+
+## D022 A pre-push hook protects published history (2026-12-31)
+
+The permission rules match only commands that begin `git push --force` or `-f`. `.githooks/pre-push` refuses any push that rewrites or deletes a remote ref, however it is written.

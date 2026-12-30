@@ -12,7 +12,9 @@ flowchart TD
   C -->|usage limit| D[Wait for reset] --> A
   C -->|3 failures| E[Mark blocked] --> A
   B -->|phase complete| F[Verify, tag, push] --> A
+  F -->|verification fails| H[Repair session] --> A
+  F -->|remote unreachable| I[Wait and retry] --> A
   B -->|nothing left| G[Stop]
 ```
 
-A blocker in phases 0-3 stops the run. A blocker in a later phase skips the rest of that phase.
+A blocker in phases 0-3 stops the run, as does a phase that still fails after three repairs. A blocker in a later phase skips the rest of that phase.

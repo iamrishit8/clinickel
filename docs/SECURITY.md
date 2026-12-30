@@ -14,4 +14,4 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - Job data, visible across clinics in the `pgboss` schema, holds IDs only. Job failures are stored and logged without error messages.
 - Not yet: detecting removal of the newest audit entries, or a rewrite of the whole chain, by the database owner; that needs hashes anchored outside the database (15.6).
 - Secret scan on every commit (`scripts/secret-scan.mjs`).
-- Unattended sessions run without MCP servers and cannot force-push.
+- Unattended sessions run without MCP servers. A pre-push hook refuses to rewrite or delete published history; it guards against mistakes, since `--no-verify` skips it.
