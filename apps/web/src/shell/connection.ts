@@ -1,5 +1,5 @@
 import type { ReadinessReport, ServerMode } from '@clinickel/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** What this device knows about the server it talks to. Internet reach is not checked. */
 export type Connection =
@@ -42,8 +42,14 @@ export function useConnection() {
   const [connection, setConnection] = useState<Connection>({ status: 'checking' });
   const [checkedAt, setCheckedAt] = useState<Date>();
 
+  const latest = useRef(0);
+
   const check = useCallback(async () => {
-    setConnection(await checkConnection());
+    const started = ++latest.current;
+    const result = await checkConnection();
+    // A slow check that has been overtaken must not replace newer news with older.
+    if (started !== latest.current) return;
+    setConnection(result);
     setCheckedAt(new Date());
   }, []);
 

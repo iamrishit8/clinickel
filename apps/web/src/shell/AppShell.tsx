@@ -14,7 +14,9 @@ import { hrefFor, sectionFromHash, useHash } from './routes.ts';
 function usePaletteShortcut(setOpen: (next: (open: boolean) => boolean) => void) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      // Not Ctrl+Alt: that is AltGr, which types characters on Indian keyboard layouts.
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.key.toLowerCase() !== 'k') return;
       // The browser's own use of the shortcut would take focus away from the app.
       event.preventDefault();
       setOpen((open) => !open && !document.querySelector('[role$="dialog"]'));

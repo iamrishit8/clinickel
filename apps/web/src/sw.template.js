@@ -1,5 +1,6 @@
 /* Keeps the app itself on the device. It never stores an answer from the API: no patient data. */
-const CACHE = 'clinickel-app-__VERSION__';
+const PREFIX = 'clinickel-app-';
+const CACHE = `${PREFIX}__VERSION__`;
 const FILES = __FILES__;
 
 self.addEventListener('install', (event) => {
@@ -13,7 +14,12 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name))),
+        // Only older copies of the app: other caches on this device are not ours to empty.
+        Promise.all(
+          names
+            .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
+            .map((name) => caches.delete(name)),
+        ),
       )
       .then(() => self.clients.claim()),
   );

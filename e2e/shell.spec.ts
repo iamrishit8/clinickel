@@ -43,6 +43,8 @@ test('a phone reaches every screen through the tab bar and More', async ({ page 
 
 test('the command palette goes where asked, from the keyboard alone', async ({ page }, info) => {
   test.skip(phone(info.project.name), 'keyboard');
+  await page.keyboard.press('Control+Alt+k');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.keyboard.press('Control+k');
   const search = page.getByRole('combobox', { name: 'Search actions' });
   await expect(search).toBeFocused();
@@ -89,6 +91,33 @@ test('says so when the hub stops answering, and when it is back', async ({ page 
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('button', { name: /^Connected/ })).toBeVisible();
   await expect(page.getByText('Cannot reach')).toBeHidden();
+});
+
+test('a slow old check does not replace newer news', async ({ page }) => {
+  await expect(page.getByRole('button', { name: /^Connected/ })).toBeVisible();
+
+  // The first check from here on hangs until released, then fails; later ones answer.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  await page.route('**/health/ready', async (route) => {
+    if (++asked > 1) return route.continue();
+    await held;
+    await route.abort('connectionrefused');
+  });
+  const focus = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await focus();
+  await expect.poll(() => asked).toBe(1);
+  const answered = page.waitForResponse('**/health/ready');
+  await focus();
+  await (await answered).finished();
+  const failed = page.waitForEvent('requestfailed');
+  release();
+  await failed;
+
+  // Long enough for a wrong update to have been drawn.
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('button', { name: /^Connected/ })).toBeVisible();
 });
 
 test('reopens with no network at all, and says it has none', async ({
