@@ -7,8 +7,8 @@ The target design is PLAN.md section 2. This file records what exists and must b
 | Path                 | Contents                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `apps/server`        | API server for cloud and hub: config, logging, errors, health, write pipeline, outbox worker                 |
-| `packages/core`      | Module list, `AppError`, permissions; business rules arrive per phase                                        |
-| `apps/web`           | Staff app; so far a specimen page of the design system                                                       |
+| `packages/core`      | Module list, `AppError`, permissions, sections per role; business rules arrive per phase                     |
+| `apps/web`           | Staff app: the shell (navigation, palette, connection) and a design specimen                                 |
 | `packages/ui`        | Design system: tokens, themes, typography, fonts                                                             |
 | `packages/contracts` | Shared API types                                                                                             |
 | `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |
@@ -20,6 +20,7 @@ The target design is PLAN.md section 2. This file records what exists and must b
 - Offline: the server needs no internet and no cloud keys to start or to report ready. Health checks cover local dependencies only.
 - Failed requests return `ErrorResponse` (`contracts`). Throw `AppError` (`core`) for expected failures; anything else becomes a generic 500.
 - Validate request input with `parseInput` (`validate.ts`).
+- Serves the built staff app (`apps/web/dist`) if it exists: hashed assets are cached for good, everything else is rechecked, API answers are never cached. The app's service worker keeps a copy for opening offline (D031).
 - `GET /health/live`: the process is up. `GET /health/ready`: runs the registered `HealthCheck`s, 503 if one fails. The database is registered.
 - Source runs directly on Node (type stripping), so relative imports end in `.ts`.
 

@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @clinickel/server dev",
+    "dev": "pnpm --filter @clinickel/web build && pnpm --filter @clinickel/server dev",
     "dev:web": "pnpm --filter @clinickel/web dev",
     "lint": "eslint .",
     "format": "prettier --write .",

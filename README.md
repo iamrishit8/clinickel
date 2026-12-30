@@ -10,8 +10,8 @@ Needs Node 24 and pnpm 11.
 
 ```sh
 pnpm install
-pnpm dev        # clinic hub with its own database and demo clinic on http://127.0.0.1:3000
-pnpm dev:web    # design-system specimen page on http://127.0.0.1:5173
+pnpm dev        # builds the app; hub with its own database and demo clinic on http://127.0.0.1:3000
+pnpm dev:web    # the app with live reload on http://127.0.0.1:5173 (needs `pnpm dev` running)
 pnpm check      # format, lint, types, unit and database tests
 pnpm test:e2e:install   # once: browsers for the tests
 pnpm test:e2e   # browser tests

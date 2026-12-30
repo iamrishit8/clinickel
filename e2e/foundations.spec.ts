@@ -1,8 +1,5 @@
 import { themes } from '@clinickel/ui';
 import { expect, test } from './fixtures.ts';
-import { WEB_URL } from './web.ts';
-
-test.use({ baseURL: WEB_URL });
 
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
@@ -14,7 +11,7 @@ test('follows the system theme, and a manual choice survives a reload', async ({
   const system = colorScheme === 'dark' ? 'dark' : 'light';
   const other = system === 'dark' ? 'light' : 'dark';
   const body = page.locator('body');
-  await page.goto('/');
+  await page.goto('/#/specimen');
   await expect(body).toHaveCSS('background-color', rgb(themes[system].page));
 
   await page.getByRole('radio', { name: other }).check();
@@ -27,7 +24,7 @@ test('follows the system theme, and a manual choice survives a reload', async ({
 });
 
 test('every script renders in a font that ships with the app', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/specimen');
   await expect(page.getByRole('heading', { name: 'Indian scripts' })).toBeVisible();
 
   const loaded = await page.evaluate(async () => {
@@ -59,7 +56,7 @@ test('every script renders in a font that ships with the app', async ({ page }) 
 });
 
 test('fits the screen without sideways scrolling', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/specimen');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

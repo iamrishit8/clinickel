@@ -25,6 +25,11 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': ['error', { patterns: [deepImport] }] },
   },
   {
+    files: ['apps/web/src/sw.template.js'],
+    // The two names in capitals are filled in when the app is built.
+    languageOptions: { globals: { ...globals.serviceworker, __FILES__: 'readonly' } },
+  },
+  {
     // Business rules stay free of frameworks, storage and outside services.
     files: ['packages/core/**/*.ts'],
     rules: {

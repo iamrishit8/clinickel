@@ -17,7 +17,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 1.1 Tokens, both themes, typography, Indian-script fonts
 - [x] 1.2 Base components: buttons, inputs, selects, dialogs, menus, toasts, tabs
 - [x] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
-- [ ] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
+- [x] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
 - [ ] 1.5 Component gallery with visual and accessibility tests
 - [ ] 1.6 Interface translation framework (English and Hindi first)
 - [ ] 1.R Phase 1 review and exit test
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **1.4:** Shell in `apps/web/src/shell` (DESIGN.md "App shell", D031-D034); the hub now serves the built app. Screens are placeholders. 1.5: put the gallery in place of `#/specimen` and run axe on the shell too. 1.6: translate `shell/sections.tsx`, `ConnectionIndicator.tsx`, `PreferencesDialog.tsx`, `Navigation.tsx`, `AppShell.tsx` and `core` role names. 2.2: replace the role preview in `shell/preferences.ts` and key preferences by user. 3.1: service worker and install need the certificate; iOS also needs a PNG icon. Offline reload is tested in Chromium only.
 - **1.3:** Data components and charts in `packages/ui` (DESIGN.md "Components" and "Charts", D029, D030); specimen `apps/web/DataComponents.tsx` with `e2e/data.spec.ts`, which 1.5 replaces along with the others (axe and visual checks still not run). Load screen data through `DataView`. 1.6: new words are in `components/strings.ts`; charts format numbers as `en-IN` unless given `format`. 5.8: `LineChart` spaces points evenly and needs a time axis for irregular visits.
 - **1.2:** Components are in `packages/ui/src/components` (DESIGN.md "Components", D027, D028). `apps/web/Components.tsx` is a specimen with `e2e/components.spec.ts`; 1.5 replaces both with the gallery and adds axe and visual checks, which have not been run yet. 1.3: add `Table` etc. beside them. 1.4: keep `ToastProvider` at the root and set density on `<html>`. 1.6: translate `components/strings.ts` and the toast tone words in it.
 

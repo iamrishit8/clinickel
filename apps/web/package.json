@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@clinickel/contracts": "workspace:*",
+    "@clinickel/core": "workspace:*",
     "@clinickel/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

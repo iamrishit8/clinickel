@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
@@ -7,6 +10,8 @@ import { workOutbox } from './pipeline/outbox.ts';
 import { describeError } from './redact.ts';
 
 const SHUTDOWN_LIMIT_MS = 10_000;
+/** Where `pnpm --filter @clinickel/web build` puts the staff app. */
+const WEB_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 function readConfig(): ServerConfig {
   try {
@@ -36,7 +41,10 @@ async function start(): Promise<void> {
   const database = await openDatabase(config, logger);
   // No handlers yet; each phase adds those for its events.
   await workOutbox(database, {}, logger);
+  const webBuilt = existsSync(join(WEB_DIR, 'index.html'));
+  if (!webBuilt) logger.warn('web app not built, serving the API only');
   const app = createApp({
+    ...(webBuilt && { webDir: WEB_DIR }),
     config,
     logger,
     healthChecks: [{ name: 'database', check: () => database.ping() }],

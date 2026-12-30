@@ -2,6 +2,9 @@
 export const strings = {
   required: 'required',
   close: 'Close',
+  commands: 'Search actions',
+  commandHint: 'Where do you want to go?',
+  noCommands: 'Nothing matches.',
   cancel: 'Cancel',
   notifications: 'Notifications',
   loading: 'Loading…',

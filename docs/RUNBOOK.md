@@ -2,7 +2,7 @@
 
 ## Server
 
-`pnpm dev` runs it as a hub on `127.0.0.1:3000`. `pnpm --filter @clinickel/server start` uses only the environment:
+`pnpm dev` builds the staff app and runs the server as a hub on `127.0.0.1:3000`. The server serves the app only if `pnpm --filter @clinickel/web build` has run before it starts; otherwise it logs `web app not built`. `pnpm --filter @clinickel/server start` uses only the environment:
 
 | Variable              | Values                           | Default   |
 | --------------------- | -------------------------------- | --------- |

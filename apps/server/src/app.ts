@@ -7,6 +7,7 @@ import pkg from '../package.json' with { type: 'json' };
 import type { ServerConfig } from './config.ts';
 import { toErrorResponse } from './error-response.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
+import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
 import { describeError } from './redact.ts';
 
@@ -17,6 +18,8 @@ export interface AppOptions {
   logger: Logger;
   healthChecks?: HealthCheck[];
   healthTimeoutMs?: number;
+  /** The built staff app, served to clinic devices. */
+  webDir?: string;
 }
 
 export function createApp({
@@ -24,6 +27,7 @@ export function createApp({
   logger,
   healthChecks = [],
   healthTimeoutMs = 2000,
+  webDir,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -39,7 +43,8 @@ export function createApp({
       throw thrown instanceof Error ? thrown : new Error('Non-error thrown', { cause: thrown });
     }
     c.res.headers.set('x-request-id', requestId);
-    c.res.headers.set('cache-control', 'no-store');
+    // Nothing is cached unless the route says it may be.
+    if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'no-store');
     // The route pattern, never the URL: paths and queries can hold phone numbers and tokens.
     const route = routePath(c, -1);
     const quiet = route.startsWith('/health/') && c.res.status < 400;
@@ -80,6 +85,8 @@ export function createApp({
       timeoutMs: healthTimeoutMs,
     }),
   );
+
+  if (webDir) app.use('*', webFiles(webDir));
 
   return app;
 }

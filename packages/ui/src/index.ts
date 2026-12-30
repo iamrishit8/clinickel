@@ -8,6 +8,12 @@ export {
 export type { Reading } from './components/chart-scale.ts';
 export { Button, type ButtonProps, type ButtonVariant } from './components/Button.tsx';
 export {
+  CommandPalette,
+  type Command,
+  type CommandPaletteProps,
+} from './components/CommandPalette.tsx';
+export * from './components/icons.tsx';
+export {
   Checkbox,
   RadioGroup,
   type CheckboxProps,

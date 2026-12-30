@@ -1,11 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { WEB_URL } from './web.ts';
-
-test.use({ baseURL: WEB_URL });
 
 test.beforeEach(async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/#/specimen');
   await expect(page.getByRole('heading', { name: 'Components' })).toBeVisible();
   // Everything below happens with the network gone: a component may not need it once loaded.
   await context.setOffline(true);

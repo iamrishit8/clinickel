@@ -26,3 +26,4 @@ export * from './errors.ts';
 export * from './ids.ts';
 export * from './people.ts';
 export * from './permissions.ts';
+export * from './sections.ts';

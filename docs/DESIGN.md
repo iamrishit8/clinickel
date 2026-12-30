@@ -1,6 +1,6 @@
 # Design
 
-The look is PLAN.md section 4. `packages/ui` implements it; `apps/web` shows a specimen (`pnpm dev:web`).
+The look is PLAN.md section 4. `packages/ui` implements it; `apps/web` shows a specimen at `#/specimen` (`pnpm dev:web`).
 
 ## Using it
 
@@ -74,3 +74,16 @@ Wrap the app in `ToastProvider`, and set `data-density` on `<html>`: dialogs, me
 Hand-drawn SVG (D029). Bars start at zero and have one series; lines take at most three, each with its own colour and marker shape. A `null` reading leaves a gap and reads "Not recorded". `reference` draws a named target or limit. Every chart has a table view, and is read by pointing, tapping or arrow keys. The title names the unit; `format` writes amounts. Points are evenly spaced, so use one only for regular periods until 5.8 adds a time axis. Never put two units on one chart. A chart needs at least one label: wrap it in `DataView` for the empty case.
 
 The components' own words are in `components/strings.ts`, English only until 1.6.
+
+`CommandPalette` takes a list of `Command`s: type to filter, arrows, Enter.
+
+## App shell
+
+`apps/web/src/shell`. A screen is a section: add it to `SECTIONS` and the roles in `packages/core/src/sections.ts`, its name and icon in `sections.tsx`, and render it in `AppShell`'s `Screen`. The shell draws the page heading, so a screen does not add its own `h1`.
+
+- Sidebar from the `md` width up; below it a bottom tab bar with four sections and "More".
+- Ctrl/Cmd+K opens the palette, except over another dialog. A screen adds its actions to the palette's list.
+- The header always shows the connection; a fault or loss also shows a banner on every screen.
+- Spacing is compact for doctor and pharmacist unless the user chooses.
+
+**Offline:** the service worker keeps the app and its fonts, so it opens with no network and says so. It keeps no data from the API. Changing screens unmounts the one left, so a screen with typed work must keep its own draft.

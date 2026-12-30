@@ -1,10 +1,7 @@
 import { expect, test } from './fixtures.ts';
-import { WEB_URL } from './web.ts';
-
-test.use({ baseURL: WEB_URL });
 
 test.beforeEach(async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/#/specimen');
   await expect(page.getByRole('heading', { name: 'Data', exact: true })).toBeVisible();
   // Everything below happens with the network gone.
   await context.setOffline(true);

@@ -121,3 +121,19 @@ A bar and a line chart are drawn in `packages/ui`, with the arithmetic in `chart
 ## D030 One component decides between loading, failed, empty and data (2026-12-31)
 
 `DataView` takes a state that can only be one of these, so a screen cannot say "no records" or "no allergies" when the read failed or has not finished. A saved copy shown offline is labelled with its age. Tables are not sortable or paged yet: the first screen that needs it adds that.
+
+## D031 The hub serves the app, and a service worker of our own keeps it (2026-12-31)
+
+The server serves `apps/web/dist`. A small worker, filled with the build's file list by a Vite plugin, precaches the app and fonts (about 2.6 MB) and never stores an API answer, so no patient data lands in it. A new version takes over only when the app is closed. Browsers allow workers only on HTTPS or the same computer, so other devices get offline opening with the hub certificate (3.1). Rejected: Workbox and vite-plugin-pwa, more than one precache list needs.
+
+## D032 Addresses are hash-based, with no router library (2026-12-31)
+
+`#/queue` works from any server and from the offline copy, and a list of sections needs no more. Revisit when records need their own addresses with parameters.
+
+## D033 A role preview stands in for sign-in (2026-12-31)
+
+Until 2.2 the role is picked under "Display and role" and saved on the device. Navigation per role is in `core`, decides only what is shown, and grants nothing: the server authorises every action. Only doctors see consultations. 2.3 may refine the lists.
+
+## D034 The connection indicator reports only what it checked (2026-12-31)
+
+It asks `/health/ready` every 10 seconds and on waking, and takes only a well-formed answer as connected, so a Wi-Fi sign-in page does not count. It does not claim the internet works, or that unsent changes are queued, until those exist.

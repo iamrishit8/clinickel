@@ -1,4 +1,4 @@
-/** A specimen of the tokens and type. The component gallery (1.5) and app shell (1.4) replace it. */
+/** A specimen of the tokens and type, at #/specimen. The component gallery (1.5) replaces it. */
 import {
   applyThemePreference,
   colorTokens,

@@ -65,6 +65,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@clinickel/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@clinickel/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@clinickel/ui':
         specifier: workspace:*
         version: link:../../packages/ui

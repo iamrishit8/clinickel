@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { WEB_PORT, WEB_URL } from './e2e/web.ts';
 
 /** Kept apart from the development server's ports, so both can run at once. */
 const PORT = 3100;
@@ -24,7 +23,8 @@ export default defineConfig({
   // A real hub with an empty database of its own, seeded with the demo clinic.
   webServer: [
     {
-      command: `node -e "fs.rmSync('${DATA_DIR}', { recursive: true, force: true })" && exec node src/main.ts`,
+      // The hub serves the built app, as in a clinic.
+      command: `node -e "fs.rmSync('${DATA_DIR}', { recursive: true, force: true })" && (cd ../web && node node_modules/vite/bin/vite.js build) && exec node src/main.ts`,
       cwd: 'apps/server',
       url: `${baseURL}/health/ready`,
       reuseExistingServer: false,
@@ -39,13 +39,6 @@ export default defineConfig({
         CLINICKEL_DATA_DIR: DATA_DIR,
         CLINICKEL_SEED_DEMO: 'true',
       },
-    },
-    {
-      command: `node node_modules/vite/bin/vite.js build && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
-      cwd: 'apps/web',
-      url: WEB_URL,
-      reuseExistingServer: false,
-      timeout: 120_000,
     },
   ],
 });

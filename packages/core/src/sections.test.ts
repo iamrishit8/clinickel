@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { STAFF_ROLES } from './people.ts';
+import { SECTIONS, sectionsFor } from './sections.ts';
+
+describe('sectionsFor', () => {
+  it('gives every role a start page and no section twice', () => {
+    for (const role of STAFF_ROLES) {
+      const sections = sectionsFor(role);
+      expect(sections[0]).toBe('today');
+      expect(new Set(sections).size).toBe(sections.length);
+    }
+  });
+
+  it('leaves no section unreachable', () => {
+    const reachable = new Set(STAFF_ROLES.flatMap((role) => sectionsFor(role)));
+    expect([...reachable].sort()).toEqual([...SECTIONS].sort());
+  });
+
+  it('offers clinical notes to doctors only', () => {
+    expect(STAFF_ROLES.filter((role) => sectionsFor(role).includes('consultations'))).toEqual([
+      'doctor',
+    ]);
+  });
+
+  it('keeps settings with the owner', () => {
+    expect(STAFF_ROLES.filter((role) => sectionsFor(role).includes('settings'))).toEqual(['owner']);
+  });
+});
