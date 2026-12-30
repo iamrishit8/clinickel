@@ -1,24 +1,15 @@
-import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { connectDatabase, UnsafeRoleError } from './database.ts';
 import { startLocalDatabase } from './embedded.ts';
 import { patients } from './schema/index.ts';
+import { freePort } from './testing.ts';
 import { DEMO_CLINIC_ID, seedDemoClinic } from './seed/demo.ts';
 
 const dataDir = await mkdtemp(join(tmpdir(), 'clinickel-db-'));
 afterAll(() => rm(dataDir, { recursive: true, force: true }));
-
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  return port;
-}
 
 const onError = () => {};
 

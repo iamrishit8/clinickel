@@ -23,7 +23,7 @@ Offline-first software for Indian outpatient clinics. Plan: `docs/PLAN.md`. Prog
 - TypeScript strict. Small modules, one responsibility each; import packages only through their public entry.
 - `packages/core` holds business rules and imports no framework, database or adapter.
 - Validate input at boundaries with Zod. Each write: validate, authorise, apply rule, save, audit and outbox in one transaction.
-- Write tests with the code. `pnpm check` must pass before every commit.
+- Write tests with the code. `pnpm check` must pass before every commit, and `pnpm test:e2e` when a browser could see the change.
 - Use stable library releases. TypeScript stays below 6.1 while typescript-eslint requires it.
 
 ## Working in a session

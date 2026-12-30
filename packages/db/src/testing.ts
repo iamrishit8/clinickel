@@ -1,4 +1,6 @@
-/** A real Postgres in memory, for tests. */
+/** A real Postgres in memory, and other helpers for tests. */
+import { once } from 'node:events';
+import { createServer, type AddressInfo } from 'node:net';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -15,6 +17,15 @@ export interface TestDatabase {
   asOwner<Row>(query: string, params?: unknown[]): Promise<Row[]>;
   /** Rows the application sees outside `withTenant`. Should always be none. */
   countAsApplication(table: string): Promise<number>;
+}
+
+/** A port nothing is listening on, for a test that starts a real server. */
+export async function freePort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  return port;
 }
 
 export async function createTestDatabase(): Promise<TestDatabase> {

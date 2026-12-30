@@ -1,6 +1,4 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer, type AddressInfo } from 'node:net';
-import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newId } from '@clinickel/core';
@@ -10,14 +8,7 @@ import { startLocalDatabase } from './embedded.ts';
 import type { OutboxJob } from './jobs.ts';
 import { appendAudit, findBrokenAuditEntries } from './records.ts';
 import { clinics } from './schema/index.ts';
-
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  return port;
-}
+import { freePort } from './testing.ts';
 
 // The real server, where the restricted user and several connections matter.
 it('queues with the transaction and keeps the audit chain whole under concurrent writes', async () => {

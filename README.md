@@ -11,7 +11,9 @@ Needs Node 24 and pnpm 11.
 ```sh
 pnpm install
 pnpm dev        # clinic hub with its own database and demo clinic on http://127.0.0.1:3000
-pnpm check      # format, lint, types, tests
+pnpm check      # format, lint, types, unit and database tests
+pnpm test:e2e:install   # once: browsers for the tests
+pnpm test:e2e   # browser tests
 ```
 
 ## Unattended build

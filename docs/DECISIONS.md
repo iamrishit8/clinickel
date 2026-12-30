@@ -69,3 +69,11 @@ A trigger numbers and hashes each clinic's entries, and the application role can
 ## D017 Each permission lists its own roles (2026-12-31)
 
 Deny by default: a role not listed is refused, and the system only where marked. Phase 2.3 gathers them into the permission matrix. Rejected: a central table of actions that do not exist yet.
+
+## D018 Browser tests run against a real hub with the internet cut off (2026-12-31)
+
+Playwright starts the server with its embedded database, and a shared fixture blocks every other address, so a page that leans on an outside service fails at once. Chromium and WebKit cover the clinic's Windows, Android and iOS devices. Until screens exist the tests use the server's JSON routes; axe and screenshot comparison wait for 1.5. Rejected: a mocked server, which proves nothing about the hub; Chromium only, which would leave iPhone problems to the pilot.
+
+## D019 Database tests are named `*.db.test.ts` (2026-12-31)
+
+They form their own Vitest project with longer timeouts and can be run or skipped by name. They stay part of `pnpm check`. Browser tests stay outside it, to keep the pre-commit check quick and free of browser downloads.

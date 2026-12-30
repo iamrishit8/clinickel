@@ -1,9 +1,23 @@
 # Testing
 
-`pnpm check` runs formatting, lint, types and tests; CI runs the same.
+| Command          | Runs                                                    |
+| ---------------- | ------------------------------------------------------- |
+| `pnpm check`     | formatting, lint, types, unit and database tests        |
+| `pnpm test:unit` | `*.test.ts` / `*.test.mjs` beside the code; no database |
+| `pnpm test:db`   | `*.db.test.ts`: anything that starts Postgres           |
+| `pnpm test:e2e`  | browser tests in `e2e/` (Playwright)                    |
 
-- Unit tests sit beside the code as `*.test.ts` / `*.test.mjs` (Vitest).
+Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs `check` and the browser tests as two jobs; the runner runs both before pushing a phase.
+
+## Unit and database
+
+- `createTestDatabase()` from `@clinickel/db/testing` gives PGlite as the application role; `freePort()` is there too. A few tests start the real embedded Postgres.
+- PGlite has one connection, so anything about concurrent writers needs the embedded Postgres (`jobs.db.test.ts`).
 - `scripts/autopilot/run.test.mjs` drives the runner against a fake CLI and a local remote.
-- Database tests use `createTestDatabase()` from `@clinickel/db/testing` (PGlite, application role); a few start the real embedded Postgres.
-- PGlite has one connection, so anything about concurrent writers needs the embedded Postgres (`jobs.test.ts`).
-- Browser tests are added in 0.6; offline fault cases in 3.7.
+
+## Browser
+
+- Playwright starts its own hub on port 3100 with an empty database and the demo clinic (`apps/server/.data/e2e`), so tests can run beside `pnpm dev`. Tests share that database: create what you change.
+- Projects: desktop light, desktop dark, Android light, iPhone dark (WebKit).
+- Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
+- Accessibility (axe) and visual checks arrive with the first screens (1.5); offline fault cases in 3.7.

@@ -20,7 +20,9 @@ const config = {
   maxSessionsPerPackage: 6,
   timeoutMs: Number(process.env.AUTOPILOT_TIMEOUT_MIN ?? 90) * 60_000,
   minFreeGb: Number(process.env.AUTOPILOT_MIN_FREE_GB ?? 4),
-  verify: process.env.AUTOPILOT_VERIFY ?? 'pnpm install --frozen-lockfile && pnpm check',
+  verify:
+    process.env.AUTOPILOT_VERIFY ??
+    'pnpm install --frozen-lockfile && pnpm check && pnpm test:e2e:install && pnpm test:e2e',
 };
 
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
