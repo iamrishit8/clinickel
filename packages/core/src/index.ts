@@ -1,0 +1,23 @@
+/** Business rules, one folder per module. No framework or storage code. */
+export const CORE_MODULES = [
+  'identity',
+  'patients',
+  'scheduling',
+  'queue',
+  'encounters',
+  'prescribing',
+  'documents',
+  'billing',
+  'messaging',
+  'inbox',
+  'care-programmes',
+  'pharmacy',
+  'labs',
+  'staff',
+  'reporting',
+  'growth',
+  'consent',
+  'interop',
+] as const;
+
+export type CoreModule = (typeof CORE_MODULES)[number];

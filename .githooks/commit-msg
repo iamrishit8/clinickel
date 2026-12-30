@@ -1,0 +1,10 @@
+#!/bin/sh
+# No AI attribution, and Conventional Commits only.
+if grep -qiE 'co-authored-by:.*(claude|anthropic)|generated with.*claude|noreply@anthropic\.com' "$1"; then
+  echo "Commit rejected: remove the Claude attribution lines." >&2
+  exit 1
+fi
+if ! head -n1 "$1" | grep -qE '^(feat|fix|docs|test|refactor|chore|perf|build|ci|style|revert)(\([a-z0-9-]+\))?!?: .+|^Merge |^Revert '; then
+  echo "Commit rejected: use Conventional Commits, e.g. 'feat(queue): add elderly priority'." >&2
+  exit 1
+fi

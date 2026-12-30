@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+.autopilot/
+.data/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.claude/settings.local.json
