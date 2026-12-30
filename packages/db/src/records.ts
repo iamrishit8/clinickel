@@ -87,9 +87,15 @@ export async function claimIdempotencyKey(tx: TenantTx, claim: IdempotencyClaim)
     .from(idempotencyKeys)
     .where(eq(idempotencyKeys.key, claim.key));
   if (!earlier) throw new Error('Idempotency key is taken but cannot be read');
-  return earlier;
+  // Null only for a claim that never saved a result, which cannot have committed.
+  const saved = earlier.result as { value: unknown } | null;
+  return { ...earlier, result: saved?.value };
 }
 
 export async function saveIdempotentResult(tx: TenantTx, key: string, result: unknown) {
-  await tx.update(idempotencyKeys).set({ result }).where(eq(idempotencyKeys.key, key));
+  // Wrapped, because Drizzle parses a bare JSON string a second time: "14" would return as 14.
+  await tx
+    .update(idempotencyKeys)
+    .set({ result: { value: result } })
+    .where(eq(idempotencyKeys.key, key));
 }

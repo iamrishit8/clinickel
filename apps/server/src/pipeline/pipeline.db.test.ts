@@ -120,6 +120,22 @@ describe('commands', () => {
     expect(await counts()).toEqual(before);
   });
 
+  it('replays text that looks like a number or JSON unchanged', async () => {
+    for (const text of ['14', 'true', 'null', '{"a":1}']) {
+      const echo = defineCommand({
+        permission,
+        input: z.undefined(),
+        run: async () => ({
+          result: text,
+          audit: [{ entityType: 'test', entityId: newId() }],
+        }),
+      });
+      const request = { actor, input: undefined, idempotencyKey: newId() };
+      expect(await execute(test.database, echo, request)).toBe(text);
+      expect(await execute(test.database, echo, request)).toBe(text);
+    }
+  });
+
   it('refuses a key reused for a different request or by someone else', async () => {
     const idempotencyKey = newId();
     const request = { actor, input: { fullName: 'First' }, idempotencyKey };

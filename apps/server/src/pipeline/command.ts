@@ -120,7 +120,9 @@ export async function execute<Schema extends z.ZodType, Result extends Json>(
 
   return database.withTenant(actor.clinicId, async (tx) => {
     if (key) {
-      const requestHash = createHash('sha256').update(canonical(input)).digest('hex');
+      const requestHash = createHash('sha256')
+        .update(canonical(input ?? null))
+        .digest('hex');
       const earlier = await claimIdempotencyKey(tx, {
         clinicId: actor.clinicId,
         key,
