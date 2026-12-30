@@ -37,3 +37,19 @@ A log field is hidden unless its name is listed in `redact.ts`; error messages a
 ## D009 Mode is always explicit (2026-12-31)
 
 The server refuses to start without `CLINICKEL_MODE`, so a hub cannot silently run as a cloud or the reverse. Rejected: defaulting to one of them.
+
+## D010 Postgres binaries driven by pg_ctl (2026-12-31)
+
+The hub uses the `@embedded-postgres/*` binary packages (Postgres 18) and starts them with `pg_ctl` from `packages/db/src/embedded.ts`. Rejected: the `embedded-postgres` wrapper, which installs exit hooks that stop the database before the server has drained and change its exit code. The packages carry a `-beta` suffix on every release, including this stable Postgres version. PGlite is held at 0.5 for tests because 0.6 is Postgres 19.
+
+## D011 Tenant isolation by restricted role and transaction setting (2026-12-31)
+
+The application connects as `clinickel_app` (no superuser, no BYPASSRLS; the server refuses any other) and reaches data only through `withTenant`, which sets `app.clinic_id` for one transaction. Migrations call `app.protect_tenant_table` for each table. Rejected: filtering by `clinic_id` in queries alone, where one forgotten filter leaks data; a database per clinic, which the cloud could not run cheaply.
+
+## D012 Staff belong to one clinic for now (2026-12-31)
+
+`staff_members` is clinic-owned. Phase 2.1 decides whether one sign-in spans clinics and adds users and memberships if so. Rejected: a global users table now, readable across tenants before sign-in exists.
+
+## D013 Demo phone numbers start with 5 (2026-12-31)
+
+Indian mobile numbers start with 6 to 9, so demo numbers cannot reach anyone. Sign-in validation in 2.2 must allow them in demo and test setups only.

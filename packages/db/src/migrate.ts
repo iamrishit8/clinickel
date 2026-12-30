@@ -1,0 +1,22 @@
+import { fileURLToPath } from 'node:url';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import pg from 'pg';
+
+export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
+
+// Any fixed number: it only has to be the same for every process migrating this database.
+const LOCK_KEY = 7_420_001;
+
+/** Applies pending migrations. Needs the owning (admin) user, not the application one. */
+export async function migrateDatabase(adminUrl: string): Promise<void> {
+  const client = new pg.Client({ connectionString: adminUrl });
+  await client.connect();
+  try {
+    // Held until the connection ends, so two servers starting together take turns.
+    await client.query('select pg_advisory_lock($1)', [LOCK_KEY]);
+    await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_DIR });
+  } finally {
+    await client.end();
+  }
+}

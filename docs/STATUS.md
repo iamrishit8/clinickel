@@ -7,7 +7,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 0.1 Repo, workspaces, strict TypeScript, lint with module-boundary rules, formatting, git hooks, all documents in 5.4
 - [x] 0.2 Autopilot runner, tested on a dummy package, including the usage-limit retry path
 - [x] 0.3 Server skeleton: configuration, errors, structured logs with personal data removed, health checks, cloud and hub modes
-- [ ] 0.4 Database: embedded Postgres, migrations, tenant policy helper, seed framework with a realistic demo clinic
+- [x] 0.4 Database: embedded Postgres, migrations, tenant policy helper, seed framework with a realistic demo clinic
 - [ ] 0.5 Transaction pipeline: permission, audit, outbox, idempotency; background jobs
 - [ ] 0.6 Test harness (unit, database, browser) and CI
 - [ ] 0.R Phase 0 review and exit test
@@ -207,5 +207,6 @@ None.
 
 Newest first, a few lines per package.
 
+- **0.4:** `packages/db`. Reach data only via `database.withTenant(clinicId, ...)`; new tables follow "Adding a table" in ARCHITECTURE.md. 0.5: `main.ts`/`server/src/database.ts` hold the `Database`; pg-boss needs its own schema and grants, and the audit log must revoke UPDATE and DELETE after `protect_tenant_table`. Demo clinic is `DEMO_CLINIC_ID`. Tests: `createTestDatabase()`.
 - **0.3:** `apps/server` (Hono). 0.4: register the database as a `HealthCheck` in `main.ts` and close its pool in `stop`. New log fields stay hidden until added to `SAFE_FIELDS` in `redact.ts`. Hono is version 5: read the installed types before using an unfamiliar API.
 - **0.1-0.2:** Workspace, lint boundaries, hooks, CI, documents and runner are in place. Only `core` and `contracts` packages exist; create others when first needed, following their `package.json` and `tsconfig.json`.

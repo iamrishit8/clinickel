@@ -1,3 +1,12 @@
 packages:
   - apps/*
   - packages/*
+# Install scripts that may run. The Postgres ones only recreate library symlinks;
+# esbuild (used by drizzle-kit) works without its own.
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': false
+  esbuild: false

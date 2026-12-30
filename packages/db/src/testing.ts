@@ -1,0 +1,42 @@
+/** A real Postgres in memory, for tests. */
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { tenantDatabase, type Database } from './database.ts';
+import { MIGRATIONS_DIR } from './migrate.ts';
+import * as schema from './schema/index.ts';
+
+export interface TestDatabase {
+  /** Behaves like the application's database: restricted user, row-level security on. */
+  database: Database;
+  /** Runs SQL as the owner, which skips row-level security. For arranging and inspecting. */
+  asOwner<Row>(query: string, params?: unknown[]): Promise<Row[]>;
+  /** Rows the application sees outside `withTenant`. Should always be none. */
+  countAsApplication(table: string): Promise<number>;
+}
+
+export async function createTestDatabase(): Promise<TestDatabase> {
+  const client = new PGlite();
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  const restrict = () => client.exec('set role clinickel_app');
+  await restrict();
+  return {
+    database: tenantDatabase(db, () => client.close()),
+    async countAsApplication(table) {
+      const { rows } = await client.query<{ count: number }>(
+        `select count(*)::int as count from "${table.replaceAll('"', '""')}"`,
+      );
+      return rows[0]?.count ?? 0;
+    },
+    async asOwner<Row>(query: string, params?: unknown[]) {
+      // One connection: do not call this while a tenant transaction is open.
+      await client.exec('reset role');
+      try {
+        return (await client.query<Row>(query, params)).rows;
+      } finally {
+        await restrict();
+      }
+    },
+  };
+}

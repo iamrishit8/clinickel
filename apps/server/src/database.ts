@@ -1,0 +1,43 @@
+import {
+  connectDatabase,
+  migrateDatabase,
+  seedDemoClinic,
+  startLocalDatabase,
+  type Database,
+} from '@clinickel/db';
+import type { ServerConfig } from './config.ts';
+import type { Logger } from './logger.ts';
+import { describeError } from './redact.ts';
+
+/** Starts or reaches the database. `close` also stops the one we started. */
+export async function openDatabase(config: ServerConfig, logger: Logger): Promise<Database> {
+  const options = {
+    onError: (error: Error) => logger.warn('database connection lost', describeError(error)),
+  };
+  let url: string;
+  let stop = async () => {};
+  if (config.database.kind === 'embedded') {
+    const local = await startLocalDatabase(config.database);
+    url = local.url;
+    stop = local.stop;
+  } else {
+    url = config.database.url;
+    if (config.database.adminUrl) await migrateDatabase(config.database.adminUrl);
+  }
+
+  try {
+    const database = await connectDatabase(url, options);
+    const close = async () => {
+      await database.close();
+      await stop();
+    };
+    if (config.seedDemo) {
+      const seeds = await seedDemoClinic(database);
+      if (seeds.length > 0) logger.info('demo clinic seeded', { seeds });
+    }
+    return { ...database, close };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}

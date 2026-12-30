@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@clinickel/contracts": "workspace:*"
+    "@clinickel/contracts": "workspace:*",
+    "uuid": "^14.0.3"
   }
 }

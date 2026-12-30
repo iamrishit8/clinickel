@@ -11,6 +11,18 @@
 | `CLINICKEL_PORT`      | 0-65535                          | `3000`    |
 | `CLINICKEL_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info`    |
 
+| Database variable              | Meaning                                                      | Default |
+| ------------------------------ | ------------------------------------------------------------ | ------- |
+| `CLINICKEL_DATABASE_URL`       | Postgres URL for the `clinickel_app` role. Required in cloud | none    |
+| `CLINICKEL_DATABASE_ADMIN_URL` | Owner URL; if set, migrations run at start                   | none    |
+| `CLINICKEL_DATA_DIR`           | Where a hub without a URL keeps its own database             | `.data` |
+| `CLINICKEL_DATABASE_PORT`      | Port of that database                                        | `54329` |
+| `CLINICKEL_SEED_DEMO`          | `true` adds the demo clinic. Refused in cloud                | `false` |
+
+With an external database, the owner must be able to create roles on the first migration, and `clinickel_app` then needs a login: `alter role clinickel_app login password '...'`.
+
+A hub's data directory holds the database, its passwords and `postgres.log`; copy it only while the server is stopped. To reset a development database, stop the server and delete `apps/server/.data`.
+
 Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standard output. Quote the `requestId` from an error to find its log line.
 
 ## Unattended build

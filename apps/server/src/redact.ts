@@ -16,6 +16,7 @@ const SAFE_FIELDS = new Set([
   'port',
   'requestId',
   'route',
+  'seeds',
   'signal',
   'stack',
   'status',

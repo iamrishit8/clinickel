@@ -11,7 +11,11 @@ const SECRET = 'Test Patient 9876543210';
 function setup(options: Partial<AppOptions> = {}, mode = 'hub') {
   const lines: string[] = [];
   const logger = createLogger('debug', (line) => lines.push(line));
-  const app = createApp({ config: loadConfig({ CLINICKEL_MODE: mode }), logger, ...options });
+  const app = createApp({
+    config: loadConfig({ CLINICKEL_MODE: mode, CLINICKEL_DATABASE_URL: 'postgres://db/unused' }),
+    logger,
+    ...options,
+  });
   app.get('/patients/:phone', (c) => c.json({}));
   app.get('/boom', () => {
     throw new Error(SECRET);

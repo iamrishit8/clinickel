@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798665695027,
+      "tag": "0000_tenant-policy-helper",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798665695625,
+      "tag": "0001_clinic-and-people",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798665696181,
+      "tag": "0002_protect-clinic-and-people",
+      "breakpoints": true
+    }
+  ]
+}

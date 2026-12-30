@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
+import { openDatabase } from './database.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { describeError } from './redact.ts';
 
@@ -26,12 +27,17 @@ function logCrashes(logger: Logger): void {
   process.on('unhandledRejection', crash);
 }
 
-function start(): void {
+async function start(): Promise<void> {
   const config = readConfig();
   const logger = createLogger(config.logLevel);
   logCrashes(logger);
 
-  const app = createApp({ config, logger });
+  const database = await openDatabase(config, logger);
+  const app = createApp({
+    config,
+    logger,
+    healthChecks: [{ name: 'database', check: () => database.ping() }],
+  });
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, ({ port }) =>
     logger.info('server started', { mode: config.mode, host: config.host, port }),
   );
@@ -39,10 +45,18 @@ function start(): void {
   const stop = (signal: string) => {
     logger.info('server stopping', { signal });
     setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
-    server.close(() => process.exit(0));
+    server.close(() => {
+      database.close().then(
+        () => process.exit(0),
+        (error: unknown) => {
+          logger.error('database did not close', describeError(error));
+          process.exit(1);
+        },
+      );
+    });
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
 }
 
-start();
+await start();
