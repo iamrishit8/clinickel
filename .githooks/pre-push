@@ -1,0 +1,10 @@
+#!/bin/sh
+# What is already published is never rewritten or deleted.
+zero() { case "$1" in *[!0]*) return 1 ;; esac; }
+while read -r local_ref local_sha remote_ref remote_sha; do
+  zero "$remote_sha" && continue
+  if zero "$local_sha" || ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "Push rejected: $remote_ref would be rewritten or deleted." >&2
+    exit 1
+  fi
+done

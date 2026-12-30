@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // The autopilot loop: one fresh session per work package, then verify and push each phase.
+// A push that cannot happen is retried; a phase that fails verification gets a repair session.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +25,8 @@ const config = {
     process.env.AUTOPILOT_VERIFY ??
     'pnpm install --frozen-lockfile && pnpm check && pnpm test:e2e:install && pnpm test:e2e',
 };
+
+const RETRY_REMOTE_MS = 5 * 60_000;
 
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -69,24 +72,80 @@ function commitStatus(id, state, message) {
   git('commit', '-m', message, '--', 'docs/STATUS.md');
 }
 
-function pushPhase(phase) {
-  log(`Phase ${phase}: verifying before push`);
-  if (!isClean()) throw new Error('Working tree is not clean; refusing to push.');
-  execFileSync('/bin/sh', ['-c', config.verify], { cwd: root, stdio: 'inherit' });
-  if (!git('tag', '--list', `phase-${phase}`)) {
-    git('tag', '-a', `phase-${phase}`, '-m', `Phase ${phase} complete`);
+/** Why the phase may not be pushed yet, or nothing if it may. */
+function verify() {
+  if (!isClean()) return 'the working tree has uncommitted changes.';
+  try {
+    execFileSync('/bin/sh', ['-c', config.verify], { cwd: root, stdio: 'inherit' });
+  } catch {
+    return 'the verification command failed.';
   }
-  git('push', 'origin', 'main', `refs/tags/phase-${phase}`);
+  return isClean() ? undefined : 'verification leaves uncommitted changes behind.';
+}
+
+async function retryRemoteLater(problem) {
+  log(`${problem}; retrying later`);
+  await sleepUntil(Date.now() + RETRY_REMOTE_MS);
+}
+
+async function pushPhase(phase, bin) {
+  log(`Phase ${phase}: verifying before push`);
+  const reason = verify();
+  if (reason) return repair(phase, reason, bin);
+  // Forced only locally: a tag left by a push that failed may point at an older commit.
+  git('tag', '-f', '-a', `phase-${phase}`, '-m', `Phase ${phase} complete`);
+  try {
+    // Both or neither: the tag on the remote is what marks the phase as pushed.
+    git('push', '--atomic', 'origin', 'main', `refs/tags/phase-${phase}`);
+  } catch {
+    return retryRemoteLater(`Phase ${phase}: push failed`);
+  }
   log(`Phase ${phase}: pushed`);
 }
 
-function promptFor(pkg) {
+function promptFrom(names, values) {
   const read = (name) => readFileSync(join(root, 'scripts/autopilot', name), 'utf8');
-  const extra = pkg.id.endsWith('.R') ? `\n${read('review.md')}` : '';
-  return (read('prompt.md') + extra)
-    .replaceAll('{{ID}}', pkg.id)
-    .replaceAll('{{TITLE}}', pkg.title)
-    .replaceAll('{{PHASE}}', String(pkg.phase));
+  return names
+    .map(read)
+    .join('\n')
+    .replace(/\{\{(\w+)\}\}/g, (_match, key) => values[key]);
+}
+
+/** Runs one session. A limit or a passing fault is waited out here. */
+async function session(label, prompt, bin) {
+  const logFile = join(stateDir, 'logs', `${label}-${Date.now()}.jsonl`);
+  const run = await runSession({
+    bin,
+    args: sessionArgs(prompt, config.model),
+    cwd: root,
+    logFile,
+    timeoutMs: config.timeoutMs,
+  });
+  return { ...classify(run.output, run.exitCode), logFile };
+}
+
+async function waitOut(label, outcome) {
+  if (outcome.kind === 'auth')
+    throw new Error('Claude Code is not signed in. Run `claude` and /login.');
+  if (outcome.kind !== 'limit' && outcome.kind !== 'transient') return false;
+  log(`${label}: ${outcome.kind}, resuming at ${new Date(outcome.resumeAt).toISOString()}`);
+  await sleepUntil(outcome.resumeAt);
+  return true;
+}
+
+async function repair(phase, reason, bin) {
+  const label = `repair-${phase}`;
+  const state = loadState();
+  const record = (state[label] ??= { attempts: 0 });
+  if (record.attempts >= config.maxAttempts) {
+    throw new Error(`Phase ${phase} still fails after ${record.attempts} repairs: ${reason}`);
+  }
+  log(`Phase ${phase}: ${reason} Starting a repair session.`);
+  const values = { PHASE: phase, REASON: reason, VERIFY: config.verify };
+  const outcome = await session(label, promptFrom(['repair.md'], values), bin);
+  if (await waitOut(label, outcome)) return;
+  record.attempts += 1;
+  saveState(state);
 }
 
 async function build(pkg, bin) {
@@ -94,33 +153,23 @@ async function build(pkg, bin) {
   const record = (state[pkg.id] ??= { attempts: 0, sessions: 0 });
   const before = head();
   log(`${pkg.id}: starting session ${record.sessions + 1} (${pkg.title})`);
-  const logFile = join(stateDir, 'logs', `${pkg.id}-${Date.now()}.jsonl`);
-  const run = await runSession({
-    bin,
-    args: sessionArgs(promptFor(pkg), config.model),
-    cwd: root,
-    logFile,
-    timeoutMs: config.timeoutMs,
-  });
-  const outcome = classify(run.output, run.exitCode);
-  const done = parseStatus(readStatus()).find((p) => p.id === pkg.id)?.state === 'done';
+  const names = pkg.id.endsWith('.R') ? ['prompt.md', 'review.md'] : ['prompt.md'];
+  const values = { ID: pkg.id, TITLE: pkg.title, PHASE: pkg.phase };
+  const outcome = await session(pkg.id, promptFrom(names, values), bin);
+  const marked = parseStatus(readStatus()).find((p) => p.id === pkg.id)?.state === 'done';
 
-  if (done && head() !== before && isClean()) {
+  if (marked && head() !== before && isClean()) {
     log(`${pkg.id}: done`);
     return;
   }
-  if (outcome.kind === 'limit' || outcome.kind === 'transient') {
-    log(`${pkg.id}: ${outcome.kind}, resuming at ${new Date(outcome.resumeAt).toISOString()}`);
-    await sleepUntil(outcome.resumeAt);
-    return;
-  }
-  if (outcome.kind === 'auth')
-    throw new Error('Claude Code is not signed in. Run `claude` and /login.');
+  // Marked done but not committed: left that way, the package would never be taken up again.
+  if (marked) writeFileSync(statusPath, setState(readStatus(), pkg.id, 'pending'));
+  if (await waitOut(pkg.id, outcome)) return;
 
   record.sessions += 1;
   if (head() === before) record.attempts += 1;
   saveState(state);
-  log(`${pkg.id}: not finished (${outcome.kind}), see ${logFile}`);
+  log(`${pkg.id}: not finished (${outcome.kind}), see ${outcome.logFile}`);
   if (record.attempts >= config.maxAttempts || record.sessions >= config.maxSessionsPerPackage) {
     commitStatus(pkg.id, 'blocked', `chore(autopilot): mark ${pkg.id} blocked`);
     log(`${pkg.id}: marked blocked`);
@@ -140,9 +189,16 @@ async function main() {
       await sleepUntil(Date.now() + 10 * 60_000);
       continue;
     }
-    const action = nextAction(parseStatus(readStatus()), pushedPhases());
+    let pushed;
+    try {
+      pushed = pushedPhases();
+    } catch {
+      await retryRemoteLater('Cannot reach the remote');
+      continue;
+    }
+    const action = nextAction(parseStatus(readStatus()), pushed);
     if (action.type === 'build') await build(action.pkg, bin);
-    else if (action.type === 'push') pushPhase(action.phase);
+    else if (action.type === 'push') await pushPhase(action.phase, bin);
     else if (action.type === 'halt') {
       log(`Stopped: foundation package ${action.blocked.id} is blocked.`);
       process.exitCode = 1;

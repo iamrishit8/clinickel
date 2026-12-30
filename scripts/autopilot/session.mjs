@@ -64,6 +64,13 @@ export function runSession({ bin, args, cwd, logFile, timeoutMs }) {
       }
     };
     const timer = setTimeout(killGroup, timeoutMs);
+    // The session has its own process group, so it would outlive a runner that is interrupted.
+    const interrupted = () => {
+      killGroup();
+      process.exit(130);
+    };
+    process.once('SIGINT', interrupted);
+    process.once('SIGTERM', interrupted);
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk) => {
         log.write(chunk);
@@ -72,6 +79,8 @@ export function runSession({ bin, args, cwd, logFile, timeoutMs }) {
     }
     const finish = (exitCode) => {
       clearTimeout(timer);
+      process.off('SIGINT', interrupted);
+      process.off('SIGTERM', interrupted);
       killGroup(); // no dev servers left running after a session
       log.end();
       resolve({ output, exitCode });
