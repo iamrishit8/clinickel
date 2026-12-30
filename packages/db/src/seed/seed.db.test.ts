@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { patients, staffMembers } from '../schema/index.ts';
+import { listMemberships } from '../identity.ts';
+import { patients } from '../schema/index.ts';
 import { createTestDatabase, type TestDatabase } from '../testing.ts';
 import { DEMO_CLINIC_ID, DEMO_SEEDS, seedDemoClinic } from './demo.ts';
 import { runSeeds, seedContext } from './framework.ts';
@@ -13,7 +14,7 @@ afterAll(() => test.database.close());
 
 const readDemo = () =>
   test.database.withTenant(DEMO_CLINIC_ID, async (tx) => ({
-    staff: await tx.select().from(staffMembers),
+    staff: await listMemberships(tx),
     patients: await tx.select().from(patients),
   }));
 
@@ -27,7 +28,7 @@ describe('demo clinic', () => {
 
   it('is realistic: several roles, shared family phones, all ages, three languages', async () => {
     const demo = await readDemo();
-    expect(new Set(demo.staff.map((member) => member.role)).size).toBe(6);
+    expect(new Set(demo.staff.flatMap((member) => member.roles)).size).toBe(6);
     expect(new Set(demo.patients.map((p) => p.phone)).size).toBeLessThan(demo.patients.length);
     expect(new Set(demo.patients.map((p) => p.preferredLanguage))).toEqual(
       new Set(['en', 'hi', 'mr']),

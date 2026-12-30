@@ -12,7 +12,7 @@ const actor: Actor = {
   kind: 'staff',
   clinicId: DEMO_CLINIC_ID,
   staffId: idFrom(0, new Uint8Array(16)),
-  role: 'receptionist',
+  roles: ['receptionist'],
 };
 const otherClinic: Actor = { ...actor, clinicId: '019b76da-a800-7000-8000-000000000002' };
 
@@ -101,7 +101,7 @@ describe('commands', () => {
     unchanged(
       () =>
         execute(test.database, register, {
-          actor: { ...actor, role: 'pharmacist' },
+          actor: { ...actor, roles: ['pharmacist'] },
           input: {},
         }),
       { code: 'forbidden' },
@@ -171,9 +171,12 @@ describe('queries', () => {
   });
 
   it('refuses a role without permission', () =>
-    unchanged(() => query(test.database, view, { actor: { ...actor, role: 'lab' }, input: {} }), {
-      code: 'forbidden',
-    }));
+    unchanged(
+      () => query(test.database, view, { actor: { ...actor, roles: ['lab'] }, input: {} }),
+      {
+        code: 'forbidden',
+      },
+    ));
 });
 
 describe('audit log', () => {

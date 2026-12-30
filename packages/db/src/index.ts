@@ -12,6 +12,19 @@ export {
   type LocalDatabase,
   type LocalDatabaseOptions,
 } from './embedded.ts';
+export {
+  findBranch,
+  findClinic,
+  findMembership,
+  insertMembership,
+  listBranches,
+  listMemberships,
+  lockClinic,
+  updateMembership,
+  userIdForPhone,
+  type Membership,
+  type NewMembership,
+} from './identity.ts';
 export type { Jobs, OutboxJob } from './jobs.ts';
 export { migrateDatabase } from './migrate.ts';
 export {

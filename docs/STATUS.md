@@ -24,7 +24,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 2: Identity, access and patients
 
-- [ ] 2.1 Clinics, branches, users, memberships
+- [x] 2.1 Clinics, branches, users, memberships
 - [ ] 2.2 Phone OTP, PIN switching, owner second factor, devices
 - [ ] 2.3 Roles, permissions, separate access by role
 - [ ] 2.4 Audit log and its viewer: who saw or changed what, with before and after
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **2.1:** `users` + `memberships` replace `staff_members`; `Actor` now has `roles` (ARCHITECTURE "Clinics and people", D037-D039). No routes or screens yet. 2.2: add routes for `apps/server/src/identity` and build the `Actor` from an **active** membership; sign-in needs its own `SECURITY DEFINER` function to list a number's memberships before a clinic is chosen (RLS hides them), and must handle one number in several clinics. 2.3: `sectionsFor` takes one role; use the union of the person's roles. 2.5: reuse `mobileNumber` from `contracts`. 2.7: screens for clinic, branches and staff, including adding doctors. 3.2: sync memberships by phone, not user ID. CI passed on `main` for Phase 1.
 - **1.R:** Exit test, run 2026-12-31:
   - Gallery passes contrast and accessibility checks in both themes: **pass.** Axe (WCAG 2.2 AA) on the gallery, its overlays and states, and the shell, 36 tests across four projects, each scanning light and dark; token contrast tests (charts and focus rings) pass.
   - All tests: **pass** on macOS (243 unit and database, 192 browser, 8 skipped) and from a clean clone on Linux arm64 in Debian (243; 176 browser, 24 skipped: visual tests are macOS only, D035). Linux unit tests ran with `--maxWorkers=4`: with the default eight, the 4 GB test machine killed a worker.

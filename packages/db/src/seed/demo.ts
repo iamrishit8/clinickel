@@ -1,4 +1,5 @@
-import { branches, clinics, patients, staffMembers } from '../schema/index.ts';
+import { insertMembership } from '../identity.ts';
+import { branches, clinics, patients } from '../schema/index.ts';
 import type { Database } from '../database.ts';
 import { DEMO_HOUSEHOLDS, DEMO_STAFF, demoPhone } from './demo-data.ts';
 import { runSeeds, type Seed } from './framework.ts';
@@ -25,16 +26,17 @@ const clinic: Seed = {
 const staff: Seed = {
   name: 'demo-staff',
   async run(tx, { clinicId, id }) {
-    await tx.insert(staffMembers).values(
-      DEMO_STAFF.map(([fullName, role, registrationNumber], index) => ({
+    for (const [index, [fullName, role, registrationNumber]] of DEMO_STAFF.entries()) {
+      await insertMembership(tx, {
         id: id(`staff:${index}`),
         clinicId,
         fullName,
-        role,
+        // The owner of a small clinic usually sees patients too.
+        roles: role === 'owner' ? ['owner', 'doctor'] : [role],
         phone: demoPhone(100 + index),
         registrationNumber: registrationNumber ?? null,
-      })),
-    );
+      });
+    }
   },
 };
 

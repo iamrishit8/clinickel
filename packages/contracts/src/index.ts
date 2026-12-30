@@ -3,3 +3,6 @@ export const API_VERSION = 'v1';
 
 export * from './errors.ts';
 export * from './health.ts';
+export * from './identity.ts';
+export * from './phone.ts';
+export * from './roles.ts';

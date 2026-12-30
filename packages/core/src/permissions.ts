@@ -3,10 +3,12 @@ import type { StaffRole } from './people.ts';
 
 /**
  * Who is acting, taken from the signed-in session or the server itself, never
- * from request input. `system` is work nobody is signed in for, such as jobs.
+ * from request input. `staffId` is the person's membership of this clinic, and
+ * `roles` are all the roles it has. `system` is work nobody is
+ * signed in for, such as jobs.
  */
 export type Actor =
-  | { kind: 'staff'; clinicId: string; staffId: string; role: StaffRole }
+  | { kind: 'staff'; clinicId: string; staffId: string; roles: readonly StaffRole[] }
   | { kind: 'system'; clinicId: string };
 
 /** One action and who may do it. Anyone not named is refused. */
@@ -21,7 +23,7 @@ export interface Permission {
 export function isAllowed(actor: Actor, permission: Permission): boolean {
   return actor.kind === 'system'
     ? permission.system === true
-    : permission.roles.includes(actor.role);
+    : actor.roles.some((role) => permission.roles.includes(role));
 }
 
 export function authorise(actor: Actor, permission: Permission): void {

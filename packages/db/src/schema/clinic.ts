@@ -1,4 +1,4 @@
-import { pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { id, timestamps } from './columns.ts';
 
 export const clinics = pgTable('clinics', {
@@ -26,6 +26,8 @@ export const branches = pgTable(
     state: text('state').notNull(),
     pinCode: text('pin_code').notNull(),
     phone: text('phone').notNull(),
+    /** A closed branch is kept: records point to it. */
+    active: boolean('active').notNull().default(true),
   },
   (table) => [unique('branches_clinic_id_id').on(table.clinicId, table.id)],
 );

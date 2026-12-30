@@ -1,28 +1,8 @@
-import { SEXES, STAFF_ROLES } from '@clinickel/core';
+import { SEXES } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
+import { check, date, index, pgTable, text, unique } from 'drizzle-orm/pg-core';
 import { tenantColumns } from './clinic.ts';
-
-// Constants of our own, written into the SQL because a constraint takes no parameters.
-const oneOf = (values: readonly string[]) =>
-  sql.raw(values.map((value) => `'${value}'`).join(', '));
-
-export const staffMembers = pgTable(
-  'staff_members',
-  {
-    ...tenantColumns(),
-    fullName: text('full_name').notNull(),
-    phone: text('phone').notNull(),
-    role: text('role', { enum: STAFF_ROLES }).notNull(),
-    registrationNumber: text('registration_number'),
-    active: boolean('active').notNull().default(true),
-  },
-  (table) => [
-    unique('staff_members_clinic_id_id').on(table.clinicId, table.id),
-    unique('staff_members_clinic_id_phone').on(table.clinicId, table.phone),
-    check('staff_members_role', sql`${table.role} in (${oneOf(STAFF_ROLES)})`),
-  ],
-);
+import { oneOf } from './sql.ts';
 
 export const patients = pgTable(
   'patients',

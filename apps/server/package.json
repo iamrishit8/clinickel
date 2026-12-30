@@ -16,6 +16,7 @@
     "@clinickel/core": "workspace:*",
     "@clinickel/db": "workspace:*",
     "@hono/node-server": "^2.2.0",
+    "drizzle-orm": "0.45.4",
     "hono": "^5.0.6",
     "zod": "^4.6.7"
   }

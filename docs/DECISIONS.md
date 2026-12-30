@@ -46,7 +46,7 @@ The hub uses the `@embedded-postgres/*` binary packages (Postgres 18) and starts
 
 The application connects as `clinickel_app` (no superuser, no BYPASSRLS; the server refuses any other) and reaches data only through `withTenant`, which sets `app.clinic_id` for one transaction. Migrations call `app.protect_tenant_table` for each table. Rejected: filtering by `clinic_id` in queries alone, where one forgotten filter leaks data; a database per clinic, which the cloud could not run cheaply.
 
-## D012 Staff belong to one clinic for now (2026-12-31)
+## D012 Staff belong to one clinic for now (2026-12-31, replaced by D037)
 
 `staff_members` is clinic-owned. Phase 2.1 decides whether one sign-in spans clinics and adds users and memberships if so. Rejected: a global users table now, readable across tenants before sign-in exists.
 
@@ -149,3 +149,15 @@ Two axe findings are set aside in the tests: Base UI's invisible focus markers, 
 `packages/i18n` holds one TypeScript object per language, with the English one as the type of the rest, so a missing or misspelt sentence fails the type check. Sentences with values are functions; counts use the browser's `Intl.PluralRules`. All languages are in the app, so switching works offline. The choice is saved on the device, like the theme (D026), and until one is made the device's language decides. Rejected: i18next and react-intl, which add a message syntax and code for loading and fallback that two bundled languages do not need. Revisit if catalogues grow large or outside translators need a file format.
 
 The Hindi interface text has not been reviewed by a native speaker; that review is needed before a clinic uses it. It is separate from the medical phrase bank for patients (PLAN 6 and 8.4), which stays off until reviewed.
+
+## D037 One sign-in per phone number, one membership per clinic (2026-12-31)
+
+`users` holds only the mobile number that signs in, and is the one table shared by all clinics. Everything a clinic knows about a person (name, roles, registration number, branches, active) is in its own `memberships` row, so no clinic can change what another sees. The application can read a user only when the current clinic has them as staff, and cannot insert, change or delete one: `app.user_id_for_phone` finds or makes the row and returns the ID alone, so nothing is learnt about other clinics. A new number for a member moves the membership to that number's user. Rejected: separate accounts per clinic, since doctors often sit at two clinics and sign-in starts from a phone number before a clinic is known; a name on the shared row.
+
+## D038 A membership can hold several roles (2026-12-31)
+
+Owners of small clinics usually see patients too, so `roles` is a list and a person may do what any of their roles may. A doctor must have a registration number, which prescriptions print. A member works at all branches, including later ones, or at a named list; an empty list never means all. Rejected: one role, which would hide consultations from an owner-doctor; one membership per role, which splits one person's audit trail.
+
+## D039 Sign-in comes before identity screens and routes (2026-12-31)
+
+2.1 delivers the tables, rules, input schemas (`contracts`) and audited commands and queries, with no HTTP route and no screen: without a session there is no trustworthy `Actor`. 2.2 adds routes with the session, and the screens for clinic, branches and staff come with the setup wizard (2.7). Nothing is deleted: staff are deactivated and branches closed, because records point to them, and a clinic always keeps one active owner and one open branch.

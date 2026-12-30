@@ -1,13 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { patients } from './schema/index.ts';
+import { patients, users } from './schema/index.ts';
 import { DEMO_CLINIC_ID, seedDemoClinic } from './seed/demo.ts';
 import { createTestDatabase, type TestDatabase } from './testing.ts';
 
 const OTHER_CLINIC_ID = '019b76da-a800-7000-8000-000000000002';
 
-/** Tables deliberately shared by all clinics. Holds no clinic or patient data. */
-const SHARED_TABLES: string[] = [];
+/**
+ * Tables deliberately shared by all clinics. Holds no clinic or patient data.
+ * `users` has a policy of its own, tested below.
+ */
+const SHARED_TABLES = ['users'];
 
 let test: TestDatabase;
 
@@ -66,7 +69,8 @@ describe('every table', () => {
   it('links clinic-owned tables only within one clinic', async () => {
     const loose = await test.asOwner(`
       select conname from pg_constraint c
-      where contype = 'f' and confrelid <> 'public.clinics'::regclass
+      where contype = 'f'
+        and confrelid not in ('public.clinics'::regclass, 'public.users'::regclass)
         and connamespace <> 'pgboss'::regnamespace
         and not exists (
           select 1 from pg_attribute a
@@ -129,5 +133,24 @@ describe('tenant isolation', () => {
       ),
       DENIED,
     );
+  });
+});
+
+describe('users, shared by all clinics', () => {
+  const userCount = (clinicId: string) =>
+    test.database.withTenant(clinicId, async (tx) => (await tx.select().from(users)).length);
+
+  it('shows a clinic only its own staff’s numbers', async () => {
+    expect(await userCount(DEMO_CLINIC_ID)).toBeGreaterThan(5);
+    expect(await userCount(OTHER_CLINIC_ID)).toBe(0);
+    expect(await test.countAsApplication('users')).toBe(0);
+  });
+
+  it('cannot be written by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`insert into users (phone) values ('+915550008888')`), DENIED);
+    await rejectsWith(write(sql`update users set phone = '+915550008888'`), DENIED);
+    await rejectsWith(write(sql`delete from users`), DENIED);
   });
 });
