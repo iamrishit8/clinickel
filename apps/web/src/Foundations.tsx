@@ -2,47 +2,30 @@
 import {
   applyThemePreference,
   colorTokens,
+  RadioGroup,
   readThemePreference,
   saveThemePreference,
   themePreferences,
   type ThemePreference,
 } from '@clinickel/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Components } from './Components.tsx';
 import { scriptSamples } from './samples.ts';
 
 const densities = ['comfortable', 'compact'] as const;
-
-interface ChoiceProps<T extends string> {
-  legend: string;
-  options: readonly T[];
-  value: T;
-  onChange: (value: T) => void;
-}
-
-function Choice<T extends string>({ legend, options, value, onChange }: ChoiceProps<T>) {
-  return (
-    <fieldset className="flex flex-wrap items-center gap-3">
-      <legend className="font-mono text-label uppercase text-muted">{legend}</legend>
-      {options.map((option) => (
-        <label key={option} className="flex h-control items-center gap-1.5 capitalize">
-          <input
-            type="radio"
-            name={legend}
-            checked={value === option}
-            onChange={() => onChange(option)}
-          />
-          {option}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
+const labelled = <T extends string>(values: readonly T[]) =>
+  values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
 
 export function Foundations() {
   const [theme, setTheme] = useState<ThemePreference>(() =>
     readThemePreference(() => localStorage),
   );
   const [density, setDensity] = useState<(typeof densities)[number]>('comfortable');
+
+  // On <html>, so that dialogs, menus and toasts share it.
+  useEffect(() => {
+    document.documentElement.dataset.density = density;
+  }, [density]);
 
   function chooseTheme(next: ThemePreference) {
     setTheme(next);
@@ -51,11 +34,21 @@ export function Foundations() {
   }
 
   return (
-    <main data-density={density} className="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-8">
+    <main className="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-8">
       <h1 className="text-display">Clinickel foundations</h1>
       <div className="flex flex-wrap gap-6">
-        <Choice legend="Theme" options={themePreferences} value={theme} onChange={chooseTheme} />
-        <Choice legend="Density" options={densities} value={density} onChange={setDensity} />
+        <RadioGroup
+          legend="Theme"
+          options={labelled(themePreferences)}
+          value={theme}
+          onChange={chooseTheme}
+        />
+        <RadioGroup
+          legend="Density"
+          options={labelled(densities)}
+          value={density}
+          onChange={setDensity}
+        />
       </div>
 
       <section className="rounded-panel border border-border bg-surface p-4">
@@ -64,17 +57,9 @@ export function Foundations() {
         <p>Asha Verma, 64 years. Paracetamol 500 mg, ₹1,250.00 due.</p>
         <p className="text-muted">Muted text for secondary detail.</p>
         <p className="font-mono text-label">TOKEN A-014 · 1-0-1 × 5 DAYS</p>
-        <div className="mt-3 flex flex-wrap gap-3">
-          <button className="h-control rounded-md bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover">
-            Primary action
-          </button>
-          <input
-            aria-label="Sample field"
-            placeholder="Phone number"
-            className="h-control rounded-md border border-border-strong bg-surface px-3 placeholder:text-muted"
-          />
-        </div>
       </section>
+
+      <Components />
 
       <section className="grid gap-3 sm:grid-cols-2">
         <p className="rounded-lg bg-danger-soft p-3 text-danger">

@@ -105,3 +105,11 @@ Self-hosted Noto (Fontsource) covers the scripts of the 22 scheduled languages, 
 ## D026 Theme choice is stored on the device (2026-12-31)
 
 It is kept in `localStorage`, keyed by user once users exist (2.1), and works with no network. Rejected for now: a database column, which would need sign-in and sync; it can be added if staff want the choice to follow them between devices.
+
+## D027 Components are built on Base UI, with native form controls (2026-12-31)
+
+Base UI supplies the behaviour of dialogs, menus, tabs and toasts (focus, keyboard, screen readers); the look is our tokens. Inputs, selects, checkboxes and radios are the browser's own, so phones show their usual pickers. A searchable picker, for medicines, comes with 5.3. Rejected: writing focus and keyboard handling ourselves; Radix with a second library for what it lacks; a styled pop-up select.
+
+## D028 Overlays protect typed work and dialog buttons (2026-12-31)
+
+A tap outside a dialog does not close it, and hidden tabs stay mounted, so input is not lost by accident. Warnings and errors stay until closed. Toasts sit at the top on phones, because at the bottom they covered the buttons of a dialog.

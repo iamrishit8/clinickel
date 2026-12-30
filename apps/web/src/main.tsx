@@ -1,5 +1,5 @@
 import '@clinickel/ui/styles.css';
-import { applyThemePreference, readThemePreference } from '@clinickel/ui';
+import { applyThemePreference, readThemePreference, ToastProvider } from '@clinickel/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Foundations } from './Foundations.tsx';
@@ -14,6 +14,8 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 createRoot(root).render(
   <StrictMode>
-    <Foundations />
+    <ToastProvider>
+      <Foundations />
+    </ToastProvider>
   </StrictMode>,
 );

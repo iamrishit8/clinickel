@@ -45,7 +45,14 @@
 }
 
 @layer base {
+  /* Dialogs, menus and toasts are drawn at the end of the body, above the app. */
+  #root {
+    isolation: isolate;
+  }
+
   body {
+    /* iOS: lets a dialog's backdrop cover the page after it has been scrolled. */
+    position: relative;
     background: var(--ck-page);
     color: var(--ck-ink);
     font-family: var(--font-sans);

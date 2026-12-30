@@ -28,6 +28,7 @@ const light = {
   'panel-mist': '#E4EAEE',
   inverse: '#1B1916',
   'on-inverse': '#F4F2ED',
+  scrim: '#1B1916', // dims the screen behind a dialog
 };
 
 export type ColorToken = keyof typeof light;
@@ -59,6 +60,7 @@ const dark: Record<ColorToken, string> = {
   'panel-mist': '#1F272C',
   inverse: '#2F2C27',
   'on-inverse': '#F4F2ED',
+  scrim: '#000000',
 };
 
 export const themes: Record<ThemeName, Record<ColorToken, string>> = { light, dark };
