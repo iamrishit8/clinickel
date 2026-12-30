@@ -1,4 +1,6 @@
-import { STAFF_ROLES, type StaffRole } from '@clinickel/core';
+import { STAFF_ROLES } from '@clinickel/core';
+import { isLocale, localeInfo, locales } from '@clinickel/i18n';
+import { useI18n } from '@clinickel/i18n/react';
 import {
   Button,
   Dialog,
@@ -9,48 +11,46 @@ import {
 } from '@clinickel/ui';
 import { densityPreferences, type Preferences } from './preferences.ts';
 
-export const roleNames: Record<StaffRole, string> = {
-  owner: 'Owner',
-  doctor: 'Doctor',
-  receptionist: 'Receptionist',
-  pharmacist: 'Pharmacist',
-  lab: 'Lab',
-  accountant: 'Accountant',
-};
-
-const themeNames = { system: 'Same as device', light: 'Light', dark: 'Dark' };
-const densityNames = { auto: 'Suit my role', comfortable: 'Comfortable', compact: 'Compact' };
-
 /** How this device shows the app. */
 export function PreferencesDialog({ preferences }: { preferences: Preferences }) {
+  const { locale, t, setLocale } = useI18n();
+  const words = t.preferences;
   return (
     <Dialog
-      title="Display and role"
+      title={words.title}
       trigger={
-        <Button variant="quiet" className="px-2" aria-label="Display and role">
+        <Button variant="quiet" className="px-2" aria-label={words.title}>
           <SettingsIcon />
         </Button>
       }
     >
+      <RadioGroup
+        legend={words.language}
+        options={locales.map((value) => ({ value, label: localeInfo[value].name, lang: value }))}
+        value={locale}
+        onChange={(value) => {
+          if (isLocale(value)) setLocale(value);
+        }}
+      />
       <SelectField
-        label="View as"
-        hint="There is no sign-in yet, so choose which role’s screens to see."
+        label={words.viewAs}
+        hint={words.viewAsHint}
         value={preferences.role}
         onChange={(event) => {
           const role = STAFF_ROLES.find((value) => value === event.target.value);
           if (role) preferences.chooseRole(role);
         }}
-        options={STAFF_ROLES.map((value) => ({ value, label: roleNames[value] }))}
+        options={STAFF_ROLES.map((value) => ({ value, label: t.roles[value] }))}
       />
       <RadioGroup
-        legend="Theme"
-        options={themePreferences.map((value) => ({ value, label: themeNames[value] }))}
+        legend={words.theme}
+        options={themePreferences.map((value) => ({ value, label: words.themes[value] }))}
         value={preferences.theme}
         onChange={preferences.chooseTheme}
       />
       <RadioGroup
-        legend="Spacing"
-        options={densityPreferences.map((value) => ({ value, label: densityNames[value] }))}
+        legend={words.spacing}
+        options={densityPreferences.map((value) => ({ value, label: words.densities[value] }))}
         value={preferences.density}
         onChange={preferences.chooseDensity}
       />

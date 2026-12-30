@@ -59,3 +59,18 @@ test('the app shell', async ({ page }) => {
   await page.getByRole('button', { name: 'Search actions' }).click();
   await expect.soft(page).toHaveScreenshot('palette.png');
 });
+
+test.describe('in Hindi', () => {
+  test.use({ locale: 'hi-IN' });
+
+  test('the app shell', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /^जुड़ा है/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect.soft(page).toHaveScreenshot('shell-hi.png');
+
+    await page.getByRole('button', { name: 'दिखावट और भूमिका' }).click();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect.soft(page).toHaveScreenshot('preferences-hi.png');
+  });
+});

@@ -16,7 +16,8 @@ export function Checkbox({ label, ...props }: CheckboxProps) {
 
 export interface RadioGroupProps<T extends string> {
   legend: string;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  /** `lang` marks a label written in another language than the screen. */
+  options: readonly { value: T; label: string; lang?: string; disabled?: boolean }[];
   value: T | undefined;
   onChange: (value: T) => void;
 }
@@ -45,7 +46,7 @@ export function RadioGroup<T extends string>({
             onChange={() => onChange(option.value)}
             className="size-5 shrink-0"
           />
-          {option.label}
+          <span lang={option.lang}>{option.label}</span>
         </label>
       ))}
     </fieldset>

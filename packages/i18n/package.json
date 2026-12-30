@@ -1,0 +1,23 @@
+{
+  "name": "@clinickel/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@clinickel/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

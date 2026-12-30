@@ -43,6 +43,7 @@ export default tseslint.config(
                 '@clinickel/db*',
                 '@clinickel/adapters*',
                 '@clinickel/ui*',
+                '@clinickel/i18n*',
                 'hono*',
                 'react*',
                 'drizzle-orm*',

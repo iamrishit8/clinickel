@@ -1,5 +1,5 @@
+import { useI18n } from '@clinickel/i18n/react';
 import { DangerIcon, InfoIcon, WarningIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 export type ClinicalTone = 'danger' | 'warning' | 'info';
 
@@ -11,11 +11,12 @@ const tones = {
 
 /** A state shown as colour, icon and word together, so none of them has to carry it alone. */
 export function ToneBadge({ tone, label }: { tone: ClinicalTone; label?: string }) {
+  const words = useI18n().t.ui;
   const { Icon, style } = tones[tone];
   return (
     <span className={`inline-flex items-center gap-1 rounded-sm px-2 py-0.5 ${style}`}>
       <Icon />
-      {label ?? strings.tone[tone]}
+      {label ?? words.tone[tone]}
     </span>
   );
 }

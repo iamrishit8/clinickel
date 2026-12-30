@@ -27,5 +27,6 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 ## Accessibility and visual
 
 - `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practice) on the gallery, its overlays and states, and the shell, in both themes and all four projects. Add each new screen or overlay there. Axe does not judge contrast inside charts or of focus rings; `tokens.test.ts` holds those pairs.
+- Hindi: `e2e/language.spec.ts` looks for English left on the shell, switches language offline and checks that tab labels fit; axe and pictures cover Hindi too. A new screen goes into its list of screens.
 - `e2e/visual.spec.ts` compares pictures with `e2e/__screenshots__`. It runs only on macOS outside CI and is reported as skipped elsewhere (D035). After an intended change, run `pnpm test:e2e visual --update-snapshots` and look at every changed picture before committing it. A macOS upgrade may need the same.
 - `apps/web/src/gallery/coverage.test.ts` fails when `packages/ui` exports a component the gallery does not show.

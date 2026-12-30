@@ -1,0 +1,22 @@
+/** Numbers, times and counted words. All of it is built into the browser, so it works offline. */
+import { localeInfo, type Locale } from './locales.ts';
+
+/** Grouped the Indian way (1,25,000), in the digits used on bills and prescriptions. */
+export function formatNumber(locale: Locale, value: number) {
+  return value.toLocaleString(localeInfo[locale].formats);
+}
+
+export function formatTime(locale: Locale, time: Date) {
+  return time.toLocaleTimeString(localeInfo[locale].formats);
+}
+
+export interface PluralForms {
+  one: string;
+  other: string;
+}
+
+/** `#` stands for the count. Languages differ on which counts take `one`: Hindi includes 0. */
+export function plural(locale: Locale, count: number, forms: PluralForms) {
+  const form = new Intl.PluralRules(localeInfo[locale].formats).select(count);
+  return forms[form === 'one' ? 'one' : 'other'].replace('#', formatNumber(locale, count));
+}

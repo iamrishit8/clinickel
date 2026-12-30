@@ -1,6 +1,6 @@
+import { useI18n } from '@clinickel/i18n/react';
 import { cx } from './cx.ts';
 import { ArrowDownIcon, ArrowUpIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 export interface StatTileProps {
   label: string;
@@ -18,6 +18,7 @@ export interface StatTileProps {
 }
 
 export function StatTile({ label, value, change, note }: StatTileProps) {
+  const words = useI18n().t.ui;
   return (
     <div
       role="group"
@@ -26,7 +27,7 @@ export function StatTile({ label, value, change, note }: StatTileProps) {
     >
       <p className="text-muted">{label}</p>
       {value === null ? (
-        <p className="text-heading text-muted">{strings.notAvailable}</p>
+        <p className="text-heading text-muted">{words.notAvailable}</p>
       ) : (
         <p className="text-title font-normal">{value}</p>
       )}

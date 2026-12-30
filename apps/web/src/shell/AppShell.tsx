@@ -1,13 +1,14 @@
 import { sectionsFor, type Section } from '@clinickel/core';
+import { localeInfo, locales, messages } from '@clinickel/i18n';
+import { useI18n } from '@clinickel/i18n/react';
 import { Button, CommandPalette, EmptyState, SearchIcon, type Command } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useConnection } from './connection.ts';
 import { ConnectionBanner, ConnectionIndicator } from './ConnectionIndicator.tsx';
 import { Sidebar, TabBar } from './Navigation.tsx';
 import { usePreferences } from './preferences.ts';
-import { PreferencesDialog, roleNames } from './PreferencesDialog.tsx';
+import { PreferencesDialog } from './PreferencesDialog.tsx';
 import { hrefFor, sectionFromHash, useHash } from './routes.ts';
-import { sectionInfo } from './sections.tsx';
 
 /** Ctrl+K, or Cmd+K on a Mac. Not over another dialog, where leaving would lose typed input. */
 function usePaletteShortcut(setOpen: (next: (open: boolean) => boolean) => void) {
@@ -38,15 +39,18 @@ function useHeadingFocus(hash: string) {
 }
 
 function Screen({ section }: { section: Section }) {
+  const { t } = useI18n();
   return (
     <EmptyState
-      title={`${sectionInfo[section].label} is not built yet`}
-      description="Nothing is recorded or checked on this screen."
+      title={t.shell.notBuilt(t.sections[section].label)}
+      description={t.shell.nothingRecorded}
     />
   );
 }
 
 export function AppShell() {
+  const { locale, t, setLocale } = useI18n();
+  const words = t.shell;
   const preferences = usePreferences();
   const { connection, checkedAt, check } = useConnection();
   const hash = useHash();
@@ -57,35 +61,49 @@ export function AppShell() {
   const sections = sectionsFor(preferences.role);
   const asked = sectionFromHash(hash);
   const current = asked && sections.includes(asked) ? asked : undefined;
-  const title = current
-    ? sectionInfo[current].label
-    : asked
-      ? 'Not available for your role'
-      : 'Page not found';
+  const title = current ? t.sections[current].label : asked ? words.notForRole : words.notFound;
 
   useEffect(() => {
     document.title = `${title} · Clinickel`;
   }, [title]);
 
+  const themeCommands = {
+    light: words.useLightTheme,
+    dark: words.useDarkTheme,
+    system: words.useDeviceTheme,
+  };
   const commands: Command[] = [
-    ...sections.map((section) => ({
-      id: section,
-      label: `Go to ${sectionInfo[section].label}`,
-      keywords: sectionInfo[section].keywords,
-      run: () => {
-        window.location.hash = hrefFor(section);
-      },
-    })),
+    ...sections.map((section) => {
+      const { label, keywords } = t.sections[section];
+      // The English words work in every language: many staff type in English letters.
+      const english = messages.en.sections[section];
+      return {
+        id: section,
+        label: words.goTo(label),
+        keywords: `${keywords} ${english.label} ${english.keywords}`,
+        run: () => {
+          window.location.hash = hrefFor(section);
+        },
+      };
+    }),
     ...(['light', 'dark', 'system'] as const).map((theme) => ({
       id: `theme-${theme}`,
-      label: theme === 'system' ? 'Use the device’s theme' : `Use the ${theme} theme`,
-      keywords: 'appearance colour mode',
+      label: themeCommands[theme],
+      keywords: `${words.themeKeywords} ${messages.en.shell.themeKeywords}`,
       run: () => preferences.chooseTheme(theme),
     })),
+    ...locales
+      .filter((other) => other !== locale)
+      .map((other) => ({
+        id: `language-${other}`,
+        label: words.useLanguage(localeInfo[other].name),
+        keywords: `${words.languageKeywords} ${messages.en.shell.languageKeywords}`,
+        run: () => setLocale(other),
+      })),
     {
       id: 'check-connection',
-      label: 'Check the connection',
-      keywords: 'offline network hub',
+      label: words.checkConnection,
+      keywords: `${words.connectionKeywords} ${messages.en.shell.connectionKeywords}`,
       run: () => void check(),
     },
   ];
@@ -97,7 +115,7 @@ export function AppShell() {
         onClick={() => heading.current?.focus()}
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-40 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
       >
-        Skip to content
+        {words.skipToContent}
       </button>
       <aside className="hidden border-r border-border bg-surface md:sticky md:top-0 md:block md:h-dvh md:overflow-y-auto print:hidden">
         <p className="px-5 py-4 text-heading">Clinickel</p>
@@ -109,13 +127,13 @@ export function AppShell() {
           <header className="flex items-center gap-1 border-b border-border px-2 py-2 sm:gap-2 sm:px-4">
             <p className="mr-auto min-w-0 truncate px-2 text-muted">
               <span className="text-heading text-ink md:hidden">Clinickel</span>
-              <span className="hidden md:inline">Viewing as {roleNames[preferences.role]}</span>
+              <span className="hidden md:inline">{words.viewingAs(t.roles[preferences.role])}</span>
             </p>
             <Button
               variant="quiet"
               className="px-2"
               // The name keeps the visible shortcut, so saying what is on screen finds it.
-              aria-label="Search actions, Ctrl K"
+              aria-label={words.searchWithShortcut}
               aria-keyshortcuts="Control+K Meta+K"
               onClick={() => setPaletteOpen(true)}
             >
@@ -140,7 +158,7 @@ export function AppShell() {
             <Screen section={current} />
           ) : (
             <a href={hrefFor('today')} className="underline">
-              Go to Today
+              {words.goToToday}
             </a>
           )}
         </main>

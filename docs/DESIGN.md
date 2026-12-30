@@ -77,6 +77,18 @@ The components' own words are in `components/strings.ts`, English only until 1.6
 
 `CommandPalette` takes a list of `Command`s: type to filter, arrows, Enter.
 
+## Words and languages
+
+Every word a person reads comes from `packages/i18n`: `useI18n()` gives `t` (the words), `locale` and `setLocale`.
+
+- Add the sentence to `en.ts`, then `hi.ts`; the type check fails until every language has it.
+- A sentence with a value in it is a function (`goTo: (section) => …`). Never join fragments: word order differs.
+- Counted words go through `plural`, numbers and times through `formatNumber` and `formatTime`.
+- Hindi is often longer. Give a phone tab a `short` label where needed.
+- Names and free text are shown as typed, with `ck-user-text`; they are never translated.
+- The gallery's own sample content stays in English; only the components' words follow the language.
+- To add a language: its code and name in `locales.ts`, a catalogue, an entry in `messages.ts`, and Hindi's tests repeated for it.
+
 ## App shell
 
 `apps/web/src/shell`. A screen is a section: add it to `SECTIONS` and the roles in `packages/core/src/sections.ts`, its name and icon in `sections.tsx`, and render it in `AppShell`'s `Screen`. The shell draws the page heading, so a screen does not add its own `h1`.

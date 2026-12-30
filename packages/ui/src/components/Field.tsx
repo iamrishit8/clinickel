@@ -1,7 +1,7 @@
+import { useI18n } from '@clinickel/i18n/react';
 import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { cx } from './cx.ts';
 import { ChevronIcon, DangerIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 export interface FieldProps {
   label: string;
@@ -30,6 +30,7 @@ function Field({
   required: boolean | undefined;
   children: (attributes: ControlAttributes) => ReactNode;
 }) {
+  const words = useI18n().t.ui;
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -40,7 +41,7 @@ function Field({
         {required && (
           <span aria-hidden="true" className="font-normal text-muted">
             {' '}
-            ({strings.required})
+            ({words.required})
           </span>
         )}
       </label>

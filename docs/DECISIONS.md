@@ -143,3 +143,9 @@ It asks `/health/ready` every 10 seconds and on waking, and takes only a well-fo
 The gallery is a page of the web app at `#/gallery`, in its own file that the service worker also keeps, so the browser tests check exactly what ships. It holds only made-up data. Visual tests use Playwright's own screenshot comparison, with pictures for macOS only, since each system draws text differently; CI skips them and still runs the accessibility checks. The runner runs them on the build machine before each push. Rejected: Storybook, a second build to keep working; a hosted screenshot service, which needs an account and sends pictures out.
 
 Two axe findings are set aside in the tests: Base UI's invisible focus markers, which cannot be landed on, and the landmark rule (best practice, not WCAG) for an open menu.
+
+## D036 Interface text is our own typed catalogues (2026-12-31)
+
+`packages/i18n` holds one TypeScript object per language, with the English one as the type of the rest, so a missing or misspelt sentence fails the type check. Sentences with values are functions; counts use the browser's `Intl.PluralRules`. All languages are in the app, so switching works offline. The choice is saved on the device, like the theme (D026), and until one is made the device's language decides. Rejected: i18next and react-intl, which add a message syntax and code for loading and fallback that two bundled languages do not need. Revisit if catalogues grow large or outside translators need a file format.
+
+The Hindi interface text has not been reviewed by a native speaker; that review is needed before a clinic uses it. It is separate from the medical phrase bank for patients (PLAN 6 and 8.4), which stays off until reviewed.

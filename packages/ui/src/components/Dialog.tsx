@@ -1,9 +1,9 @@
+import { useI18n } from '@clinickel/i18n/react';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog as Base } from '@base-ui/react/dialog';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Button, type ButtonProps } from './Button.tsx';
 import { CloseIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 const backdrop = 'fixed inset-0 z-40 bg-scrim/60';
 /** A sheet from the bottom on phones, centred on larger screens. */
@@ -25,6 +25,7 @@ export interface DialogProps {
  * never lost by accident: it closes by its close button, Escape, or the task finishing.
  */
 export function Dialog({ title, description, trigger, open, onOpenChange, children }: DialogProps) {
+  const words = useI18n().t.ui;
   return (
     <Base.Root
       disablePointerDismissal
@@ -39,7 +40,7 @@ export function Dialog({ title, description, trigger, open, onOpenChange, childr
             <Base.Title className="text-heading">{title}</Base.Title>
             <Base.Close
               render={<Button variant="quiet" className="shrink-0 px-0" />}
-              aria-label={strings.close}
+              aria-label={words.close}
             >
               <CloseIcon />
             </Base.Close>
@@ -74,11 +75,12 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = strings.cancel,
+  cancelLabel,
   destructive = false,
   trigger,
   onConfirm,
 }: ConfirmDialogProps) {
+  const words = useI18n().t.ui;
   const [open, setOpen] = useState(false);
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
@@ -89,7 +91,7 @@ export function ConfirmDialog({
           <AlertDialog.Title className="text-heading">{title}</AlertDialog.Title>
           <AlertDialog.Description>{description}</AlertDialog.Description>
           <div className="flex flex-wrap justify-end gap-3">
-            <AlertDialog.Close render={<Button />}>{cancelLabel}</AlertDialog.Close>
+            <AlertDialog.Close render={<Button />}>{cancelLabel ?? words.cancel}</AlertDialog.Close>
             <Button
               variant={destructive ? 'danger' : 'primary'}
               onClick={() => {

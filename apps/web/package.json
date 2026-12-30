@@ -12,6 +12,7 @@
   "dependencies": {
     "@clinickel/contracts": "workspace:*",
     "@clinickel/core": "workspace:*",
+    "@clinickel/i18n": "workspace:*",
     "@clinickel/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -19,7 +19,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
 - [x] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
 - [x] 1.5 Component gallery with visual and accessibility tests
-- [ ] 1.6 Interface translation framework (English and Hindi first)
+- [x] 1.6 Interface translation framework (English and Hindi first)
 - [ ] 1.R Phase 1 review and exit test
 
 ## Phase 2: Identity, access and patients
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **1.6:** Words are in `packages/i18n` (DESIGN.md "Words and languages", D036); the shell and `ui` components use `useI18n`. Hindi needs a native speaker's review before real use. Server errors are still English: when screens show them (Phase 2), translate by error code on the device. 4.x/8.4: TV and patient pages need a language of their own, not the staff device's. 1.R: the Hindi pictures are macOS only, like the rest.
 - **1.5:** The gallery (`apps/web/src/gallery`, `#/gallery`) replaced the specimens. Axe and screenshot tests are described in TESTING.md (D035); they pass on macOS. Fixed on the way: the search button's name, and right-to-left text in lists on Safari. 1.6: changing shell or component words changes pictures; add Hindi to the accessibility and visual tests. 1.R: screenshot tests are skipped in CI, and the new tests have not run on Linux, so run the browser tests there (D020).
 - **1.4:** Shell in `apps/web/src/shell` (DESIGN.md "App shell", D031-D034); the hub now serves the built app. Screens are placeholders. 1.5: put the gallery in place of `#/specimen` and run axe on the shell too. 1.6: translate `shell/sections.tsx`, `ConnectionIndicator.tsx`, `PreferencesDialog.tsx`, `Navigation.tsx`, `AppShell.tsx` and `core` role names. 2.2: replace the role preview in `shell/preferences.ts` and key preferences by user. 3.1: service worker and install need the certificate; iOS also needs a PNG icon. Offline reload is tested in Chromium only.
 - **1.3:** Data components and charts in `packages/ui` (DESIGN.md "Components" and "Charts", D029, D030); specimen `apps/web/DataComponents.tsx` with `e2e/data.spec.ts`, which 1.5 replaces along with the others (axe and visual checks still not run). Load screen data through `DataView`. 1.6: new words are in `components/strings.ts`; charts format numbers as `en-IN` unless given `format`. 5.8: `LineChart` spaces points evenly and needs a time axis for irregular visits.

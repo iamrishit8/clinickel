@@ -1,9 +1,9 @@
+import { useI18n } from '@clinickel/i18n/react';
 import { Toast as Base } from '@base-ui/react/toast';
 import { useCallback, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { cx } from './cx.ts';
 import { CheckIcon, CloseIcon, DangerIcon, InfoIcon, WarningIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 /** Success and notes leave by themselves; trouble stays until someone closes it. */
 const tones = {
@@ -52,12 +52,13 @@ export function useToast() {
 }
 
 function Toasts() {
+  const words = useI18n().t.ui;
   const { toasts } = Base.useToastManager<{ tone: ToastTone }>();
   return (
     <Base.Portal>
       {/* At the top on phones: a dialog there is a sheet from the bottom, with its buttons. */}
       <Base.Viewport
-        aria-label={strings.notifications}
+        aria-label={words.notifications}
         className="fixed inset-x-3 top-3 z-60 flex max-h-[40dvh] flex-col gap-2 overflow-y-auto text-body sm:bottom-3 sm:left-auto sm:top-auto sm:w-96 sm:flex-col-reverse"
       >
         {toasts.map((toast) => {
@@ -76,7 +77,7 @@ function Toasts() {
               <Base.Content className="flex items-start gap-2 p-3">
                 <span className={cx('flex items-center gap-1.5 pt-0.5 font-medium', colour)}>
                   <Icon />
-                  {strings.tone[tone]}
+                  {words.tone[tone]}
                 </span>
                 <div className="min-w-0 flex-1 pt-0.5">
                   <Base.Title className="ck-user-text font-medium" />
@@ -85,7 +86,7 @@ function Toasts() {
                 </div>
                 <Base.Close
                   render={<Button variant="quiet" className="shrink-0 px-0" />}
-                  aria-label={strings.close}
+                  aria-label={words.close}
                 >
                   <CloseIcon />
                 </Base.Close>

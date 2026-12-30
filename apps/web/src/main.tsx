@@ -1,4 +1,5 @@
 import '@clinickel/ui/styles.css';
+import { I18nProvider } from '@clinickel/i18n/react';
 import { applyThemePreference, readThemePreference, ToastProvider } from '@clinickel/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,9 +15,11 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 createRoot(root).render(
   <StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
+    <I18nProvider>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </I18nProvider>
   </StrictMode>,
 );
 

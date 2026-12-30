@@ -133,3 +133,25 @@ test.describe('app shell', () => {
     await check(page, 'no connection');
   });
 });
+
+test.describe('in Hindi', () => {
+  test.use({ locale: 'hi-IN' });
+
+  test('the app shell and its dialogs', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /^जुड़ा है/ })).toBeVisible();
+    await check(page, 'today');
+    for (const button of ['दिखावट और भूमिका', /^जुड़ा है/, 'काम खोजें']) {
+      await page.getByRole('button', { name: button }).click();
+      await check(page, String(button));
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('the words the components say themselves', async ({ page }) => {
+    await page.goto('/#/gallery');
+    await page.getByRole('button', { name: 'New patient' }).click();
+    await expect(page.getByRole('button', { name: 'बंद करें' })).toBeVisible();
+    await check(page, 'dialog');
+  });
+});

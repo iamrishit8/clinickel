@@ -1,7 +1,7 @@
+import { useI18n } from '@clinickel/i18n/react';
 import type { ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { DangerIcon, InfoIcon } from './icons.tsx';
-import { strings } from './strings.ts';
 
 export interface EmptyStateProps {
   title: string;
@@ -22,10 +22,11 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
 }
 
 /** A placeholder that holds the space. `label` says what is coming. */
-export function LoadingState({ label = strings.loading }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const words = useI18n().t.ui;
   return (
     <div role="status" className="flex flex-col gap-3 py-2">
-      <span className="text-muted">{label}</span>
+      <span className="text-muted">{label ?? words.loading}</span>
       {['w-full', 'w-5/6', 'w-2/3'].map((width) => (
         <span
           key={width}
@@ -45,6 +46,7 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
+  const words = useI18n().t.ui;
   return (
     <div
       role="alert"
@@ -55,7 +57,7 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
         {title}
       </p>
       {description && <p>{description}</p>}
-      {onRetry && <Button onClick={onRetry}>{strings.retry}</Button>}
+      {onRetry && <Button onClick={onRetry}>{words.retry}</Button>}
     </div>
   );
 }

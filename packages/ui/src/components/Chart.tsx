@@ -1,6 +1,7 @@
+import { formatNumber } from '@clinickel/i18n';
+import { useI18n } from '@clinickel/i18n/react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { barPath, labelStride, linePath, niceScale, type Reading } from './chart-scale.ts';
-import { strings } from './strings.ts';
 import { Table } from './Table.tsx';
 
 export interface ChartSeries {
@@ -55,9 +56,12 @@ function Chart({
   labels,
   labelHeading,
   series,
-  format = (value) => value.toLocaleString('en-IN'),
+  format: given,
   reference,
 }: ChartProps & { kind: 'bar' | 'line'; series: readonly ChartSeries[] }) {
+  const { locale, t } = useI18n();
+  const words = t.ui;
+  const format = given ?? ((value: number) => formatNumber(locale, value));
   const id = useId();
   const plot = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -92,7 +96,7 @@ function Chart({
   const reading =
     active !== undefined && active >= 0 && active < labels.length ? active : undefined;
   const written = (value: Reading | undefined) =>
-    value === null || value === undefined ? strings.noReading : format(value);
+    value === null || value === undefined ? words.noReading : format(value);
 
   function point(event: PointerEvent<SVGSVGElement>) {
     const offset = event.clientX - event.currentTarget.getBoundingClientRect().left - left;
@@ -125,7 +129,7 @@ function Chart({
           onClick={() => setAsTable(!asTable)}
           className="h-control rounded-md px-2 text-muted underline hover:text-ink"
         >
-          {strings.showAsTable}
+          {words.showAsTable}
         </button>
       </div>
 
@@ -296,7 +300,7 @@ function Chart({
           )}
         </svg>
         <p id={`${id}-help`} className="sr-only">
-          {strings.chartHelp}
+          {words.chartHelp}
         </p>
         {/* Always present, so that a screen reader hears each change. */}
         <div aria-live="polite">
