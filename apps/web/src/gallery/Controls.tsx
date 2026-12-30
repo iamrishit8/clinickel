@@ -1,7 +1,7 @@
-/** A specimen of the base components. The component gallery (1.5) replaces it. */
 import {
   Button,
   Checkbox,
+  CommandPalette,
   ConfirmDialog,
   Dialog,
   DialogClose,
@@ -13,13 +13,15 @@ import {
   useToast,
 } from '@clinickel/ui';
 import { useState, type FormEvent } from 'react';
+import { GallerySection } from './GallerySection.tsx';
 
-export function Components() {
+export function Controls() {
   const { show } = useToast();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [saves, setSaves] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,11 +33,7 @@ export function Components() {
   }
 
   return (
-    <section aria-labelledby="components" className="flex flex-col gap-4">
-      <h2 id="components" className="text-title">
-        Components
-      </h2>
-
+    <GallerySection id="components" title="Components">
       <div className="flex flex-wrap gap-3">
         <Button variant="primary">Primary</Button>
         <Button>Secondary</Button>
@@ -132,6 +130,16 @@ export function Components() {
         >
           Show a problem
         </Button>
+        <Button onClick={() => setPaletteOpen(true)}>Command palette</Button>
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          commands={['Go to Queue', 'Go to Patients', 'Go to Billing'].map((label) => ({
+            id: label,
+            label,
+            run: () => show({ tone: 'info', title: label }),
+          }))}
+        />
       </div>
 
       <Tabs
@@ -142,6 +150,6 @@ export function Components() {
           { value: 'bills', label: 'Bills', content: <p>Nothing due.</p> },
         ]}
       />
-    </section>
+    </GallerySection>
   );
 }

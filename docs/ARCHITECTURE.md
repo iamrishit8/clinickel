@@ -8,7 +8,7 @@ The target design is PLAN.md section 2. This file records what exists and must b
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `apps/server`        | API server for cloud and hub: config, logging, errors, health, write pipeline, outbox worker                 |
 | `packages/core`      | Module list, `AppError`, permissions, sections per role; business rules arrive per phase                     |
-| `apps/web`           | Staff app: the shell (navigation, palette, connection) and a design specimen                                 |
+| `apps/web`           | Staff app: the shell (navigation, palette, connection) and the component gallery                             |
 | `packages/ui`        | Design system: tokens, themes, typography, fonts                                                             |
 | `packages/contracts` | Shared API types                                                                                             |
 | `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |

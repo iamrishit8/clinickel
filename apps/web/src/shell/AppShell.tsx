@@ -114,7 +114,8 @@ export function AppShell() {
             <Button
               variant="quiet"
               className="px-2"
-              aria-label="Search actions"
+              // The name keeps the visible shortcut, so saying what is on screen finds it.
+              aria-label="Search actions, Ctrl K"
               aria-keyshortcuts="Control+K Meta+K"
               onClick={() => setPaletteOpen(true)}
             >

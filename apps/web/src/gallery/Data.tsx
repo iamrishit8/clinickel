@@ -1,9 +1,11 @@
-/** A specimen of the data components, with made-up figures. The gallery (1.5) replaces it. */
 import {
   BarChart,
   Button,
   DataView,
+  EmptyState,
+  ErrorState,
   LineChart,
+  LoadingState,
   StatTile,
   Table,
   Timeline,
@@ -11,6 +13,7 @@ import {
   type DataState,
 } from '@clinickel/ui';
 import { useState } from 'react';
+import { GallerySection } from './GallerySection.tsx';
 
 const queue = [
   { token: 'A-014', name: 'Asha Verma', doctor: 'Dr. Rao', due: '₹450' },
@@ -32,15 +35,11 @@ const states: Record<string, DataState<Queue>> = {
   'Saved copy': { status: 'ready', data: queue, savedCopy: 'Offline. Saved copy from 10:42.' },
 };
 
-export function DataComponents() {
+export function Data() {
   const [state, setState] = useState('With records');
 
   return (
-    <section aria-labelledby="data" className="flex min-w-0 flex-col gap-4">
-      <h2 id="data" className="text-title">
-        Data
-      </h2>
-
+    <GallerySection id="data" title="Data">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile
           label="Patients today"
@@ -138,9 +137,24 @@ export function DataComponents() {
           ]}
         />
       </div>
-      <p>
-        <ToneBadge tone="danger" /> <ToneBadge tone="info" />
+    </GallerySection>
+  );
+}
+
+/** Each state on its own, for screens with nothing to load and for looking at them together. */
+export function States() {
+  return (
+    <GallerySection id="states" title="States">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <LoadingState />
+        <EmptyState title="No bills today" description="Bills appear as they are made." />
+        <ErrorState title="Reports could not be loaded" description="Check the clinic hub." />
+      </div>
+      <p className="flex flex-wrap gap-3">
+        <ToneBadge tone="danger" />
+        <ToneBadge tone="warning" />
+        <ToneBadge tone="info" />
       </p>
-    </section>
+    </GallerySection>
   );
 }

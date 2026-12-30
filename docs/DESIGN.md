@@ -1,6 +1,6 @@
 # Design
 
-The look is PLAN.md section 4. `packages/ui` implements it; `apps/web` shows a specimen at `#/specimen` (`pnpm dev:web`).
+The look is PLAN.md section 4. `packages/ui` implements it; `apps/web` shows the tokens and components in its gallery at `#/gallery` (`pnpm dev:web`), from `src/gallery`. A new component goes there.
 
 ## Using it
 
@@ -29,7 +29,7 @@ Values are in `packages/ui/src/tokens.ts`. After a change run `pnpm --filter @cl
 
 - DM Sans for text, DM Mono for token numbers, IDs, doses and table headers.
 - Sizes: `text-display`, `text-title`, `text-heading`, `text-body`, `text-label` (with `font-mono uppercase`).
-- Set `lang` on any text in another language: it gets that script's line height and no letter spacing. For names and free text of unknown script add `ck-user-text`.
+- Set `lang` on any text in another language: it gets that script's line height and no letter spacing. Set `dir` on right-to-left text, and it starts at the right. For names and free text of unknown script add `ck-user-text`.
 - Fonts for Indian scripts are listed in `fonts.ts` and ship with the app.
 - Corners: `rounded-sm` 8px, `rounded-md` 10px, `rounded-lg` 12px, `rounded-panel` 20px.
 
@@ -43,7 +43,7 @@ Follows the system. A manual choice sets `data-theme` on `<html>` and is saved o
 
 ## Components
 
-React components exported by `@clinickel/ui`. Use them instead of styling bare elements. `apps/web` shows each one.
+React components exported by `@clinickel/ui`. Use them instead of styling bare elements. The gallery shows each one.
 
 | Component                                  | Rules                                                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |

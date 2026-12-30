@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts';
 
 test.beforeEach(async ({ page, context }) => {
-  await page.goto('/#/specimen');
+  await page.goto('/#/gallery');
   await expect(page.getByRole('heading', { name: 'Data', exact: true })).toBeVisible();
   // Everything below happens with the network gone.
   await context.setOffline(true);
@@ -16,16 +16,17 @@ test('the screen never scrolls sideways', async ({ page }) => {
 });
 
 test('loading, empty, failed and saved copies are told apart', async ({ page }) => {
+  const view = page.getByRole('region', { name: 'Data', exact: true });
   const table = page.getByRole('table', { name: 'Token queue' });
-  const empty = page.getByText('No patients waiting');
+  const empty = view.getByText('No patients waiting');
   await expect(table.getByRole('rowheader', { name: 'A-014' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Loading', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toBeVisible();
+  await expect(view.getByRole('status').filter({ hasText: 'Loading…' })).toBeVisible();
   await expect(empty).toBeHidden();
 
   await page.getByRole('button', { name: 'Failed' }).click();
-  await expect(page.getByRole('alert')).toContainText('The queue could not be loaded');
+  await expect(view.getByRole('alert')).toContainText('The queue could not be loaded');
   await expect(empty).toBeHidden();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(table).toBeVisible();

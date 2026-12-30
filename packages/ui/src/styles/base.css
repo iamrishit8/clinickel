@@ -63,6 +63,11 @@
     font-size: var(--ck-body-size);
   }
 
+  /* Safari hands a list item's left alignment down to right-to-left text inside it. */
+  :where([dir]) {
+    text-align: start;
+  }
+
   :focus-visible {
     outline: 2px solid var(--ck-focus);
     outline-offset: 2px;

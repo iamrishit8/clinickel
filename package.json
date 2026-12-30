@@ -23,6 +23,7 @@
     "test:e2e:install": "playwright install chromium webkit"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@clinickel/ui": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",

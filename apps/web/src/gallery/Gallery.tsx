@@ -1,4 +1,3 @@
-/** A specimen of the tokens and type, at #/specimen. The component gallery (1.5) replaces it. */
 import {
   applyThemePreference,
   colorTokens,
@@ -9,15 +8,17 @@ import {
   type ThemePreference,
 } from '@clinickel/ui';
 import { useEffect, useState } from 'react';
-import { Components } from './Components.tsx';
-import { DataComponents } from './DataComponents.tsx';
+import { Controls } from './Controls.tsx';
+import { Data, States } from './Data.tsx';
+import { GallerySection } from './GallerySection.tsx';
 import { scriptSamples } from './samples.ts';
 
 const densities = ['comfortable', 'compact'] as const;
 const labelled = <T extends string>(values: readonly T[]) =>
   values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
 
-export function Foundations() {
+/** Every component and token on one page, at #/gallery. The browser tests check it. */
+export default function Gallery() {
   const [theme, setTheme] = useState<ThemePreference>(() =>
     readThemePreference(() => localStorage),
   );
@@ -36,7 +37,7 @@ export function Foundations() {
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-8">
-      <h1 className="text-display">Clinickel foundations</h1>
+      <h1 className="text-display">Component gallery</h1>
       <div className="flex flex-wrap gap-6">
         <RadioGroup
           legend="Theme"
@@ -52,18 +53,19 @@ export function Foundations() {
         />
       </div>
 
-      <section className="rounded-panel border border-border bg-surface p-4">
-        <h2 className="text-title">Today at the front desk</h2>
+      <GallerySection id="type" title="Type">
+        <p className="text-display">Today at the front desk</p>
         <h3 className="text-heading">Token queue</h3>
         <p>Asha Verma, 64 years. Paracetamol 500 mg, ₹1,250.00 due.</p>
         <p className="text-muted">Muted text for secondary detail.</p>
         <p className="font-mono text-label">TOKEN A-014 · 1-0-1 × 5 DAYS</p>
-      </section>
+      </GallerySection>
 
-      <Components />
-      <DataComponents />
+      <Controls />
+      <Data />
+      <States />
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <GallerySection id="tones" title="Tones and panels" className="grid gap-3 sm:grid-cols-2">
         <p className="rounded-lg bg-danger-soft p-3 text-danger">
           ⛔ Danger: allergy to penicillin
         </p>
@@ -74,12 +76,9 @@ export function Foundations() {
         <p className="rounded-lg bg-panel-sage p-3">Sage panel</p>
         <p className="rounded-lg bg-panel-mist p-3">Mist panel</p>
         <p className="rounded-lg bg-inverse p-3 text-on-inverse">Dark panel</p>
-      </section>
+      </GallerySection>
 
-      <section aria-labelledby="scripts">
-        <h2 id="scripts" className="text-title">
-          Indian scripts
-        </h2>
+      <GallerySection id="scripts" title="Indian scripts">
         <ul>
           {scriptSamples.map((sample) => (
             <li key={sample.lang} className="border-b border-border py-2">
@@ -94,12 +93,9 @@ export function Foundations() {
             </li>
           ))}
         </ul>
-      </section>
+      </GallerySection>
 
-      <section aria-labelledby="colours">
-        <h2 id="colours" className="text-title">
-          Colours
-        </h2>
+      <GallerySection id="colours" title="Colours">
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {colorTokens.map((token) => (
             <li key={token} className="flex items-center gap-2 font-mono text-label">
@@ -111,7 +107,7 @@ export function Foundations() {
             </li>
           ))}
         </ul>
-      </section>
+      </GallerySection>
     </main>
   );
 }

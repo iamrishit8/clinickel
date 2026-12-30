@@ -9,6 +9,7 @@ const CI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: 'e2e',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: CI,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',

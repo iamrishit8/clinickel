@@ -137,3 +137,9 @@ Until 2.2 the role is picked under "Display and role" and saved on the device. N
 ## D034 The connection indicator reports only what it checked (2026-12-31)
 
 It asks `/health/ready` every 10 seconds and on waking, and takes only a well-formed answer as connected, so a Wi-Fi sign-in page does not count. It does not claim the internet works, or that unsent changes are queued, until those exist.
+
+## D035 The gallery is part of the app; pictures are compared on the build machine (2026-12-31)
+
+The gallery is a page of the web app at `#/gallery`, in its own file that the service worker also keeps, so the browser tests check exactly what ships. It holds only made-up data. Visual tests use Playwright's own screenshot comparison, with pictures for macOS only, since each system draws text differently; CI skips them and still runs the accessibility checks. The runner runs them on the build machine before each push. Rejected: Storybook, a second build to keep working; a hosted screenshot service, which needs an account and sends pictures out.
+
+Two axe findings are set aside in the tests: Base UI's invisible focus markers, which cannot be landed on, and the landmark rule (best practice, not WCAG) for an open menu.

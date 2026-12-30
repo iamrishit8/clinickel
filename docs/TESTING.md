@@ -18,8 +18,14 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 ## Browser
 
 - Playwright starts its own hub on port 3100 with an empty database and the demo clinic (`apps/server/.data/e2e`), so tests can run beside `pnpm dev`. Tests share that database: create what you change.
-- It first builds `apps/web`, which the hub then serves, as in a clinic. The specimen is at `/#/specimen`.
+- It first builds `apps/web`, which the hub then serves, as in a clinic. The component gallery is at `/#/gallery`.
 - Offline reload through the service worker runs in Chromium only; Playwright cannot do it in WebKit.
 - Projects: desktop light, desktop dark, Android light, iPhone dark (WebKit).
 - Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
-- Accessibility (axe) and visual checks arrive with the first screens (1.5); offline fault cases in 3.7.
+- Offline fault cases arrive in 3.7.
+
+## Accessibility and visual
+
+- `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practice) on the gallery, its overlays and states, and the shell, in both themes and all four projects. Add each new screen or overlay there. Axe does not judge contrast inside charts or of focus rings; `tokens.test.ts` holds those pairs.
+- `e2e/visual.spec.ts` compares pictures with `e2e/__screenshots__`. It runs only on macOS outside CI and is reported as skipped elsewhere (D035). After an intended change, run `pnpm test:e2e visual --update-snapshots` and look at every changed picture before committing it. A macOS upgrade may need the same.
+- `apps/web/src/gallery/coverage.test.ts` fails when `packages/ui` exports a component the gallery does not show.

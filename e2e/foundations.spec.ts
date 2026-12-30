@@ -11,7 +11,7 @@ test('follows the system theme, and a manual choice survives a reload', async ({
   const system = colorScheme === 'dark' ? 'dark' : 'light';
   const other = system === 'dark' ? 'light' : 'dark';
   const body = page.locator('body');
-  await page.goto('/#/specimen');
+  await page.goto('/#/gallery');
   await expect(body).toHaveCSS('background-color', rgb(themes[system].page));
 
   await page.getByRole('radio', { name: other }).check();
@@ -24,7 +24,7 @@ test('follows the system theme, and a manual choice survives a reload', async ({
 });
 
 test('every script renders in a font that ships with the app', async ({ page }) => {
-  await page.goto('/#/specimen');
+  await page.goto('/#/gallery');
   await expect(page.getByRole('heading', { name: 'Indian scripts' })).toBeVisible();
 
   const loaded = await page.evaluate(async () => {
@@ -56,10 +56,15 @@ test('every script renders in a font that ships with the app', async ({ page }) 
 });
 
 test('fits the screen without sideways scrolling', async ({ page }) => {
-  await page.goto('/#/specimen');
+  await page.goto('/#/gallery');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('right-to-left text starts at the right, inside a list too', async ({ page }) => {
+  await page.goto('/#/gallery');
+  await expect(page.locator('li p[lang="ur"]')).toHaveCSS('text-align', 'start');
 });

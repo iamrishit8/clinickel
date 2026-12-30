@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 test.beforeEach(async ({ page, context }) => {
-  await page.goto('/#/specimen');
+  await page.goto('/#/gallery');
   await expect(page.getByRole('heading', { name: 'Components' })).toBeVisible();
   // Everything below happens with the network gone: a component may not need it once loaded.
   await context.setOffline(true);
@@ -117,7 +117,7 @@ test('a problem stays on screen until it is closed', async ({ page }) => {
   await page.clock.fastForward(60_000);
   await expect(toasts(page).getByText('Called in')).toBeHidden();
   // It was announced when it arrived; F6 is how a keyboard or screen-reader user goes to it.
-  await expect(page.getByRole('alert')).toContainText('Not printed');
+  await expect(page.getByRole('alert').filter({ hasText: 'Not printed' })).toBeVisible();
   await page.keyboard.press('F6');
   const problem = page.getByRole('alertdialog', { name: 'Not printed' });
   await expect(problem).toContainText('Problem');
