@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @clinickel/server dev",
+    "dev:web": "pnpm --filter @clinickel/web dev",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -22,6 +23,7 @@
     "test:e2e:install": "playwright install chromium webkit"
   },
   "devDependencies": {
+    "@clinickel/ui": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24",

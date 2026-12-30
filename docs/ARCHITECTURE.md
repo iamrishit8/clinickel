@@ -8,6 +8,8 @@ The target design is PLAN.md section 2. This file records what exists and must b
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `apps/server`        | API server for cloud and hub: config, logging, errors, health, write pipeline, outbox worker                 |
 | `packages/core`      | Module list, `AppError`, permissions; business rules arrive per phase                                        |
+| `apps/web`           | Staff app; so far a specimen page of the design system                                                       |
+| `packages/ui`        | Design system: tokens, themes, typography, fonts                                                             |
 | `packages/contracts` | Shared API types                                                                                             |
 | `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |
 | `scripts/autopilot`  | Build runner: `status` (progress file), `limits` (session outcome), `session` (spawns the CLI), `run` (loop) |

@@ -1,0 +1,152 @@
+/* Generated from tokens.ts and fonts.ts by `pnpm --filter @clinickel/ui tokens`. */
+
+:root {
+  color-scheme: light;
+  --ck-page: #FAFAFA;
+  --ck-surface: #FFFFFF;
+  --ck-raised: #F4F2ED;
+  --ck-border: #E4E2DC;
+  --ck-border-strong: #857F74;
+  --ck-ink: #1B1916;
+  --ck-muted: #625D54;
+  --ck-accent: #A6E40E;
+  --ck-accent-hover: #95CD0C;
+  --ck-on-accent: #1B1916;
+  --ck-focus: #1B1916;
+  --ck-ai: #5E44FF;
+  --ck-ai-soft: #EEEBFF;
+  --ck-on-ai: #FFFFFF;
+  --ck-danger: #B42318;
+  --ck-danger-soft: #FDECEA;
+  --ck-warning: #8A5300;
+  --ck-warning-soft: #FFF3DB;
+  --ck-info: #175CD3;
+  --ck-info-soft: #E8F1FE;
+  --ck-panel-warm: #EFEDE6;
+  --ck-panel-sage: #E6EBE0;
+  --ck-panel-mist: #E4EAEE;
+  --ck-inverse: #1B1916;
+  --ck-on-inverse: #F4F2ED;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --ck-page: #12110F;
+    --ck-surface: #1B1916;
+    --ck-raised: #252320;
+    --ck-border: #35322D;
+    --ck-border-strong: #7F796E;
+    --ck-ink: #F4F2ED;
+    --ck-muted: #A9A397;
+    --ck-accent: #A6E40E;
+    --ck-accent-hover: #95CD0C;
+    --ck-on-accent: #1B1916;
+    --ck-focus: #A6E40E;
+    --ck-ai: #9C8CFF;
+    --ck-ai-soft: #28234A;
+    --ck-on-ai: #1B1916;
+    --ck-danger: #FF8A80;
+    --ck-danger-soft: #3A1D1A;
+    --ck-warning: #F5B84B;
+    --ck-warning-soft: #372A12;
+    --ck-info: #84B6FF;
+    --ck-info-soft: #16283F;
+    --ck-panel-warm: #2A2721;
+    --ck-panel-sage: #222820;
+    --ck-panel-mist: #1F272C;
+    --ck-inverse: #2F2C27;
+    --ck-on-inverse: #F4F2ED;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ck-page: #12110F;
+  --ck-surface: #1B1916;
+  --ck-raised: #252320;
+  --ck-border: #35322D;
+  --ck-border-strong: #7F796E;
+  --ck-ink: #F4F2ED;
+  --ck-muted: #A9A397;
+  --ck-accent: #A6E40E;
+  --ck-accent-hover: #95CD0C;
+  --ck-on-accent: #1B1916;
+  --ck-focus: #A6E40E;
+  --ck-ai: #9C8CFF;
+  --ck-ai-soft: #28234A;
+  --ck-on-ai: #1B1916;
+  --ck-danger: #FF8A80;
+  --ck-danger-soft: #3A1D1A;
+  --ck-warning: #F5B84B;
+  --ck-warning-soft: #372A12;
+  --ck-info: #84B6FF;
+  --ck-info-soft: #16283F;
+  --ck-panel-warm: #2A2721;
+  --ck-panel-sage: #222820;
+  --ck-panel-mist: #1F272C;
+  --ck-inverse: #2F2C27;
+  --ck-on-inverse: #F4F2ED;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--ck-page);
+  --color-surface: var(--ck-surface);
+  --color-raised: var(--ck-raised);
+  --color-border: var(--ck-border);
+  --color-border-strong: var(--ck-border-strong);
+  --color-ink: var(--ck-ink);
+  --color-muted: var(--ck-muted);
+  --color-accent: var(--ck-accent);
+  --color-accent-hover: var(--ck-accent-hover);
+  --color-on-accent: var(--ck-on-accent);
+  --color-focus: var(--ck-focus);
+  --color-ai: var(--ck-ai);
+  --color-ai-soft: var(--ck-ai-soft);
+  --color-on-ai: var(--ck-on-ai);
+  --color-danger: var(--ck-danger);
+  --color-danger-soft: var(--ck-danger-soft);
+  --color-warning: var(--ck-warning);
+  --color-warning-soft: var(--ck-warning-soft);
+  --color-info: var(--ck-info);
+  --color-info-soft: var(--ck-info-soft);
+  --color-panel-warm: var(--ck-panel-warm);
+  --color-panel-sage: var(--ck-panel-sage);
+  --color-panel-mist: var(--ck-panel-mist);
+  --color-inverse: var(--ck-inverse);
+  --color-on-inverse: var(--ck-on-inverse);
+  --font-sans: 'DM Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Bengali Variable', 'Noto Sans Gurmukhi Variable', 'Noto Sans Gujarati Variable', 'Noto Sans Oriya Variable', 'Noto Sans Tamil Variable', 'Noto Sans Telugu Variable', 'Noto Sans Kannada Variable', 'Noto Sans Malayalam Variable', 'Noto Sans Arabic Variable', 'Noto Sans Ol Chiki Variable', 'Noto Sans Meetei Mayek Variable', system-ui, sans-serif;
+  --font-mono: 'DM Mono', 'Noto Sans Devanagari Variable', 'Noto Sans Bengali Variable', 'Noto Sans Gurmukhi Variable', 'Noto Sans Gujarati Variable', 'Noto Sans Oriya Variable', 'Noto Sans Tamil Variable', 'Noto Sans Telugu Variable', 'Noto Sans Kannada Variable', 'Noto Sans Malayalam Variable', 'Noto Sans Arabic Variable', 'Noto Sans Ol Chiki Variable', 'Noto Sans Meetei Mayek Variable', ui-monospace, monospace;
+}
+
+:lang(hi),
+:lang(mr),
+:lang(ne),
+:lang(sa),
+:lang(kok),
+:lang(mai),
+:lang(doi),
+:lang(brx),
+:lang(bn),
+:lang(as),
+:lang(pa),
+:lang(gu),
+:lang(or),
+:lang(ta),
+:lang(te),
+:lang(kn),
+:lang(ml),
+:lang(ks),
+:lang(sd),
+:lang(sat),
+:lang(mni) {
+  letter-spacing: normal;
+  line-height: 1.6;
+}
+
+:lang(ur) {
+  font-family: 'DM Sans Variable', 'Noto Nastaliq Urdu Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Bengali Variable', 'Noto Sans Gurmukhi Variable', 'Noto Sans Gujarati Variable', 'Noto Sans Oriya Variable', 'Noto Sans Tamil Variable', 'Noto Sans Telugu Variable', 'Noto Sans Kannada Variable', 'Noto Sans Malayalam Variable', 'Noto Sans Arabic Variable', 'Noto Sans Ol Chiki Variable', 'Noto Sans Meetei Mayek Variable', serif;
+  letter-spacing: normal;
+  line-height: 2.2;
+}

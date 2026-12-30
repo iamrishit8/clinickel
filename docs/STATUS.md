@@ -14,7 +14,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 1: Design system and app shell
 
-- [ ] 1.1 Tokens, both themes, typography, Indian-script fonts
+- [x] 1.1 Tokens, both themes, typography, Indian-script fonts
 - [ ] 1.2 Base components: buttons, inputs, selects, dialogs, menus, toasts, tabs
 - [ ] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
 - [ ] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **1.1:** `packages/ui` (see DESIGN.md) and `apps/web` with `Foundations.tsx`, a specimen page that 1.4/1.5 replace. 1.2: add React components to `ui` (it has no React yet). 1.4: the hub does not serve the web app yet and there is no service worker, so offline loading of the app and fonts is not done; serve `apps/web/dist` from the hub and precache it. 1.6: theme and density labels are hard-coded English. GitHub CI passed for Phase 0.
 - **0.R:** Exit test, run 2026-12-31:
   - One command on a clean machine: **pass.** A fresh clone with no installed packages ran `pnpm dev` alone and reported ready, on macOS and in a Debian container (both arm64; Node 24 and pnpm present).
   - CI green: **passed locally, not checked on GitHub** (nothing pushed yet, D020). Both jobs' commands passed from a clean clone on Linux arm64: 76 unit and database tests, 16 browser tests. GitHub uses Ubuntu x64.

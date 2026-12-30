@@ -89,3 +89,19 @@ A phase that fails verification gets a repair session, at most three per phase, 
 ## D022 A pre-push hook protects published history (2026-12-31)
 
 The permission rules match only commands that begin `git push --force` or `-f`. `.githooks/pre-push` refuses any push that rewrites or deletes a remote ref, however it is written.
+
+## D023 Colours live in TypeScript and the CSS is generated (2026-12-31)
+
+`tokens.ts` is the one source; the committed stylesheet is built from it and a test fails if they differ, so contrast is checked on the values that ship. Tailwind's palette is removed. Rejected: hand-written CSS variables, which tests would have to parse.
+
+## D024 Additions to the planned palette (2026-12-31)
+
+Lime on a light page is about 1.4:1, so the focus ring is ink in light and lime in dark. The planned border is too faint to outline an input, so controls use `border-strong`. Red, amber and blue state colours and three panel tints were chosen to pass AA. Rejected: lime focus in both themes, against WCAG 2.2.
+
+## D025 All Indian-script fonts ship with the app (2026-12-31)
+
+Self-hosted Noto (Fontsource) covers the scripts of the 22 scheduled languages, split by `unicode-range` so a device fetches only what it shows. Urdu uses Nastaliq. Rejected: Google's font service, which fails offline and tells an outsider who is using the clinic; system fonts, which differ per device.
+
+## D026 Theme choice is stored on the device (2026-12-31)
+
+It is kept in `localStorage`, keyed by user once users exist (2.1), and works with no network. Rejected for now: a database column, which would need sign-in and sync; it can be added if staff want the choice to follow them between devices.
