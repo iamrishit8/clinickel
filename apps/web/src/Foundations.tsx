@@ -10,6 +10,7 @@ import {
 } from '@clinickel/ui';
 import { useEffect, useState } from 'react';
 import { Components } from './Components.tsx';
+import { DataComponents } from './DataComponents.tsx';
 import { scriptSamples } from './samples.ts';
 
 const densities = ['comfortable', 'compact'] as const;
@@ -60,6 +61,7 @@ export function Foundations() {
       </section>
 
       <Components />
+      <DataComponents />
 
       <section className="grid gap-3 sm:grid-cols-2">
         <p className="rounded-lg bg-danger-soft p-3 text-danger">

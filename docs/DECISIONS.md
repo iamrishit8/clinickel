@@ -113,3 +113,11 @@ Base UI supplies the behaviour of dialogs, menus, tabs and toasts (focus, keyboa
 ## D028 Overlays protect typed work and dialog buttons (2026-12-31)
 
 A tap outside a dialog does not close it, and hidden tabs stay mounted, so input is not lost by accident. Warnings and errors stay until closed. Toasts sit at the top on phones, because at the bottom they covered the buttons of a dialog.
+
+## D029 Charts are our own SVG (2026-12-31)
+
+A bar and a line chart are drawn in `packages/ui`, with the arithmetic in `chart-scale.ts` under unit tests. That is all the planned screens need, adds nothing to an offline bundle, and keeps gaps, keyboard reading and the table view under our control. Series colours were checked for colour-blind separation and contrast in both themes. Rejected: Recharts and similar, large for two chart types; a canvas library, which screen readers cannot read. Revisit if 5.8's growth charts need more.
+
+## D030 One component decides between loading, failed, empty and data (2026-12-31)
+
+`DataView` takes a state that can only be one of these, so a screen cannot say "no records" or "no allergies" when the read failed or has not finished. A saved copy shown offline is labelled with its age. Tables are not sortable or paged yet: the first screen that needs it adds that.

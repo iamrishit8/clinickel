@@ -1,3 +1,11 @@
+export {
+  BarChart,
+  LineChart,
+  type BarChartProps,
+  type ChartSeries,
+  type LineChartProps,
+} from './components/Chart.tsx';
+export type { Reading } from './components/chart-scale.ts';
 export { Button, type ButtonProps, type ButtonVariant } from './components/Button.tsx';
 export {
   Checkbox,
@@ -22,6 +30,20 @@ export {
   type TextAreaProps,
   type TextFieldProps,
 } from './components/Field.tsx';
+export { StatTile, type StatTileProps } from './components/StatTile.tsx';
+export {
+  DataView,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  type DataState,
+  type DataViewProps,
+  type EmptyStateProps,
+  type ErrorStateProps,
+} from './components/States.tsx';
+export { Table, type Column, type TableProps } from './components/Table.tsx';
+export { Timeline, type TimelineItem, type TimelineProps } from './components/Timeline.tsx';
+export { ToneBadge, type ClinicalTone } from './components/tone.tsx';
 export { Menu, type MenuItem, type MenuProps } from './components/Menu.tsx';
 export { Tabs, type TabItem, type TabsProps } from './components/Tabs.tsx';
 export { ToastProvider, useToast, type ToastOptions, type ToastTone } from './components/Toast.tsx';

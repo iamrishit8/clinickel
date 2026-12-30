@@ -16,7 +16,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 - [x] 1.1 Tokens, both themes, typography, Indian-script fonts
 - [x] 1.2 Base components: buttons, inputs, selects, dialogs, menus, toasts, tabs
-- [ ] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
+- [x] 1.3 Data components: tables, timeline, stat tiles, charts, empty, loading and error states
 - [ ] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
 - [ ] 1.5 Component gallery with visual and accessibility tests
 - [ ] 1.6 Interface translation framework (English and Hindi first)
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **1.3:** Data components and charts in `packages/ui` (DESIGN.md "Components" and "Charts", D029, D030); specimen `apps/web/DataComponents.tsx` with `e2e/data.spec.ts`, which 1.5 replaces along with the others (axe and visual checks still not run). Load screen data through `DataView`. 1.6: new words are in `components/strings.ts`; charts format numbers as `en-IN` unless given `format`. 5.8: `LineChart` spaces points evenly and needs a time axis for irregular visits.
 - **1.2:** Components are in `packages/ui/src/components` (DESIGN.md "Components", D027, D028). `apps/web/Components.tsx` is a specimen with `e2e/components.spec.ts`; 1.5 replaces both with the gallery and adds axe and visual checks, which have not been run yet. 1.3: add `Table` etc. beside them. 1.4: keep `ToastProvider` at the root and set density on `<html>`. 1.6: translate `components/strings.ts` and the toast tone words in it.
 
 - **1.1:** `packages/ui` (see DESIGN.md) and `apps/web` with `Foundations.tsx`, a specimen page that 1.4/1.5 replace. 1.2: add React components to `ui` (it has no React yet). 1.4: the hub does not serve the web app yet and there is no service worker, so offline loading of the app and fonts is not done; serve `apps/web/dist` from the hub and precache it. 1.6: theme and density labels are hard-coded English. GitHub CI passed for Phase 0.

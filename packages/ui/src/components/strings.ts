@@ -4,5 +4,11 @@ export const strings = {
   close: 'Close',
   cancel: 'Cancel',
   notifications: 'Notifications',
+  loading: 'Loading…',
+  retry: 'Try again',
+  notAvailable: 'Not available',
+  noReading: 'Not recorded',
+  showAsTable: 'Show as table',
+  chartHelp: 'Use the left and right arrow keys to read each value.',
   tone: { success: 'Done', info: 'Note', warning: 'Warning', danger: 'Problem' },
 } as const;

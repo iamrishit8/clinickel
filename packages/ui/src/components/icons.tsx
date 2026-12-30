@@ -26,3 +26,5 @@ export const WarningIcon = icon(
   'M8 6v3M8 11.5v.01M7 2.8L1.8 12a1 1 0 00.9 1.5h10.6a1 1 0 00.9-1.5L9 2.8a1.2 1.2 0 00-2 0z',
 );
 export const DangerIcon = icon('M8 4.5V9M8 11.5v.01M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5z');
+export const ArrowUpIcon = icon('M8 13V3.5M4 7.5l4-4 4 4');
+export const ArrowDownIcon = icon('M8 3v9.5M4 8.5l4 4 4-4');

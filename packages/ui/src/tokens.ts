@@ -29,6 +29,9 @@ const light = {
   inverse: '#1B1916',
   'on-inverse': '#F4F2ED',
   scrim: '#1B1916', // dims the screen behind a dialog
+  'series-1': '#257DE0', // chart series, in this order; never a clinical state
+  'series-2': '#D9601C',
+  'series-3': '#008A6E',
 };
 
 export type ColorToken = keyof typeof light;
@@ -61,6 +64,9 @@ const dark: Record<ColorToken, string> = {
   inverse: '#2F2C27',
   'on-inverse': '#F4F2ED',
   scrim: '#000000',
+  'series-1': '#338CED',
+  'series-2': '#E76624',
+  'series-3': '#00A888',
 };
 
 export const themes: Record<ThemeName, Record<ColorToken, string>> = { light, dark };

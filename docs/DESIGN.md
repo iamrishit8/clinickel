@@ -23,6 +23,7 @@ Values are in `packages/ui/src/tokens.ts`. After a change run `pnpm --filter @cl
 | `panel-warm`, `panel-sage`, `panel-mist` | Grouping sections                                        |
 | `inverse`, `on-inverse`                  | Large dark panels                                        |
 | `scrim`                                  | Dims the screen behind a dialog                          |
+| `series-1`, `series-2`, `series-3`       | Chart series, in that order, on `surface` only           |
 
 ## Type and shape
 
@@ -44,19 +45,32 @@ Follows the system. A manual choice sets `data-theme` on `<html>` and is saved o
 
 React components exported by `@clinickel/ui`. Use them instead of styling bare elements. `apps/web` shows each one.
 
-| Component                              | Rules                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `Button`                               | `primary` once per view; `secondary` (default), `quiet`, `danger`. Set `pending` while it works   |
-| `TextField`, `TextArea`, `SelectField` | Always labelled. `error` says what to fix. Select is the device's own list, for short fixed lists |
-| `Checkbox`, `RadioGroup`               | Native controls                                                                                   |
-| `Dialog`, `DialogClose`                | A short task. A tap outside does not close it. A bottom sheet on phones                           |
-| `ConfirmDialog`                        | Before something that matters. Name the action on the button; focus starts on the safe choice     |
-| `Menu`                                 | Actions, not values                                                                               |
-| `Tabs`                                 | Views of one thing. Hidden panels stay mounted, so typed input survives                           |
-| `ToastProvider`, `useToast`            | `success` and `info` leave after 6 s; `warning` and `danger` stay until closed. F6 reaches them   |
+| Component                                  | Rules                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `Button`                                   | `primary` once per view; `secondary` (default), `quiet`, `danger`. Set `pending` while it works   |
+| `TextField`, `TextArea`, `SelectField`     | Always labelled. `error` says what to fix. Select is the device's own list, for short fixed lists |
+| `Checkbox`, `RadioGroup`                   | Native controls                                                                                   |
+| `Dialog`, `DialogClose`                    | A short task. A tap outside does not close it. A bottom sheet on phones                           |
+| `ConfirmDialog`                            | Before something that matters. Name the action on the button; focus starts on the safe choice     |
+| `Menu`                                     | Actions, not values                                                                               |
+| `Tabs`                                     | Views of one thing. Hidden panels stay mounted, so typed input survives                           |
+| `ToastProvider`, `useToast`                | `success` and `info` leave after 6 s; `warning` and `danger` stay until closed. F6 reaches them   |
+| `Table`                                    | Records. First column names the row; `align: 'end'` for amounts. Scrolls inside itself            |
+| `Timeline`                                 | Events in the order given, each with an already formatted time                                    |
+| `StatTile`                                 | One figure. `value={null}` when unknown, never 0. `concern` marks a change that is bad news       |
+| `BarChart`, `LineChart`                    | See "Charts"                                                                                      |
+| `ToneBadge`                                | A clinical state as colour, icon and word                                                         |
+| `DataView`                                 | Wrap anything loaded: it shows loading, failed, empty or the data, never two                      |
+| `EmptyState`, `LoadingState`, `ErrorState` | Used by `DataView`; alone only where there is nothing to load                                     |
 
 Wrap the app in `ToastProvider`, and set `data-density` on `<html>`: dialogs, menus and toasts are drawn outside the screen that opened them.
 
 **Offline:** everything, icons included, is in the app bundle, so a loaded screen behaves the same with no network (`e2e/components.spec.ts`). A toast is held in memory and lost on reload: whatever must not be missed, such as something unsent, also needs a lasting indicator on the screen.
+
+**Data offline:** a screen showing a cached copy sets `savedCopy`, saying from when. A failed read is `status: 'error'`, never an empty list. A figure that may be missing unsynced records says so in `StatTile`'s `note`.
+
+## Charts
+
+Hand-drawn SVG (D029). Bars start at zero and have one series; lines take at most three, each with its own colour and marker shape. A `null` reading leaves a gap and reads "Not recorded". `reference` draws a named target or limit. Every chart has a table view, and is read by pointing, tapping or arrow keys. The title names the unit; `format` writes amounts. Points are evenly spaced, so use one only for regular periods until 5.8 adds a time axis. Never put two units on one chart. A chart needs at least one label: wrap it in `DataView` for the empty case.
 
 The components' own words are in `components/strings.ts`, English only until 1.6.

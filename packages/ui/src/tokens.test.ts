@@ -35,6 +35,14 @@ describe.each(['light', 'dark'] as const)('%s theme contrast (WCAG 2.2 AA)', (na
     expect(contrastRatio(theme[text], theme[background])).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Charts are drawn on a surface card, never straight on the page or a panel.
+  it.each(['series-1', 'series-2', 'series-3'] as const)(
+    '%s on surface is at least 3:1',
+    (series) => {
+      expect(contrastRatio(theme[series], theme.surface)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   it.each(BACKGROUNDS)('focus ring and control outline on %s are at least 3:1', (background) => {
     expect(contrastRatio(theme.focus, theme[background])).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(theme['border-strong'], theme[background])).toBeGreaterThanOrEqual(3);
