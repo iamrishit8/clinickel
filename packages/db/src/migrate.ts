@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+import { installJobs } from './jobs.ts';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -16,6 +17,9 @@ export async function migrateDatabase(adminUrl: string): Promise<void> {
     // Held until the connection ends, so two servers starting together take turns.
     await client.query('select pg_advisory_lock($1)', [LOCK_KEY]);
     await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_DIR });
+    await installJobs({ connectionString: adminUrl, max: 2 }, (statement) =>
+      client.query(statement),
+    );
   } finally {
     await client.end();
   }

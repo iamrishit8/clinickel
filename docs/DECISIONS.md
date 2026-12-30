@@ -53,3 +53,19 @@ The application connects as `clinickel_app` (no superuser, no BYPASSRLS; the ser
 ## D013 Demo phone numbers start with 5 (2026-12-31)
 
 Indian mobile numbers start with 6 to 9, so demo numbers cannot reach anyone. Sign-in validation in 2.2 must allow them in demo and test setups only.
+
+## D014 The write pipeline lives in the server (2026-12-31)
+
+`apps/server/src/pipeline` orchestrates; rules and `Permission` stay in `core`, table access in `db`. Commands need a transaction, which `core` may not know about. Rejected: a separate package with one user.
+
+## D015 The database chains the audit log (2026-12-31)
+
+A trigger numbers and hashes each clinic's entries, and the application role cannot update or delete them, so application code cannot forge or skip a link. Writers of one clinic take turns for the end of their transaction, which is negligible at clinic volumes. Rejected: hashing in TypeScript, which every writer would have to get right.
+
+## D016 The outbox job is queued in the writing transaction (2026-12-31)
+
+`outbox_events` is the clinic's own record; a pg-boss job holding only its IDs is inserted through the same transaction. Rejected: a relay that polls the table, which would need to read across clinics despite row-level security.
+
+## D017 Each permission lists its own roles (2026-12-31)
+
+Deny by default: a role not listed is refused, and the system only where marked. Phase 2.3 gathers them into the permission matrix. Rejected: a central table of actions that do not exist yet.

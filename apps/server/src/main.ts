@@ -3,6 +3,7 @@ import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
 import { openDatabase } from './database.ts';
 import { createLogger, type Logger } from './logger.ts';
+import { workOutbox } from './pipeline/outbox.ts';
 import { describeError } from './redact.ts';
 
 const SHUTDOWN_LIMIT_MS = 10_000;
@@ -33,6 +34,8 @@ async function start(): Promise<void> {
   logCrashes(logger);
 
   const database = await openDatabase(config, logger);
+  // No handlers yet; each phase adds those for its events.
+  await workOutbox(database, {}, logger);
   const app = createApp({
     config,
     logger,

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import pg from 'pg';
+import { startJobs, type Jobs } from './jobs.ts';
 import * as schema from './schema/index.ts';
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -14,12 +15,15 @@ export interface Database {
    * session, never straight from a request.
    */
   withTenant<T>(clinicId: string, work: (tx: TenantTx) => Promise<T>): Promise<T>;
+  /** Background work, queued from inside a tenant transaction. */
+  jobs: Jobs;
   ping(): Promise<void>;
   close(): Promise<void>;
 }
 
-export function tenantDatabase(db: Db, close: () => Promise<void>): Database {
+export function tenantDatabase(db: Db, jobs: Jobs, close: () => Promise<void>): Database {
   return {
+    jobs,
     withTenant: (clinicId, work) =>
       db.transaction(async (tx) => {
         // Local to the transaction, so it cannot leak to the next user of the connection.
@@ -29,7 +33,11 @@ export function tenantDatabase(db: Db, close: () => Promise<void>): Database {
     ping: async () => {
       await db.execute(sql`select 1`);
     },
-    close,
+    close: async () => {
+      // Jobs first: a running one still needs the database.
+      await jobs.stop();
+      await close();
+    },
   };
 }
 
@@ -50,14 +58,16 @@ export interface ConnectOptions {
 export async function connectDatabase(url: string, options: ConnectOptions): Promise<Database> {
   const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 5000 });
   pool.on('error', options.onError);
+  let jobs: Jobs;
   try {
     const { rows } = await pool.query<{ unsafe: boolean }>(
       'select rolsuper or rolbypassrls as unsafe from pg_roles where rolname = current_user',
     );
     if (rows[0]?.unsafe !== false) throw new UnsafeRoleError();
+    jobs = await startJobs({ connectionString: url, max: 4 }, options);
   } catch (error) {
     await pool.end();
     throw error;
   }
-  return tenantDatabase(drizzle(pool, { schema }), () => pool.end());
+  return tenantDatabase(drizzle(pool, { schema }), jobs, () => pool.end());
 }

@@ -1,0 +1,101 @@
+/**
+ * Background jobs on pg-boss, which keeps them in the same database. Job data is
+ * visible across clinics, so it holds IDs only, never anything about a person.
+ */
+import { sql } from 'drizzle-orm';
+import { fromDrizzle, PgBoss, type ConstructorOptions, type DrizzleTransactionLike } from 'pg-boss';
+import type { TenantTx } from './database.ts';
+
+const OUTBOX = 'outbox';
+/** Jobs that failed every retry wait here to be looked at. */
+const OUTBOX_DEAD = 'outbox-dead';
+
+// A hub may be switched off for weeks; waiting work must still be there afterwards.
+const KEEP_SECONDS = 365 * 24 * 60 * 60;
+
+export interface OutboxJob {
+  clinicId: string;
+  eventId: string;
+}
+
+export interface Jobs {
+  /** Queued only if the transaction commits. */
+  enqueueOutbox(tx: TenantTx, job: OutboxJob): Promise<void>;
+  /** A rejected handler is retried later. */
+  workOutbox(handler: (job: OutboxJob) => Promise<void>): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export type JobConnection = Pick<ConstructorOptions, 'connectionString' | 'db' | 'backend' | 'max'>;
+
+/** Creates or upgrades the job tables and queues. Needs the owning database user. */
+export async function installJobs(
+  connection: JobConnection,
+  asOwner: (statement: string) => Promise<unknown>,
+): Promise<void> {
+  const boss = new PgBoss({ ...connection, supervise: false, schedule: false });
+  // Failures also reject the calls below; without a listener the event would crash the process.
+  boss.on('error', () => {});
+  await boss.start();
+  try {
+    await boss.createQueue(OUTBOX_DEAD, { retentionSeconds: KEEP_SECONDS });
+    await boss.createQueue(OUTBOX, {
+      deadLetter: OUTBOX_DEAD,
+      retryLimit: 12,
+      retryDelay: 5,
+      retryBackoff: true,
+      retryDelayMax: 3600,
+      retentionSeconds: KEEP_SECONDS,
+    });
+  } finally {
+    await boss.stop();
+  }
+  await asOwner('grant usage on schema pgboss to clinickel_app');
+  await asOwner(
+    'grant select, insert, update, delete on all tables in schema pgboss to clinickel_app',
+  );
+  await asOwner('grant usage on all sequences in schema pgboss to clinickel_app');
+}
+
+export interface JobOptions {
+  onError: (error: Error) => void;
+  /** Off in tests, where maintenance timers only get in the way. */
+  maintain?: boolean;
+}
+
+/** Joins an installed job queue with the application's restricted user. */
+export async function startJobs(
+  connection: JobConnection,
+  { onError, maintain = true }: JobOptions,
+): Promise<Jobs> {
+  const boss = new PgBoss({
+    ...connection,
+    migrate: false,
+    createSchema: false,
+    supervise: maintain,
+    schedule: maintain,
+    // Rebuilding indexes needs the owner of the tables.
+    reindex: false,
+  });
+  boss.on('error', onError);
+  await boss.start();
+  return {
+    async enqueueOutbox(tx, { clinicId, eventId }) {
+      const id = await boss.send(
+        OUTBOX,
+        { clinicId, eventId },
+        {
+          db: fromDrizzle(tx as unknown as DrizzleTransactionLike, sql),
+        },
+      );
+      if (!id) throw new Error('Job was not queued');
+    },
+    async workOutbox(handler) {
+      await boss.work<OutboxJob>(OUTBOX, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
+        for (const job of jobs) await handler(job.data);
+      });
+    },
+    // Within the server's shutdown limit; an unfinished job is retried.
+    stop: () => boss.stop({ timeout: 5000 }),
+  };
+}

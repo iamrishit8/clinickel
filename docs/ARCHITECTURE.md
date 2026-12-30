@@ -6,10 +6,10 @@ The target design is PLAN.md section 2. This file records what exists and must b
 
 | Path                 | Contents                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `apps/server`        | API server for cloud and hub: config, logging, errors, health                                                |
-| `packages/core`      | Module list and `AppError`; business rules arrive per phase                                                  |
+| `apps/server`        | API server for cloud and hub: config, logging, errors, health, write pipeline, outbox worker                 |
+| `packages/core`      | Module list, `AppError`, permissions; business rules arrive per phase                                        |
 | `packages/contracts` | Shared API types                                                                                             |
-| `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds                                                |
+| `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |
 | `scripts/autopilot`  | Build runner: `status` (progress file), `limits` (session outcome), `session` (spawns the CLI), `run` (loop) |
 
 ## Server
@@ -21,6 +21,17 @@ The target design is PLAN.md section 2. This file records what exists and must b
 - `GET /health/live`: the process is up. `GET /health/ready`: runs the registered `HealthCheck`s, 503 if one fails. The database is registered.
 - Source runs directly on Node (type stripping), so relative imports end in `.ts`.
 
+## Writes, events and jobs
+
+All changes to clinic data go through `execute` (`apps/server/src/pipeline/command.ts`); reads that show patient records go through `query`. Seeds are the only other writer.
+
+A command is a `Permission`, a Zod input schema and a `run` function that returns its result, at least one audited record and any events. In one transaction the pipeline: claims the idempotency key, runs the command, saves each event to `outbox_events` with a job for it, and appends the audit entries. The clinic comes from the `Actor`, never from input. Results are stored for replay, so they must be plain JSON.
+
+- **Idempotency:** same key, actor, action and input returns the first result; anything else is a `conflict`. A failed write releases its key. Keys are kept, not expired, because a device can resend after a long outage.
+- **Outbox:** `pipeline/outbox.ts` runs the handlers for an event's type and marks it done in one transaction. Handlers write only to the database; an outside call gets its own queued job.
+- **Jobs:** pg-boss, schema `pgboss`, installed with the migrations. Job data has IDs only. Failures retry with growing delays (up to 12 times, at most an hour apart), then move to `outbox-dead`. Add new queues in `packages/db/src/jobs.ts`.
+- **Offline:** all of this is inside the local Postgres, so a hub does it with no internet. Unfinished jobs survive a restart and wait up to a year.
+
 ## Boundaries (enforced by lint)
 
 - Packages are imported only through their public entry.
@@ -28,7 +39,7 @@ The target design is PLAN.md section 2. This file records what exists and must b
 
 ## Data model and sync
 
-Tables: `clinics`, `branches`, `staff_members`, `patients`, `seed_runs`. Later phases extend them. Sync is added in phase 3.
+Tables: `clinics`, `branches`, `staff_members`, `patients`, `seed_runs`, `audit_log`, `outbox_events`, `idempotency_keys`. Later phases extend them. Sync is added in phase 3.
 
 - All data access goes through `Database.withTenant(clinicId, work)`. There is no unscoped query handle.
 - IDs are UUIDv7: `newId()` in `core` on devices, `uuidv7()` as the database default.

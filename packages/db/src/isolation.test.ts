@@ -50,6 +50,8 @@ describe('every table', () => {
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where c.relkind in ('r', 'p')
         and n.nspname not in ('pg_catalog', 'information_schema', 'drizzle')
+        -- Job data holds IDs only (jobs.ts).
+        and n.nspname <> 'pgboss'
     `);
     expect(tables.length).toBeGreaterThanOrEqual(5);
     const unprotected = tables.filter(
@@ -65,6 +67,7 @@ describe('every table', () => {
     const loose = await test.asOwner(`
       select conname from pg_constraint c
       where contype = 'f' and confrelid <> 'public.clinics'::regclass
+        and connamespace <> 'pgboss'::regnamespace
         and not exists (
           select 1 from pg_attribute a
           where a.attrelid = c.conrelid and a.attnum = any(c.conkey) and a.attname = 'clinic_id'

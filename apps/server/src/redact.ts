@@ -11,6 +11,7 @@ const SAFE_FIELDS = new Set([
   'errorCode',
   'errorName',
   'host',
+  'job',
   'method',
   'mode',
   'port',

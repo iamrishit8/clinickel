@@ -2,7 +2,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
+import { fromPglite } from 'pg-boss';
 import { tenantDatabase, type Database } from './database.ts';
+import { installJobs, startJobs } from './jobs.ts';
 import { MIGRATIONS_DIR } from './migrate.ts';
 import * as schema from './schema/index.ts';
 
@@ -19,10 +21,18 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const client = new PGlite();
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  const connection = { db: fromPglite(client), backend: 'pglite' as const };
+  await installJobs(connection, (statement) => client.exec(statement));
   const restrict = () => client.exec('set role clinickel_app');
   await restrict();
+  const jobs = await startJobs(connection, {
+    maintain: false,
+    onError: (error) => {
+      throw error;
+    },
+  });
   return {
-    database: tenantDatabase(db, () => client.close()),
+    database: tenantDatabase(db, jobs, () => client.close()),
     async countAsApplication(table) {
       const { rows } = await client.query<{ count: number }>(
         `select count(*)::int as count from "${table.replaceAll('"', '""')}"`,

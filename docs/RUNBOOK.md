@@ -19,6 +19,8 @@
 | `CLINICKEL_DATABASE_PORT`      | Port of that database                                        | `54329` |
 | `CLINICKEL_SEED_DEMO`          | `true` adds the demo clinic. Refused in cloud                | `false` |
 
+Background jobs that failed every retry are in `pgboss.job` under `outbox-dead`; the server log has `background job failed`. Migrations (the admin URL) also install the job queue, so a server without it needs them run once.
+
 With an external database, the owner must be able to create roles on the first migration, and `clinickel_app` then needs a login: `alter role clinickel_app login password '...'`.
 
 A hub's data directory holds the database, its passwords and `postgres.log`; copy it only while the server is stopped. To reset a development database, stop the server and delete `apps/server/.data`.

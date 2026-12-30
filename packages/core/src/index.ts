@@ -25,3 +25,4 @@ export type CoreModule = (typeof CORE_MODULES)[number];
 export * from './errors.ts';
 export * from './ids.ts';
 export * from './people.ts';
+export * from './permissions.ts';

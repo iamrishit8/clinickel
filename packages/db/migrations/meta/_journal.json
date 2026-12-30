@@ -22,6 +22,20 @@
       "when": 1798665696181,
       "tag": "0002_protect-clinic-and-people",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798665921608,
+      "tag": "0003_pipeline",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798665922198,
+      "tag": "0004_protect-pipeline",
+      "breakpoints": true
     }
   ]
 }
