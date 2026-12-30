@@ -34,6 +34,9 @@ async function check(page: Page, what: string, skipRules: string[] = []) {
 }
 
 test.describe('gallery', () => {
+  // Scanning the whole gallery twice over takes most of the usual limit on a slow machine.
+  test.slow();
+
   test.beforeEach(async ({ page }) => {
     await page.goto('/#/gallery');
     await expect(page.getByRole('heading', { name: 'Components' })).toBeVisible();

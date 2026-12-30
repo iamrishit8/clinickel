@@ -19,7 +19,12 @@ export default defineConfig({
     { name: 'desktop-light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
     { name: 'desktop-dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
     { name: 'android-light', use: { ...devices['Pixel 7'], colorScheme: 'light' } },
-    { name: 'iphone-dark', use: { ...devices['iPhone 15'], colorScheme: 'dark' } },
+    // No service worker: Playwright's WebKit cannot stand between a page and the hub once one has
+    // taken over. Only Chromium tests what the worker does.
+    {
+      name: 'iphone-dark',
+      use: { ...devices['iPhone 15'], colorScheme: 'dark', serviceWorkers: 'block' },
+    },
   ],
   // A real hub with an empty database of its own, seeded with the demo clinic.
   webServer: [
