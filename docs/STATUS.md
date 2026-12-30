@@ -20,7 +20,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 1.4 App shell: role-based navigation, command palette, connection indicator, phone layout
 - [x] 1.5 Component gallery with visual and accessibility tests
 - [x] 1.6 Interface translation framework (English and Hindi first)
-- [ ] 1.R Phase 1 review and exit test
+- [x] 1.R Phase 1 review and exit test
 
 ## Phase 2: Identity, access and patients
 
@@ -207,6 +207,12 @@ None.
 
 Newest first, a few lines per package.
 
+- **1.R:** Exit test, run 2026-12-31:
+  - Gallery passes contrast and accessibility checks in both themes: **pass.** Axe (WCAG 2.2 AA) on the gallery, its overlays and states, and the shell, 36 tests across four projects, each scanning light and dark; token contrast tests (charts and focus rings) pass.
+  - All tests: **pass** on macOS (243 unit and database, 192 browser, 8 skipped) and from a clean clone on Linux arm64 in Debian (243; 176 browser, 24 skipped: visual tests are macOS only, D035). Linux unit tests ran with `--maxWorkers=4`: with the default eight, the 4 GB test machine killed a worker.
+  - GitHub CI: **not checked for Phase 1** (not pushed yet). Only the Phase 0 run exists, and it passed.
+  - Fixed: the server test failed in any checkout without a built web app (CI would have been red); four WebKit browser tests failed on Linux and two slow scans timed out; no Content-Security-Policy on the served app; the service worker removed every cache, not just its own; a slow connection check could overwrite a newer one; AltGr+K opened the palette.
+  - Next session: check `gh run list` and fix CI first if it failed. Still open from earlier notes: native-speaker review of the Hindi text.
 - **1.6:** Words are in `packages/i18n` (DESIGN.md "Words and languages", D036); the shell and `ui` components use `useI18n`. Hindi needs a native speaker's review before real use. Server errors are still English: when screens show them (Phase 2), translate by error code on the device. 4.x/8.4: TV and patient pages need a language of their own, not the staff device's. 1.R: the Hindi pictures are macOS only, like the rest.
 - **1.5:** The gallery (`apps/web/src/gallery`, `#/gallery`) replaced the specimens. Axe and screenshot tests are described in TESTING.md (D035); they pass on macOS. Fixed on the way: the search button's name, and right-to-left text in lists on Safari. 1.6: changing shell or component words changes pictures; add Hindi to the accessibility and visual tests. 1.R: screenshot tests are skipped in CI, and the new tests have not run on Linux, so run the browser tests there (D020).
 - **1.4:** Shell in `apps/web/src/shell` (DESIGN.md "App shell", D031-D034); the hub now serves the built app. Screens are placeholders. 1.5: put the gallery in place of `#/specimen` and run axe on the shell too. 1.6: translate `shell/sections.tsx`, `ConnectionIndicator.tsx`, `PreferencesDialog.tsx`, `Navigation.tsx`, `AppShell.tsx` and `core` role names. 2.2: replace the role preview in `shell/preferences.ts` and key preferences by user. 3.1: service worker and install need the certificate; iOS also needs a PNG icon. Offline reload is tested in Chromium only.

@@ -91,7 +91,7 @@ Every word a person reads comes from `packages/i18n`: `useI18n()` gives `t` (the
 
 ## App shell
 
-`apps/web/src/shell`. A screen is a section: add it to `SECTIONS` and the roles in `packages/core/src/sections.ts`, its name and icon in `sections.tsx`, and render it in `AppShell`'s `Screen`. The shell draws the page heading, so a screen does not add its own `h1`.
+`apps/web/src/shell`. A screen is a section: add it to `SECTIONS` and the roles in `packages/core/src/sections.ts`, its words in every catalogue of `packages/i18n`, its icon in `sections.tsx`, and render it in `AppShell`'s `Screen`. The shell draws the page heading, so a screen does not add its own `h1`.
 
 - Sidebar from the `md` width up; below it a bottom tab bar with four sections and "More".
 - Ctrl/Cmd+K opens the palette, except over another dialog. A screen adds its actions to the palette's list.
