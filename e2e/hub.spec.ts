@@ -16,6 +16,7 @@ test('answers carry security headers, without HSTS on the local network', async 
 
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['cache-control']).toBe('no-store');
+  expect(headers['content-security-policy']).toContain("default-src 'self'");
   expect(headers['strict-transport-security']).toBeUndefined();
 });
 

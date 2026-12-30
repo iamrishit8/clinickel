@@ -22,6 +22,18 @@ export interface AppOptions {
   webDir?: string;
 }
 
+/** The staff app loads only its own files and talks only to the server that sent it. */
+const CONTENT_SECURITY_POLICY = {
+  defaultSrc: ["'self'"],
+  // The build puts the smallest font files inside the stylesheet.
+  fontSrc: ["'self'", 'data:'],
+  imgSrc: ["'self'", 'data:'],
+  objectSrc: ["'none'"],
+  baseUri: ["'none'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'none'"],
+};
+
 export function createApp({
   config,
   logger,
@@ -58,7 +70,12 @@ export function createApp({
   });
 
   // HSTS only in the cloud: the hub is reached by local address, where it would lock devices out.
-  app.use(secureHeaders({ strictTransportSecurity: config.mode === 'cloud' }));
+  app.use(
+    secureHeaders({
+      strictTransportSecurity: config.mode === 'cloud',
+      contentSecurityPolicy: CONTENT_SECURITY_POLICY,
+    }),
+  );
 
   app.onError((error, c) => {
     const requestId = c.get('requestId');
