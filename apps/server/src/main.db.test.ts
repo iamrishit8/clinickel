@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { get } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -28,8 +29,22 @@ async function withDataDir(work: (dataDir: string) => Promise<void>): Promise<vo
   }
 }
 
+function statusOver(port: number, ca: string): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    get({ host: '127.0.0.1', port, path: '/health/ready', ca, agent: false }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+}
+
 async function expectReadyThenCleanStop(env: Record<string, string>, seeded: boolean) {
-  const { child, nextLog } = run({ CLINICKEL_HOST: '127.0.0.1', CLINICKEL_PORT: '0', ...env });
+  const { child, nextLog } = run({
+    CLINICKEL_HOST: '127.0.0.1',
+    CLINICKEL_PORT: '0',
+    CLINICKEL_HTTPS_PORT: '0',
+    ...env,
+  });
   try {
     if (seeded) expect(await nextLog()).toMatchObject({ event: 'demo clinic seeded' });
     let started = await nextLog();
@@ -41,6 +56,12 @@ async function expectReadyThenCleanStop(env: Record<string, string>, seeded: boo
       status: 'ok',
       checks: [{ name: 'database', status: 'ok' }],
     });
+    // A hub also answers over HTTPS, with a certificate from its own authority.
+    if (env.CLINICKEL_MODE === 'hub') {
+      const dataDir = env.CLINICKEL_DATA_DIR ?? '';
+      const ca = await readFile(join(dataDir, 'tls', 'authority.crt'), 'utf8');
+      expect(await statusOver(started.httpsPort, ca)).toBe(200);
+    } else expect(started).not.toHaveProperty('httpsPort');
     const exited = once(child, 'exit');
     child.kill('SIGTERM');
     expect(await exited).toEqual([0, null]);

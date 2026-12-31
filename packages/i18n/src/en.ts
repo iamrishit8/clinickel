@@ -557,6 +557,79 @@ export const en = {
     preview: 'How the page will look',
     saveLetterhead: 'Save letterhead',
   },
+  connect: {
+    title: 'Set up this device',
+    untrusted:
+      'This device does not trust the clinic’s computer yet. Install its certificate once. Until then nothing from the clinic is sent to this device.',
+    insecureSignIn: 'No internet is needed.',
+    platform: 'This device is',
+    platforms: {
+      android: 'Android',
+      ios: 'iPhone or iPad',
+      windows: 'Windows',
+      other: 'Mac or other',
+    },
+    certificate: 'Certificate',
+    download: 'Download certificate',
+    trustSteps: {
+      android: [
+        'Download the certificate.',
+        'Open Settings and search for “CA certificate” (under Security, then Encryption and credentials).',
+        'Choose “Install anyway” and pick clinickel-ca.crt from Downloads.',
+        'Open the secure address below in Chrome.',
+      ],
+      ios: [
+        'In Safari, download the certificate and tap “Allow”.',
+        'Open Settings, tap “Profile Downloaded”, then “Install”.',
+        'In Settings, open General, About, Certificate Trust Settings and switch on the Clinickel Hub certificate.',
+        'Open the secure address below in Safari.',
+      ],
+      windows: [
+        'Download the certificate and open the file.',
+        'Choose “Install Certificate”, then place it in “Trusted Root Certification Authorities”.',
+        'Close every browser window, then open the secure address below in Edge or Chrome.',
+      ],
+      other: [
+        'Download the certificate and open the file.',
+        'On a Mac, open it in Keychain Access and set it to “Always Trust”.',
+        'Restart the browser, then open the secure address below.',
+      ],
+    },
+    fingerprint: 'Certificate fingerprint',
+    compare:
+      'Before installing, check that the device shows this same fingerprint as the clinic’s computer. There, open this page using the address that starts http://localhost.',
+    addresses: 'Secure addresses',
+    loading: 'Asking the clinic’s computer…',
+    noCertificate:
+      'The certificate could not be fetched. Check that this device is on the clinic’s Wi-Fi and the clinic’s computer is on.',
+    retry: 'Try again',
+    checks: 'Device check',
+    secure: 'Secure address',
+    offline: 'Keeps the app for offline use',
+    installed: 'Opened as an installed app',
+    camera: 'Camera',
+    results: { passed: 'Passed', failed: 'Failed', unchecked: 'Not checked' },
+    testCamera: 'Test camera',
+    stopCamera: 'Stop camera',
+    cameraSize: (size: string) => `The camera gives ${size} pixels.`,
+    cameraProblems: {
+      denied: 'Camera access was refused. Allow it in the browser’s settings for this site.',
+      none: 'No camera was found on this device.',
+      busy: 'Another app is using the camera. Close it and try again.',
+      unsupported: 'This browser cannot open the camera here.',
+      failed: 'The camera could not be started.',
+    },
+    install: 'Install the app',
+    installNow: 'Install now',
+    installSteps: {
+      android: 'In Chrome, open the ⋮ menu and choose “Add to Home screen”, then “Install”.',
+      ios: 'In Safari, tap Share, then “Add to Home Screen”.',
+      windows: 'In Edge or Chrome, use the install button at the end of the address bar.',
+      other:
+        'In Safari choose File, “Add to Dock”. In Chrome use the install button in the address bar.',
+    },
+    back: 'Go to sign-in',
+  },
   connection: {
     ...connection,
     /** Ends the title where it runs into the detail. */

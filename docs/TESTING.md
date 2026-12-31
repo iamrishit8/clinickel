@@ -26,6 +26,8 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - Offline fault cases arrive in 3.7.
 - Who sees what: `access.db.test.ts` calls every route as each role, and as another clinic holding the first one's record IDs. A new route fails it until listed. `isolation.db.test.ts` checks every table's row-level security.
 
+The hub's HTTPS listens on 3543. `connect.spec.ts` starts its own Chromium that trusts just the hub's key, with a fake camera, and reaches the hub by its network name. Nothing is installed in the computer's trust store. It does not show that Android, iOS or Windows accept the certificate.
+
 ## Accessibility and visual
 
 - `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practice) on the gallery, its overlays and states, and the shell, in both themes and all four projects. Add each new screen or overlay there. Axe does not judge contrast inside charts or of focus rings; `tokens.test.ts` holds those pairs.

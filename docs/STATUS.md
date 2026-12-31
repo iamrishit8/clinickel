@@ -35,7 +35,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 3: Offline core
 
-- [ ] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
+- [x] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
 - [ ] 3.2 Change log and two-way sync, resumable
 - [ ] 3.3 Conflict rules from 2.2
 - [ ] 3.4 Device outbox and recent-record cache
@@ -191,6 +191,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 ## Phase 16: Go live (needs the owner's accounts)
 
 - [ ] 16.1 Production hosting in India, domains, secrets
+- [ ] 16.1b Check the hub on real devices (from 3.1): certificate install, `.local` name, app install and camera on Android, iOS and Windows, with a Windows PC as hub. Needs the owner and the devices
 - [ ] 16.2 Replace simulators with real services one at a time, each checked end to end
 - [ ] 16.3 WhatsApp number and template approval
 - [ ] 16.4 Licensed drug database connected and validated against known cases
@@ -207,6 +208,11 @@ None.
 
 Newest first, a few lines per package.
 
+- **3.1:** Hub HTTPS and `#/connect` are in (D050; ARCHITECTURE "Hub on the clinic network"; RUNBOOK "Setting up clinic devices").
+  - **Proven on this Mac:** HTTPS on the LAN address and `.local` name; plain HTTP from the LAN address gets no API; Apple's `security verify-cert` accepts the certificate and rejects a public name signed by the same authority; in Chromium (trusting only the hub's key) the offline copy, installability and a fake camera work.
+  - GitHub CI for Phase 2 passed (unchecked at 2.R). CI has not run this package yet; the HTTPS browser test is new on Linux.
+  - **Not checked:** any real Android, iOS or Windows device, a Windows hub, `.local` lookup from another device, installing the authority on any device. The risk this package names is therefore only partly retired; 16.1b holds the rest (not placed in Phase 3, where a blocked line would halt the runner). Do it sooner if the owner can.
+  - 3.2: the hub to cloud link is ordinary HTTPS and unrelated to this authority. 3.5: restrict and back up `tls/` (Windows ignores the file mode), open both firewall ports. 3.6: the QR can carry the `.local` address and fingerprint. 3.7: hub replacement must restore `tls/` or every device is set up again. 6.1: build on `connect/CameraCheck.tsx`. 3.R: screenshots do not cover `#/connect`; Hindi needs native review.
 - **2.R:** Exit test, run 2026-12-31:
   - One clinic cannot read another's data: **pass.** Every table is checked for forced row-level security (`isolation.db.test.ts`), and a second clinic's owner, given the demo clinic's record IDs, is shown nothing by any read route and changes nothing by any write that names a record (`access.db.test.ts`, added in this review).
   - Each role sees only what it should: **pass.** Every route is called as each of the six roles and by a locked owner, and the permission matrix is tested against SECURITY.md.

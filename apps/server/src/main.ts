@@ -7,6 +7,7 @@ import { createApp } from './app.ts';
 import { createAuth } from './auth/service.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
 import { openDatabase } from './database.ts';
+import { createSecureListener } from './hub/listen.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { workOutbox } from './pipeline/outbox.ts';
 import { describeError } from './redact.ts';
@@ -47,23 +48,35 @@ async function start(): Promise<void> {
   if (!webBuilt) logger.warn('web app not built, serving the API only');
   // The only message service until real accounts exist (16.2).
   const sms = createSmsSimulator();
+  // HTTPS with the hub's own certificate, so that other devices can install the app and use
+  // their cameras with no internet.
+  const secure =
+    config.tls && (await createSecureListener({ ...config.tls, host: config.host, logger }));
   const app = createApp({
     api: { database, auth: createAuth({ database, sms, logger }) },
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
     ...(config.seedDemo && { smsInbox: sms }),
     ...(webBuilt && { webDir: WEB_DIR }),
+    ...(secure && { localTls: secure }),
     config,
     logger,
     healthChecks: [{ name: 'database', check: () => database.ping() }],
   });
+  await secure?.start(app.fetch);
   const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, ({ port }) =>
-    logger.info('server started', { mode: config.mode, host: config.host, port }),
+    logger.info('server started', {
+      mode: config.mode,
+      host: config.host,
+      port,
+      ...(secure && { httpsPort: secure.port() }),
+    }),
   );
 
   const stop = (signal: string) => {
     logger.info('server stopping', { signal });
     setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
-    server.close(() => {
+    const stopped = new Promise((resolve) => server.close(resolve));
+    Promise.all([stopped, secure?.close()]).then(() => {
       database.close().then(
         () => process.exit(0),
         (error: unknown) => {

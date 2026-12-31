@@ -10,6 +10,7 @@ describe('loadConfig', () => {
       logLevel: 'info',
       database: { kind: 'embedded', dataDir: '.data', port: 54329 },
       seedDemo: false,
+      tls: { port: 3443, dataDir: '.data' },
     });
   });
 

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useSession } from './auth/session.ts';
 import { SignIn } from './auth/SignIn.tsx';
+import { Connect } from './connect/Connect.tsx';
 import { AppShell } from './shell/AppShell.tsx';
 import { useHash } from './shell/routes.ts';
 
@@ -17,7 +18,10 @@ function Staff() {
 }
 
 export function App() {
-  return useHash() === '#/gallery' ? (
+  const hash = useHash();
+  // Over plain HTTP from another device the hub serves nothing but this screen's needs.
+  if (hash === '#/connect' || !window.isSecureContext) return <Connect />;
+  return hash === '#/gallery' ? (
     <Suspense>
       <Gallery />
     </Suspense>

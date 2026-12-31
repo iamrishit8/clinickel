@@ -7,6 +7,8 @@ const envSchema = z.object({
   // All interfaces by default: clinic devices reach the hub over Wi-Fi, and containers need it.
   CLINICKEL_HOST: z.string().default('0.0.0.0'),
   CLINICKEL_PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+  // Hub only: the cloud's HTTPS is ended by its hosting.
+  CLINICKEL_HTTPS_PORT: z.coerce.number().int().min(0).max(65535).default(3443),
   CLINICKEL_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   CLINICKEL_DATABASE_URL: postgresUrl.optional(),
   CLINICKEL_DATABASE_ADMIN_URL: postgresUrl.optional(),
@@ -25,6 +27,8 @@ export interface ServerConfig {
   mode: z.infer<typeof envSchema>['CLINICKEL_MODE'];
   host: string;
   port: number;
+  /** The hub's HTTPS port, and where its certificates live. Absent in the cloud. */
+  tls: { port: number; dataDir: string } | undefined;
   logLevel: z.infer<typeof envSchema>['CLINICKEL_LOG_LEVEL'];
   database: DatabaseConfig;
   seedDemo: boolean;
@@ -61,6 +65,9 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     mode: values.CLINICKEL_MODE,
     host: values.CLINICKEL_HOST,
     port: values.CLINICKEL_PORT,
+    tls: cloud
+      ? undefined
+      : { port: values.CLINICKEL_HTTPS_PORT, dataDir: values.CLINICKEL_DATA_DIR },
     logLevel: values.CLINICKEL_LOG_LEVEL,
     database: url
       ? { kind: 'external', url, adminUrl: values.CLINICKEL_DATABASE_ADMIN_URL }

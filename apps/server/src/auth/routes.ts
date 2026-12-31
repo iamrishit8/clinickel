@@ -11,6 +11,7 @@ import { AppError } from '@clinickel/core';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv } from '../app.ts';
+import { isEncrypted } from '../hub/access.ts';
 import { jsonBody } from '../http.ts';
 import { parseInput } from '../validate.ts';
 import type { Auth, Current, DeviceKey } from './service.ts';
@@ -43,19 +44,21 @@ export function deviceName(userAgent: string): string {
   return [named, system === 'Mac OS' ? 'Mac' : system].filter(Boolean).join(' · ') || 'Unknown';
 }
 
-export function authRoutes(auth: Auth, secureCookies: boolean) {
-  // Secure only in the cloud: the hub is plain HTTP until it has a certificate (3.1).
-  const options = {
-    path: '/api',
-    httpOnly: true,
-    sameSite: 'Strict',
-    secure: secureCookies,
-  } as const;
+export function authRoutes(auth: Auth, alwaysSecure: boolean) {
+  // The cloud sits behind a proxy, so it is told. The hub sees its own connection: `localhost`
+  // on the hub computer is plain HTTP, every other device is on HTTPS.
+  const options = (c: Context) =>
+    ({
+      path: '/api',
+      httpOnly: true,
+      sameSite: 'Strict',
+      secure: alwaysSecure || isEncrypted(c),
+    }) as const;
   const keepSession = (c: Context, token: string) =>
-    setCookie(c, SESSION_COOKIE, token, { ...options, maxAge: 30 * DAY_S });
+    setCookie(c, SESSION_COOKIE, token, { ...options(c), maxAge: 30 * DAY_S });
   const keepDevice = (c: Context, { secret, clinicIds }: DeviceKey) =>
     setCookie(c, DEVICE_COOKIE, `${secret}.${clinicIds.join('_')}`, {
-      ...options,
+      ...options(c),
       maxAge: 400 * DAY_S,
     });
 
@@ -103,7 +106,7 @@ export function authRoutes(auth: Auth, secureCookies: boolean) {
       // Signing out twice, or after being signed out remotely, is not an error.
       const current = await auth.current(getCookie(c, SESSION_COOKIE));
       if (current) await auth.end(current, forget);
-      deleteCookie(c, SESSION_COOKIE, options);
+      deleteCookie(c, SESSION_COOKIE, options(c));
       return c.json({ status: 'ended' });
     });
 }

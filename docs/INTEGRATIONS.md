@@ -14,6 +14,10 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | Labs                | 11             | pending   | partner agreements                            |
 | ABDM / ABHA         | 14             | pending   | sandbox access, certification                 |
 
+## Hub certificates
+
+No account or key: each hub is its own authority (D050). Not replaced by a simulator, but **real devices are stood in for** by browsers on the build computer; see 16.1b in STATUS.md.
+
 ## SMS
 
 `Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.

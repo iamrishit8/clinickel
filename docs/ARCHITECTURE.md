@@ -18,13 +18,19 @@ The target design is PLAN.md section 2. This file records what exists and must b
 
 ## Server
 
-- `CLINICKEL_MODE` picks `cloud` or `hub`. Same code; today the only difference is that the cloud sends HSTS. The mode appears in health reports and the start log.
+- `CLINICKEL_MODE` picks `cloud` or `hub`. Same code; the cloud sends HSTS; the hub runs its own HTTPS listener (below). The mode appears in health reports and the start log.
 - Offline: the server needs no internet and no cloud keys to start or to report ready. Health checks cover local dependencies only.
 - Failed requests return `ErrorResponse` (`contracts`). Throw `AppError` (`core`) for expected failures; anything else becomes a generic 500.
 - Validate request input with `parseInput` (`validate.ts`).
 - Serves the built staff app (`apps/web/dist`) if it exists: hashed assets are cached for good, everything else is rechecked, API answers are never cached. The app's service worker keeps a copy for opening offline (D031).
 - `GET /health/live`: the process is up. `GET /health/ready`: runs the registered `HealthCheck`s, 503 if one fails. The database is registered.
 - Source runs directly on Node (type stripping), so relative imports end in `.ts`.
+
+## Hub on the clinic network
+
+- `apps/server/src/hub` (D050): `certificates.ts` (authority and server certificate), `store.ts` (`<data directory>/tls`), `network.ts` (names devices use), `listen.ts` (HTTPS listener, renewal), `access.ts` (what plain HTTP may do, `/connect/info.json` and `/connect/clinickel-ca.crt`).
+- `apps/web/src/connect` is `#/connect`: certificate steps per platform and checks of offline copy, installation and camera. A browser on plain HTTP from another device sees only this screen.
+- **Offline:** no internet is used at any step. A change of address is picked up within a minute.
 
 ## Clinics and people
 

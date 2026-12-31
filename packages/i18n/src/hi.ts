@@ -475,6 +475,73 @@ export const hi: Messages = {
     preview: 'पन्ना ऐसा दिखेगा',
     saveLetterhead: 'लेटरहेड सेव करें',
   },
+  connect: {
+    title: 'इस डिवाइस को तैयार करें',
+    untrusted:
+      'यह डिवाइस अभी क्लिनिक के कंप्यूटर पर भरोसा नहीं करता। उसका प्रमाणपत्र एक बार इंस्टॉल करें। तब तक क्लिनिक की कोई जानकारी इस डिवाइस पर नहीं भेजी जाती।',
+    insecureSignIn: 'इंटरनेट की ज़रूरत नहीं है।',
+    platform: 'यह डिवाइस है',
+    platforms: { android: 'एंड्रॉइड', ios: 'आईफ़ोन या आईपैड', windows: 'विंडोज़', other: 'मैक या अन्य' },
+    certificate: 'प्रमाणपत्र',
+    download: 'प्रमाणपत्र डाउनलोड करें',
+    trustSteps: {
+      android: [
+        'प्रमाणपत्र डाउनलोड करें।',
+        'Settings खोलें और “CA certificate” खोजें (Security में, फिर Encryption and credentials)।',
+        '“Install anyway” चुनें और Downloads से clinickel-ca.crt लें।',
+        'नीचे दिया सुरक्षित पता Chrome में खोलें।',
+      ],
+      ios: [
+        'Safari में प्रमाणपत्र डाउनलोड करें और “Allow” दबाएँ।',
+        'Settings खोलें, “Profile Downloaded” दबाएँ, फिर “Install”।',
+        'Settings में General, About, Certificate Trust Settings खोलें और Clinickel Hub प्रमाणपत्र चालू करें।',
+        'नीचे दिया सुरक्षित पता Safari में खोलें।',
+      ],
+      windows: [
+        'प्रमाणपत्र डाउनलोड करें और फ़ाइल खोलें।',
+        '“Install Certificate” चुनें, फिर उसे “Trusted Root Certification Authorities” में रखें।',
+        'ब्राउज़र की सभी विंडो बंद करें, फिर नीचे दिया सुरक्षित पता Edge या Chrome में खोलें।',
+      ],
+      other: [
+        'प्रमाणपत्र डाउनलोड करें और फ़ाइल खोलें।',
+        'मैक पर उसे Keychain Access में खोलें और “Always Trust” चुनें।',
+        'ब्राउज़र दोबारा चालू करें, फिर नीचे दिया सुरक्षित पता खोलें।',
+      ],
+    },
+    fingerprint: 'प्रमाणपत्र का फ़िंगरप्रिंट',
+    compare:
+      'इंस्टॉल करने से पहले देखें कि डिवाइस पर वही फ़िंगरप्रिंट है जो क्लिनिक के कंप्यूटर पर है। वहाँ यह पेज http://localhost से शुरू होने वाले पते पर खोलें।',
+    addresses: 'सुरक्षित पते',
+    loading: 'क्लिनिक के कंप्यूटर से पूछा जा रहा है…',
+    noCertificate:
+      'प्रमाणपत्र नहीं मिल सका। देखें कि यह डिवाइस क्लिनिक के Wi-Fi पर है और क्लिनिक का कंप्यूटर चालू है।',
+    retry: 'फिर कोशिश करें',
+    checks: 'डिवाइस की जाँच',
+    secure: 'सुरक्षित पता',
+    offline: 'ऑफ़लाइन के लिए ऐप सहेजता है',
+    installed: 'इंस्टॉल किए ऐप के रूप में खुला',
+    camera: 'कैमरा',
+    results: { passed: 'ठीक है', failed: 'विफल', unchecked: 'जाँच नहीं हुई' },
+    testCamera: 'कैमरा जाँचें',
+    stopCamera: 'कैमरा बंद करें',
+    cameraSize: (size) => `कैमरा ${size} पिक्सल देता है।`,
+    cameraProblems: {
+      denied: 'कैमरे की अनुमति नहीं मिली। ब्राउज़र की सेटिंग में इस साइट को अनुमति दें।',
+      none: 'इस डिवाइस पर कोई कैमरा नहीं मिला।',
+      busy: 'कोई दूसरा ऐप कैमरा इस्तेमाल कर रहा है। उसे बंद करके फिर कोशिश करें।',
+      unsupported: 'यह ब्राउज़र यहाँ कैमरा नहीं खोल सकता।',
+      failed: 'कैमरा चालू नहीं हो सका।',
+    },
+    install: 'ऐप इंस्टॉल करें',
+    installNow: 'अभी इंस्टॉल करें',
+    installSteps: {
+      android: 'Chrome में ⋮ मेनू खोलें, “Add to Home screen” चुनें, फिर “Install”।',
+      ios: 'Safari में Share दबाएँ, फिर “Add to Home Screen”।',
+      windows: 'Edge या Chrome में पता-पट्टी के अंत में बने इंस्टॉल बटन को दबाएँ।',
+      other: 'Safari में File, “Add to Dock” चुनें। Chrome में पता-पट्टी का इंस्टॉल बटन दबाएँ।',
+    },
+    back: 'साइन-इन पर जाएँ',
+  },
   connection: {
     checking: {
       short: 'जाँच जारी',

@@ -184,6 +184,12 @@ export function SignIn({
         </form>
       )}
 
+      {step.name === 'start' && (
+        <a className="inline-flex min-h-control items-center underline" href="#/connect">
+          {t.connect.title}
+        </a>
+      )}
+
       <RadioGroup
         legend={t.preferences.language}
         options={locales.map((value) => ({ value, label: localeInfo[value].name, lang: value }))}

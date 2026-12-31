@@ -13,6 +13,7 @@ import { authRoutes } from './auth/routes.ts';
 import type { Auth } from './auth/service.ts';
 import type { ServerConfig } from './config.ts';
 import { toErrorResponse } from './error-response.ts';
+import { connectRoutes, encryptedOrLocal, type LocalTls } from './hub/access.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
@@ -34,6 +35,8 @@ export interface AppOptions {
   api?: { database: Database; auth: Auth };
   /** For development with invented people only: shows the messages the simulator holds. */
   smsInbox?: SmsSimulator;
+  /** The hub's HTTPS listener. With it, clinic data is refused to other devices over HTTP. */
+  localTls?: LocalTls;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -56,6 +59,7 @@ export function createApp({
   webDir,
   api,
   smsInbox,
+  localTls,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -118,6 +122,11 @@ export function createApp({
       timeoutMs: healthTimeoutMs,
     }),
   );
+
+  if (localTls) {
+    app.use('/api/*', encryptedOrLocal);
+    app.route('/connect', connectRoutes(localTls));
+  }
 
   if (api) {
     // Every write is small but one: a letterhead carries its logo.

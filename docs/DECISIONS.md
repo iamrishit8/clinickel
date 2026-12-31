@@ -217,3 +217,13 @@ A shared number alone is never a duplicate, because families share one. The give
 ## D049 Only work keeps a session alive (2026-12-31)
 
 The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reaches the device. That call no longer counts as use: a session ends after 12 hours with no other request, so a shared computer left open overnight asks for sign-in again. The device is still marked as seen. Rejected: tracking clicks and keys in the browser, which the server could not trust, and a shorter idle limit, which would interrupt a long clinic day before real use shows it is needed.
+
+## D050 Each hub is its own certificate authority (2026-12-31)
+
+- **Why:** installing the app and using the camera need HTTPS, and the clinic may have no internet. Each hub makes an authority on first start; a device trusts it once. Rejected: a public certificate for a domain pointing at the hub's local address (needs a domain, internet to renew, and some routers block such names); one authority shipped to all clinics (one stolen key would expose every clinic).
+- **Limits on the authority:** name constraints allow only `.local`, `localhost` and private IPv4 ranges, and it is for web servers only, so a stolen key cannot pose as a public site. No IPv6 yet.
+- **Server certificate:** 397 days, reissued when the computer's addresses change or within 30 days of expiry, checked every minute and applied without a restart. The authority lasts 10 years.
+- **Plain HTTP** stays for setting a device up: the app's files, the certificate and health. `/api` is refused to other devices without HTTPS; the hub computer may use `localhost`. Whoever controls the Wi-Fi could swap the page and certificate during setup, so staff compare the fingerprint with the hub's screen.
+- **Name:** the computer's own `<name>.local`, which Windows and macOS announce themselves. Rejected for now: an mDNS responder of our own.
+- **Where:** `apps/server/src/hub`, not `apps/hub`, because the running server needs it. Certificates are made with `@peculiar/x509`, since a clinic's Windows PC has no OpenSSL.
+- **Offline:** all of it is made and served by the hub. The setup screen is part of the app, so its checks work from the offline copy; only the addresses and fingerprint need the hub.

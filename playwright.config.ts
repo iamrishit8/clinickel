@@ -41,6 +41,7 @@ export default defineConfig({
         CLINICKEL_MODE: 'hub',
         CLINICKEL_HOST: '127.0.0.1',
         CLINICKEL_PORT: String(PORT),
+        CLINICKEL_HTTPS_PORT: '3543',
         CLINICKEL_DATABASE_PORT: String(DATABASE_PORT),
         CLINICKEL_DATA_DIR: DATA_DIR,
         CLINICKEL_SEED_DEMO: 'true',
