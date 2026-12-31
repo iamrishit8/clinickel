@@ -223,6 +223,20 @@ describe('merging', () => {
     expect(actions(await history(old))).toContain('patient.unmerge');
   });
 
+  it('still warns of a duplicate by a number two merges down', async () => {
+    const named = { fullName: 'Jaya Pillai' };
+    const first = await register({ ...named, phone: '+915550003100' });
+    const second = await register({ ...named, phone: '+915550003101', dateOfBirth: null });
+    const third = await register({ ...named, phone: '+915550003102', dateOfBirth: null });
+    await merge(second, first);
+    await merge(third, second);
+    const check = await query(test.database, findExisting, {
+      actor: doctor,
+      input: details({ ...named, phone: '+915550003100' }),
+    });
+    expect(check.matches).toMatchObject([{ patient: { id: third }, strength: 'likely' }]);
+  });
+
   it('keeps earlier merges intact through a later one and its undoing', async () => {
     const [a, b, c] = await Promise.all(
       ['Gopal Iyer', 'Harish Iyer', 'Ishaan Iyer'].map((fullName, index) =>

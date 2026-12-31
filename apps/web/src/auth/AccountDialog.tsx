@@ -12,6 +12,7 @@ import { Button, ConfirmDialog, Dialog, PersonIcon, TextField } from '@clinickel
 import { useCallback, useEffect, useState } from 'react';
 import { get, post } from './api.ts';
 import type { SessionControls } from './session.ts';
+import { useRepeatablePost } from './useRepeatablePost.ts';
 import { field, useSubmit } from './useSubmit.ts';
 
 interface PartProps {
@@ -127,6 +128,7 @@ function Devices({ identity, controls }: PartProps) {
   const words = t.access;
   const [devices, setDevices] = useState<RegisteredDevice[]>();
   const [failed, setFailed] = useState(false);
+  const send = useRepeatablePost();
 
   const load = useCallback(async () => {
     try {
@@ -142,7 +144,7 @@ function Devices({ identity, controls }: PartProps) {
 
   async function revoke(deviceId: string) {
     try {
-      await post('/api/identity/revoke-device', { deviceId });
+      await send('/api/identity/revoke-device', { deviceId });
       // This one: find out at once that we are signed out.
       if (deviceId === identity.deviceId) await controls.refresh();
       else await load();

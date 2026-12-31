@@ -167,8 +167,11 @@ export function createAuth({ database, sms, logger, now = () => new Date() }: Au
     return { identity, token: `${clinicId}.${secret}` };
   }
 
-  /** The session a cookie names, if it may still be used. */
-  async function current(token: string | undefined): Promise<Current | undefined> {
+  /**
+   * The session a cookie names, if it may still be used. `inUse` is false when the app is only
+   * asking who is signed in, which it does by itself and so must not hold off the idle limit.
+   */
+  async function current(token: string | undefined, inUse = true): Promise<Current | undefined> {
     const [clinicId, secret] = token?.split('.') ?? [];
     if (!clinicId || !secret || !/^[0-9a-f-]{36}$/.test(clinicId)) return undefined;
     return database.withTenant(clinicId, async (tx) => {
@@ -179,8 +182,10 @@ export function createAuth({ database, sms, logger, now = () => new Date() }: Au
       const device = await findDeviceById(tx, session.deviceId);
       if (!member?.active || !device || device.revokedAt) return undefined;
       // Not on every request: a write each time would be waste.
-      if (at.getTime() - session.lastUsedAt.getTime() > SEEN_EVERY_MS) {
+      if (inUse && at.getTime() - session.lastUsedAt.getTime() > SEEN_EVERY_MS) {
         await updateSession(tx, session.id, { lastUsedAt: at });
+      }
+      if (at.getTime() - device.lastSeenAt.getTime() > SEEN_EVERY_MS) {
         await updateDevice(tx, device.id, { lastSeenAt: at });
       }
       const identity = await identify(tx, member, session);
@@ -215,7 +220,7 @@ export function createAuth({ database, sms, logger, now = () => new Date() }: Au
 
     async state(token: string | undefined, device: DeviceKey | undefined): Promise<SessionState> {
       return {
-        identity: (await current(token))?.identity ?? null,
+        identity: (await current(token, false))?.identity ?? null,
         people: await people(device),
       };
     },

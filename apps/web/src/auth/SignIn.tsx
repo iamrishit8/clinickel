@@ -143,17 +143,24 @@ export function SignIn({
         <div className={form}>
           <h2 className="text-heading">{words.chooseClinic}</h2>
           {step.clinics.map((clinic) => (
-            <Button
+            <form
               key={clinic.clinicId}
-              onClick={() => {
-                void verify(step.phone, step.code, clinic.clinicId).catch(() =>
-                  go({ name: 'start' }),
-                );
-              }}
+              className={form}
+              onSubmit={submit(() => verify(step.phone, step.code, clinic.clinicId))}
             >
-              {clinic.name}
-            </Button>
+              <Button type="submit" disabled={pending}>
+                {clinic.name}
+              </Button>
+            </form>
           ))}
+          {error && (
+            <p role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
+          <Button variant="quiet" onClick={() => go({ name: 'start' })}>
+            {words.otherNumber}
+          </Button>
         </div>
       )}
 

@@ -273,6 +273,24 @@ describe('sessions', () => {
     expect((await session(device)).identity).toBeNull();
   });
 
+  it('are not kept alive by the app asking who is signed in', async () => {
+    const device = browser();
+    await signIn(device, DESK);
+    pass(ACCESS_LIMITS.sessionIdleMs - MINUTE);
+    expect((await session(device)).identity).not.toBeNull();
+    pass(2 * MINUTE);
+    expect((await session(device)).identity).toBeNull();
+  });
+
+  it('are kept alive by work', async () => {
+    const device = browser();
+    await signIn(device, DESK);
+    pass(ACCESS_LIMITS.sessionIdleMs - MINUTE);
+    expect((await device.send('/api/identity/clinic')).status).toBe(200);
+    pass(2 * MINUTE);
+    expect((await session(device)).identity).not.toBeNull();
+  });
+
   it('end at sign-out, even if the cookie is kept', async () => {
     const device = browser();
     await signIn(device, DESK);
@@ -304,7 +322,8 @@ describe('the owner’s second factor', () => {
     expect((await device.send('/api/identity/staff')).status).toBe(200);
     expect((await session(device)).identity?.secondFactor).toBe('done');
     pass(ACCESS_LIMITS.secondFactorLastsMs - MINUTE);
-    await device.call('/api/auth/session');
+    // Work, so that the session does not end for being idle.
+    expect((await device.send('/api/identity/clinic')).status).toBe(200);
     pass(2 * MINUTE);
     expect((await session(device)).identity?.secondFactor).toBe('enter');
   });

@@ -4,7 +4,8 @@ import { formatDateTime } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, Dialog, RadioGroup, TextField, useToast } from '@clinickel/ui';
 import { useState, type FormEvent } from 'react';
-import { ApiError, post } from '../auth/api.ts';
+import { ApiError } from '../auth/api.ts';
+import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { patientHref } from '../shell/routes.ts';
 import { summaryLine } from './describe.ts';
 import { useAnswer } from './useAnswer.ts';
@@ -24,13 +25,14 @@ function Confirm({
   const [keepId, setKeepId] = useState(here.id);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const send = useRepeatablePost();
 
   async function merge() {
     const duplicateId = keepId === here.id ? other.id : here.id;
     setPending(true);
     setError(undefined);
     try {
-      await post('/api/patients/merge', { keepId, duplicateId });
+      await send('/api/patients/merge', { keepId, duplicateId });
       toast.show({ tone: 'success', title: words.mergedDone });
       onDone();
       window.location.hash = patientHref(keepId);

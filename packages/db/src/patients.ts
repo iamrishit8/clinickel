@@ -38,6 +38,19 @@ export async function currentPatients(tx: TenantTx, ids: string[]): Promise<Pati
     .orderBy(asc(patients.fullName), asc(patients.id));
 }
 
+/** For each of these records, the ID of the record in use that it belongs to. */
+async function currentIds(tx: TenantTx, ids: string[]): Promise<Map<string, string>> {
+  const result = (await tx.execute(sql`
+    with recursive up(start, id, merged_into_id) as (
+      select id, id, merged_into_id from patients where id in (${uuidList(ids)})
+      union
+      select up.start, p.id, p.merged_into_id from patients p join up on p.id = up.merged_into_id
+    )
+    select start, id as current from up where merged_into_id is null
+  `)) as unknown as { rows: { start: string; current: string }[] };
+  return new Map(result.rows.map((row) => [row.start, row.current]));
+}
+
 /** The record and every record merged into it, however indirectly. */
 export function patientGroup(tx: TenantTx, patientId: string): Promise<PatientRow[]> {
   const down = sql`(
@@ -101,11 +114,14 @@ export async function duplicateCandidates(
   const ids = await matchingIds(tx, where, 500);
   if (ids.length === 0) return [];
   const rows = await tx.select().from(patients).where(inArray(patients.id, ids));
-  const current = await currentPatients(tx, ids);
+  const [current, belongsTo] = [await currentPatients(tx, ids), await currentIds(tx, ids)];
   return current.map((patient) => ({
     patient,
-    // The record itself and any merged directly into it that matched, each worth comparing.
-    records: [patient, ...rows.filter((row) => row.mergedIntoId === patient.id)],
+    // The record itself and any merged into it that matched, each worth comparing.
+    records: [
+      patient,
+      ...rows.filter((row) => row.id !== patient.id && belongsTo.get(row.id) === patient.id),
+    ],
   }));
 }
 

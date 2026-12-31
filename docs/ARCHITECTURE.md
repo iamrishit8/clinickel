@@ -55,7 +55,7 @@ A `Permission` is one action and the roles that may do it; `execute` and `query`
 
 `apps/server/src/patients` serves `/api/patients`; matching and ages are in `core/patients`, the screens in `apps/web/src/patients` (`#/patients` and `#/patients/<id>`). Family means the records sharing a number. A merge only sets `merged_into_id` (D045): **anything that stores a `patient_id` keeps it, and reads a person's records across `patientGroup`**, resolving a given ID with `currentPatients`. Changes lock the clinic row, so two desks cannot register one person twice.
 
-- **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key. What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; merges made apart on hub and cloud need a rule in 3.3.
+- **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key (`auth/useRepeatablePost.ts`, which every write of a patient, consent or setup uses; keep the dialog open to retry). What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; merges made apart on hub and cloud need a rule in 3.3.
 
 ## Consent
 

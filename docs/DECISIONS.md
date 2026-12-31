@@ -213,3 +213,7 @@ A shared number alone is never a duplicate, because families share one. The give
 - **Logo:** in the database as a small data address (up to about 150 KB), because the hub has no file store yet and a letterhead must print offline.
 - **Creating the clinic** is not a screen: `clinic.create` stays with the system, because an open "first run" page on a hub would let whoever reaches it first own the clinic. Packaging (3.5) or go-live (16.1) needs a guarded way to run it.
 - **Offline:** on the hub only; nothing is queued on a device.
+
+## D049 Only work keeps a session alive (2026-12-31)
+
+The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reaches the device. That call no longer counts as use: a session ends after 12 hours with no other request, so a shared computer left open overnight asks for sign-in again. The device is still marked as seen. Rejected: tracking clicks and keys in the browser, which the server could not trust, and a shorter idle limit, which would interrupt a long clinic day before real use shows it is needed.

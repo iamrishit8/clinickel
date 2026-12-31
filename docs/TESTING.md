@@ -24,6 +24,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - Most tests are handed a signed-in owner by stubbing `/api/auth/session` (`signInAs`). `auth.spec.ts` turns that off and signs in for real; codes are limited per number, so each project uses its own staff member.
 - Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
 - Offline fault cases arrive in 3.7.
+- Who sees what: `access.db.test.ts` calls every route as each role, and as another clinic holding the first one's record IDs. A new route fails it until listed. `isolation.db.test.ts` checks every table's row-level security.
 
 ## Accessibility and visual
 

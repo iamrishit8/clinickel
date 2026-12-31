@@ -4,7 +4,8 @@ import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, DataView, Dialog, useToast, type DataState } from '@clinickel/ui';
 import { useState } from 'react';
-import { ApiError, post } from '../auth/api.ts';
+import { ApiError } from '../auth/api.ts';
+import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { hrefFor } from '../shell/routes.ts';
 import { allows } from './allows.ts';
 import { summaryLine } from './describe.ts';
@@ -51,9 +52,10 @@ function Separate({ patient, onDone }: { patient: PatientSummary; onDone: () => 
   const { t } = useI18n();
   const words = t.patients;
   const toast = useToast();
+  const send = useRepeatablePost();
   async function separate() {
     try {
-      await post('/api/patients/unmerge', { patientId: patient.id });
+      await send('/api/patients/unmerge', { patientId: patient.id });
       toast.show({ tone: 'success', title: words.separated });
       onDone();
     } catch (thrown) {

@@ -1,13 +1,12 @@
 /**
  * Saving a change to the clinic. Nothing is queued on the device: with the hub out of reach the
- * typed details stay in the form. The same details sent again carry the same key, so a save whose
- * answer was lost is not made twice.
+ * typed details stay in the form, and a save whose answer was lost is not made twice.
  */
-import { newId } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { useToast } from '@clinickel/ui';
-import { useRef, useState } from 'react';
-import { ApiError, post } from '../auth/api.ts';
+import { useState } from 'react';
+import { ApiError } from '../auth/api.ts';
+import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 
 export function useSave(saved: () => void) {
   const { t } = useI18n();
@@ -15,18 +14,14 @@ export function useSave(saved: () => void) {
   const toast = useToast();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const sent = useRef({ text: '', key: '' });
+  const send = useRepeatablePost();
 
   async function save(path: string, body: object): Promise<boolean> {
     if (pending) return false;
-    const text = path + JSON.stringify(body);
-    if (sent.current.text !== text) sent.current = { text, key: newId() };
     setPending(true);
     setError(undefined);
     try {
-      await post(path, body, sent.current.key);
-      // Saving the same details later is a new change.
-      sent.current = { text: '', key: '' };
+      await send(path, body);
       toast.show({ tone: 'success', title: words.saved });
       saved();
       return true;

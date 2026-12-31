@@ -10,11 +10,12 @@ import {
   type PatientMatch,
   type PatientSummary,
 } from '@clinickel/contracts';
-import { newId, todayInIndia } from '@clinickel/core';
+import { todayInIndia } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, SelectField, TextField, useToast } from '@clinickel/ui';
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiError, post } from '../auth/api.ts';
+import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { patientHref } from '../shell/routes.ts';
 import { readForm, typedFrom, type Typed, type Wrong } from './details.ts';
 import { PatientList } from './PatientList.tsx';
@@ -46,8 +47,7 @@ export function PatientForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [matches, setMatches] = useState<PatientSummary[]>([]);
-  // The same details sent again carry the same key.
-  const sent = useRef({ body: '', key: '' });
+  const send = useRepeatablePost();
 
   const number = mobileNumber.safeParse(typed.phone);
   const family = useAnswer<{ patients: PatientSummary[] }>(
@@ -61,12 +61,6 @@ export function PatientForm({
     setError(undefined);
     setMatches([]);
   };
-
-  async function send(path: string, body: object) {
-    const text = JSON.stringify(body);
-    if (sent.current.body !== text) sent.current = { body: text, key: newId() };
-    return post<{ result: { patientId: string } | null }>(path, body, sent.current.key);
-  }
 
   async function save(separateFrom: string[]) {
     const read = readForm(typed, today, patient);
@@ -88,13 +82,13 @@ export function PatientForm({
       if (likely.some((one) => !separateFrom.includes(one.id))) {
         setMatches(likely);
       } else {
-        const { result } = await send('/api/patients/register', {
+        const { result } = await send<{ result: { patientId: string } }>('/api/patients/register', {
           ...details,
           notDuplicates: separateFrom,
         });
         toast.show({ tone: 'success', title: words.registered });
         onDone();
-        if (result) window.location.hash = patientHref(result.patientId);
+        window.location.hash = patientHref(result.patientId);
         return;
       }
     } catch (thrown) {

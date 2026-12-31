@@ -1,7 +1,14 @@
 /** Each role, over HTTP, can do exactly what is written here and nothing else. */
 import { createSmsSimulator } from '@clinickel/adapters';
 import type { Identity } from '@clinickel/contracts';
-import { ALL_PERMISSIONS, isViewAction, newId, STAFF_ROLES, type StaffRole } from '@clinickel/core';
+import {
+  ALL_PERMISSIONS,
+  isViewAction,
+  newId,
+  NOTICE_VERSION,
+  STAFF_ROLES,
+  type StaffRole,
+} from '@clinickel/core';
 import { seedDemoClinic } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +23,7 @@ import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
 import { createLogger } from './logger.ts';
+import { execute } from './pipeline/command.ts';
 import * as patientCommands from './patients/commands.ts';
 import * as patientQueries from './patients/queries.ts';
 
@@ -227,5 +235,177 @@ describe('a change of roles', () => {
     expect(await unlockNeeded()).toBe(false);
     expect((await change(['lab'])).status).toBe(200);
     expect(await unlockNeeded()).toBe(true);
+  });
+});
+
+describe('another clinic', () => {
+  const phone = '5550000300';
+  /** IDs of the demo clinic, known to the outsider as if leaked. */
+  const theirs = { patientId: '', otherPatientId: '', branchId: '', staffId: '', deviceId: '' };
+  const secrets: string[] = [];
+  let outsider: Person;
+
+  const body = async <T>(person: Person, route: string, input?: unknown) => {
+    const response = await person.send(route, input);
+    expect(response.status, route).toBe(200);
+    return (await response.json()) as T;
+  };
+
+  beforeAll(async () => {
+    const owner = as('owner');
+    const patient = {
+      fullName: 'Zubin Contractor',
+      phone: '+915550002400',
+      sex: 'male',
+      dateOfBirth: '1980-01-01',
+      dateOfBirthEstimated: false,
+      preferredLanguage: 'en',
+    };
+    const register = async (fullName: string) =>
+      (
+        await body<{ result: { patientId: string } }>(owner, 'POST /api/patients/register', {
+          ...patient,
+          fullName,
+        })
+      ).result.patientId;
+    theirs.patientId = await register(patient.fullName);
+    theirs.otherPatientId = await register('Perizad Contractor');
+    const clinic = await body<{ name: string; branches: { id: string }[] }>(
+      owner,
+      'GET /api/identity/clinic',
+    );
+    theirs.branchId = clinic.branches[0]?.id ?? '';
+    theirs.staffId = as('doctor').identity.staffId;
+    theirs.deviceId = as('doctor').identity.deviceId;
+    secrets.push(clinic.name, patient.fullName, 'Perizad', '5550002400', ...Object.values(theirs));
+
+    await execute(test.database, commands.createClinic, {
+      actor: { kind: 'system', clinicId: newId() },
+      input: {
+        name: 'Outside Clinic',
+        branch: {
+          name: 'Main',
+          address: '1 Road',
+          city: 'Nashik',
+          state: 'Maharashtra',
+          pinCode: '422001',
+          phone: '02535550100',
+        },
+        owner: { fullName: 'Outside Owner', phone, isDoctor: true, registrationNumber: 'TEST-2' },
+      },
+    });
+    outsider = await signIn(phone);
+    await unlock(outsider);
+  });
+
+  it('is shown nothing of this one by any read', async () => {
+    const { patientId } = theirs;
+    const person = {
+      fullName: 'Zubin Contractor',
+      phone: '+915550002400',
+      sex: 'male',
+      dateOfBirth: '1980-01-01',
+      dateOfBirthEstimated: false,
+      preferredLanguage: 'en',
+    };
+    const reads: [route: string, input?: unknown][] = [
+      ['GET /api/identity/clinic'],
+      ['GET /api/identity/staff'],
+      ['GET /api/identity/devices'],
+      ['GET /api/identity/setup'],
+      ['POST /api/patients/search', { search: 'Contractor' }],
+      ['POST /api/patients/search', { search: '5550002400' }],
+      ['POST /api/patients/existing', person],
+      ['POST /api/patients/profile', { patientId }],
+      ['POST /api/consent/overview', { patientId }],
+      [`GET /api/audit/entries?entityId=${patientId}`],
+      ['GET /api/audit/entries'],
+      ['GET /api/audit/check'],
+    ];
+    const listed = Object.keys(ROUTES).filter(
+      (route) => !/set-|add-|update|rename|revoke|reset|register|merge|record|withdraw/.test(route),
+    );
+    expect(listed.filter((route) => !reads.some(([read]) => read === route))).toEqual([]);
+
+    for (const [route, input] of reads) {
+      const response = await outsider.send(route, input);
+      // A record of another clinic is simply not there.
+      const missing = /profile|overview/.test(route);
+      expect(response.status, route).toBe(missing ? 404 : 200);
+      // What was asked about may be echoed in the log of the asking, so look for the rest.
+      const text = await response.text();
+      for (const secret of secrets.filter((one) => one !== patientId)) {
+        expect(text, route).not.toContain(secret);
+      }
+    }
+  });
+
+  it('can change nothing in this one', async () => {
+    const { patientId, otherPatientId, branchId, staffId, deviceId } = theirs;
+    const person = {
+      fullName: 'Changed',
+      phone: '+915550002499',
+      sex: 'male',
+      dateOfBirth: '1980-01-01',
+      dateOfBirthEstimated: false,
+      preferredLanguage: 'en',
+    };
+    const branch = {
+      name: 'Changed',
+      address: 'Changed',
+      city: 'Changed',
+      state: 'Changed',
+      pinCode: '422001',
+      phone: '02535550100',
+    };
+    const decision = {
+      patientId,
+      purpose: 'care',
+      language: 'en',
+      method: 'verbal',
+      guardian: null,
+    };
+    const writes: [route: string, input: unknown][] = [
+      ['POST /api/identity/set-opening-hours', { branchId, periods: [] }],
+      [
+        'POST /api/identity/set-doctor-profile',
+        {
+          staffId,
+          qualifications: null,
+          consultationFeePaise: 0,
+          followUpFeePaise: 0,
+          followUpDays: 0,
+        },
+      ],
+      ['POST /api/identity/update-branch', { ...branch, branchId, active: true }],
+      [
+        'POST /api/identity/update-staff',
+        { ...membership('doctor', ['doctor']), staffId, branches: 'all', active: false },
+      ],
+      ['POST /api/identity/revoke-device', { deviceId }],
+      ['POST /api/identity/reset-second-factor', { staffId }],
+      ['POST /api/patients/update', { patientId, ...person }],
+      ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],
+      ['POST /api/patients/unmerge', { patientId }],
+      [
+        'POST /api/consent/record',
+        { ...decision, noticeLanguage: 'en', noticeVersion: NOTICE_VERSION },
+      ],
+      ['POST /api/consent/withdraw', decision],
+    ];
+    for (const [route, input] of writes) {
+      expect((await outsider.send(route, input)).status, route).toBe(404);
+    }
+    // The other writes name no record, so they act on the outsider's own clinic alone.
+    const own = await body<{ name: string }>(outsider, 'GET /api/identity/clinic');
+    expect(own.name).toBe('Outside Clinic');
+
+    const read = await body<{ patient: { fullName: string }; merged: unknown[] }>(
+      as('owner'),
+      'POST /api/patients/profile',
+      { patientId },
+    );
+    expect(read).toMatchObject({ patient: { fullName: 'Zubin Contractor' }, merged: [] });
+    expect((await as('doctor').send('GET /api/identity/clinic')).status).toBe(200);
   });
 });

@@ -14,15 +14,15 @@ import {
   CONSENT_METHODS,
   CONSENT_NOTICES,
   GUARDIAN_RELATIONS,
-  newId,
   NOTICE_VERSION,
   type AgeGroup,
   type ConsentPurpose,
 } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, Checkbox, RadioGroup, SelectField, TextField, useToast } from '@clinickel/ui';
-import { useRef, useState, type FormEvent } from 'react';
-import { ApiError, post } from '../auth/api.ts';
+import { useState, type FormEvent } from 'react';
+import { ApiError } from '../auth/api.ts';
+import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 
 export function ConsentForm({
   decision,
@@ -48,8 +48,7 @@ export function ConsentForm({
   const [relation, setRelation] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  // The same decision sent again carries the same key.
-  const sent = useRef({ body: '', key: '' });
+  const send = useRepeatablePost();
 
   const minor = age === 'minor';
   const byGuardian = minor || legalGuardian;
@@ -68,12 +67,10 @@ export function ConsentForm({
       guardian: byGuardian ? { name, relation: chosen as GuardianRelation } : null,
       ...(giving && { noticeLanguage, noticeVersion: NOTICE_VERSION }),
     };
-    const text = JSON.stringify(body);
-    if (sent.current.body !== text) sent.current = { body: text, key: newId() };
     setPending(true);
     setError(undefined);
     try {
-      await post(`/api/consent/${giving ? 'record' : 'withdraw'}`, body, sent.current.key);
+      await send(`/api/consent/${giving ? 'record' : 'withdraw'}`, body);
       toast.show({ tone: 'success', title: giving ? words.recorded : words.withdrawn });
       onDone();
     } catch (thrown) {

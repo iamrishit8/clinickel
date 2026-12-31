@@ -158,3 +158,31 @@ test('a number that is nobody’s is answered the same way and sent nothing', as
   await expect(page.getByLabel('6-digit code')).toBeVisible();
   expect(await codeSentTo(page, phone)).toBe('');
 });
+
+// The demo has nobody who works in two clinics, so the hub's answers are stood in for.
+test('a number in two clinics chooses one, and is told when the code has run out', async ({
+  page,
+}, info) => {
+  await page.route('**/api/auth/code', (route) => route.fulfill({ json: { status: 'sent' } }));
+  await page.route('**/api/auth/verify', (route) => {
+    const { clinicId } = route.request().postDataJSON() as { clinicId?: string };
+    const clinics = [
+      { clinicId: 'a', name: 'First Clinic' },
+      { clinicId: 'b', name: 'Second Clinic' },
+    ];
+    return route.fulfill({
+      json: clinicId ? { status: 'expired' } : { status: 'choose_clinic', clinics },
+    });
+  });
+  await page.goto('/');
+  await page.getByLabel('Mobile number').fill('5550000199');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('6-digit code').fill('123456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await look(page, info, 'choose clinic');
+
+  await page.getByRole('button', { name: 'Second Clinic' }).click();
+  await expect(page.getByRole('alert')).toHaveText('That code no longer works. Ask for a new one.');
+  await page.getByRole('button', { name: 'Use another number' }).click();
+  await expect(page.getByLabel('Mobile number')).toBeVisible();
+});

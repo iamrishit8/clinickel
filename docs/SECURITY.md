@@ -79,6 +79,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 
 D040 to D042 give the rules; the limits are `ACCESS_LIMITS` in `core/identity/access.ts`.
 
+- A session ends after 12 hours without work. The app asking who is signed in, which it does every 30 seconds, is not work; it only shows the device as seen.
 - Session and device secrets are random, kept as SHA-256 hashes, and sent in cookies that scripts cannot read (`Secure` in the cloud only, until the hub has TLS). PINs are salted and hashed with scrypt.
 - Before a clinic is chosen, `withPhone` can read only the codes, user and memberships of one number, and nothing about patients.
 - Writes are accepted as JSON only, which with `SameSite=Strict` stops other sites' pages from making them. Request bodies are limited to 16 KB.
@@ -89,6 +90,7 @@ D040 to D042 give the rules; the limits are `ACCESS_LIMITS` in `core/identity/ac
 Known gaps:
 
 - Codes asked for unknown numbers leave rows until that number asks again, and there is no limit per address (15.1).
+- Anyone who knows a staff number can use up its five codes an hour, so that its owner cannot get one (15.1).
 - When messages cannot be sent, only a staff number is told so, which reveals that it is one.
 - Wrong codes and wrong PINs are counted but not audited until they lock.
 - Authenticator keys are readable in the database until it is encrypted (3.5).
