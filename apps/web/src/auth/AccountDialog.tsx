@@ -1,3 +1,4 @@
+import { useOutbox } from '../device/outbox.ts';
 /** The signed-in person: their PIN, the owner's lock, the clinic's devices and signing out. */
 import type {
   Identity,
@@ -184,6 +185,13 @@ function Devices({ identity, controls }: PartProps) {
   );
 }
 
+/** Said before someone leaves a device that still holds their entries. */
+function Unsent() {
+  const { t } = useI18n();
+  const count = useOutbox().entries.length;
+  return count > 0 ? <p className="text-warning">{t.device.signOutNote(count)}</p> : null;
+}
+
 export function AccountDialog({
   identity,
   controls,
@@ -213,6 +221,7 @@ export function AccountDialog({
       )}
       <PinForm identity={identity} />
       {identity.secondFactor === 'done' && <Devices identity={identity} controls={controls} />}
+      <Unsent />
       <Button onClick={() => void controls.signOut(false)}>{words.switchPerson}</Button>
       <Button variant="quiet" onClick={() => void controls.signOut(true)}>
         {words.signOut}

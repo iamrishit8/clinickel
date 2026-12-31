@@ -1,7 +1,7 @@
 /**
  * Registering a patient, or changing their details. Before a new record is made, the hub is asked
- * who is already on the number. Nothing is kept on the device: with the hub out of reach the typed
- * details stay in the form, and sending them again cannot register the person twice.
+ * who is already on the number. With the hub out of reach the entry is kept on the device and sent
+ * later under the same key, so it cannot register the person twice.
  */
 import {
   mobileNumber,
@@ -13,9 +13,11 @@ import {
 import { todayInIndia } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, SelectField, TextField, useToast } from '@clinickel/ui';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, post } from '../auth/api.ts';
-import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { useRepeatableKey } from '../auth/useRepeatablePost.ts';
+import { useOutbox } from '../device/outbox.ts';
+import { device, type Entry } from '../device/store.ts';
 import { patientHref } from '../shell/routes.ts';
 import { detailsOf, readForm, typedFrom, type Typed, type Wrong } from './details.ts';
 import { PatientList } from './PatientList.tsx';
@@ -49,13 +51,24 @@ export function PatientForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [matches, setMatches] = useState<PatientSummary[]>([]);
-  const send = useRepeatablePost();
+  const keys = useRepeatableKey();
+  const outbox = useOutbox();
+  const [kept, setKept] = useState<PatientSummary[]>([]);
 
   const number = mobileNumber.safeParse(typed.phone);
   const family = useAnswer<{ patients: PatientSummary[] }>(
     '/api/patients/search',
     !patient && number.success ? { search: number.data } : undefined,
   );
+  const away = family.problem === 'unreachable';
+  const { owner } = outbox;
+  useEffect(() => {
+    if (!away) return;
+    void device
+      .recent(owner)
+      .then((records) => setKept(records.map((record) => record.summary)))
+      .catch(() => undefined);
+  }, [away, owner]);
 
   const set = (changes: Partial<Typed>) => {
     setTyped((now) => ({ ...now, ...changes }));
@@ -63,6 +76,29 @@ export function PatientForm({
     setError(undefined);
     setMatches([]);
   };
+
+  /** Keeps what was typed to send later. False when this browser cannot. */
+  async function queue(path: Entry['path'], body: Entry['body'], key: string) {
+    if (!(await outbox.add({ path, body, key }))) return false;
+    keys.done();
+    toast.show({ tone: 'success', title: t.device.queued, description: t.device.queuedHelp });
+    onDone();
+    return true;
+  }
+
+  /** Sends now, or keeps the entry if the hub cannot be reached. */
+  async function deliver<Answer>(path: Entry['path'], body: Entry['body']) {
+    const key = keys.keyFor(path, body);
+    try {
+      const answer = await post<Answer>(path, body, key, owner.staffId);
+      keys.done();
+      return answer;
+    } catch (thrown) {
+      const lost = thrown instanceof ApiError && thrown.code === 'unreachable';
+      if (lost && (await queue(path, body, key))) return undefined;
+      throw thrown;
+    }
+  }
 
   async function save(separateFrom: string[]) {
     const read = readForm(typed, today, seen);
@@ -72,31 +108,41 @@ export function PatientForm({
     setError(undefined);
     try {
       if (seen) {
-        await send('/api/patients/update', {
-          patientId: seen.id,
-          ...details,
-          seen: detailsOf(seen),
-        });
-        toast.show({ tone: 'success', title: words.saved });
-        onDone();
+        const path = '/api/patients/update';
+        const body = { patientId: seen.id, ...details, seen: detailsOf(seen) };
+        // An earlier edit still waiting must reach the hub first.
+        const behind = outbox.entries.some(
+          (entry) => entry.status === 'waiting' && entry.body.patientId === seen.id,
+        );
+        if (behind && (await queue(path, body, keys.keyFor(path, body)))) return;
+        if (await deliver(path, body)) {
+          toast.show({ tone: 'success', title: words.saved });
+          onDone();
+        }
         return;
       }
-      const found = await post<Existing>('/api/patients/existing', details);
+      const path = '/api/patients/register';
+      const body = { ...details, notDuplicates: separateFrom };
+      let found: Existing;
+      try {
+        found = await post<Existing>('/api/patients/existing', details);
+      } catch (thrown) {
+        const lost = thrown instanceof ApiError && thrown.code === 'unreachable';
+        if (lost && (await queue(path, body, keys.keyFor(path, body)))) return;
+        throw thrown;
+      }
       const likely = found.matches
         .filter((match) => match.strength === 'likely')
         .map((match) => match.patient);
       if (likely.some((one) => !separateFrom.includes(one.id))) {
         setMatches(likely);
-      } else {
-        const { result } = await send<{ result: { patientId: string } }>('/api/patients/register', {
-          ...details,
-          notDuplicates: separateFrom,
-        });
-        toast.show({ tone: 'success', title: words.registered });
-        onDone();
-        window.location.hash = patientHref(result.patientId);
         return;
       }
+      const answer = await deliver<{ result: { patientId: string } }>(path, body);
+      if (!answer) return;
+      toast.show({ tone: 'success', title: words.registered });
+      onDone();
+      window.location.hash = patientHref(answer.result.patientId);
     } catch (thrown) {
       const code = thrown instanceof ApiError ? thrown.code : 'internal';
       setError(
@@ -117,7 +163,9 @@ export function PatientForm({
   }
 
   const problem = (field: Wrong, text: string) => (wrong.includes(field) ? text : undefined);
-  const onNumber = family.answer?.patients ?? [];
+  const onNumber =
+    family.answer?.patients ??
+    (away && !patient && number.success ? kept.filter((one) => one.phone === number.data) : []);
 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit} noValidate>

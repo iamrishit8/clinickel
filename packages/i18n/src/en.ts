@@ -20,6 +20,9 @@ interface ConnectionWords {
 }
 
 const unsent = 'Do not rely on anything being saved until it reconnects.';
+/** With no answer at all, patient entries wait on the device; nothing else does. */
+const kept =
+  'Only new patients and changes to their details are kept on this device to send later. Nothing else is saved.';
 
 const roles: Record<StaffRole, string> = {
   owner: 'Owner',
@@ -92,12 +95,12 @@ const connection: {
   unreachable: {
     short: 'No connection',
     title: 'Cannot reach Clinickel',
-    detail: `Check that the clinic computer is switched on. ${unsent}`,
+    detail: `Check that the clinic computer is switched on. ${kept}`,
   },
   noNetwork: {
     short: 'No network',
     title: 'This device has no network',
-    detail: `Join the clinic Wi-Fi. ${unsent}`,
+    detail: `Join the clinic Wi-Fi. ${kept}`,
   },
 };
 
@@ -282,6 +285,56 @@ export const en = {
     separateConfirm: 'Separate records',
     separated: 'Records separated.',
   },
+  device: {
+    waiting: (count: number) =>
+      count === 1
+        ? '1 entry is waiting to be sent.'
+        : `${String(count)} entries are waiting to be sent.`,
+    refused: (count: number) =>
+      count === 1
+        ? '1 entry needs your attention.'
+        : `${String(count)} entries need your attention.`,
+    others: (count: number, names: string) =>
+      `Entries saved here by ${names}: ${String(count)}. Sent when they sign in on this device.`,
+    review: 'Review',
+    title: 'Waiting to be sent',
+    help: 'Saved on this device only. No one else in the clinic can see these yet.',
+    none: 'Everything has been sent.',
+    newPatient: 'New patient',
+    edit: 'Changed details',
+    savedAt: (when: string) => `Saved here ${when}`,
+    notChecked: 'Existing records: Not checked. The clinic server checks when this is sent.',
+    reasons: {
+      duplicate: 'Not saved: this patient may already be registered.',
+      changed:
+        'Not saved: someone else changed this record first. Open it and make the change again.',
+      forbidden: 'Not saved: your role may not do this, or owner actions are locked.',
+      other: 'Not saved: the clinic server did not accept it. Enter it again.',
+    },
+    showMatches: 'Show the existing records',
+    matchesFailed: 'Could not look. Try again when the clinic server answers.',
+    openRecord: 'Open the record',
+    retry: 'Try again',
+    sendNow: 'Send now',
+    discard: 'Throw away',
+    discardTitle: 'Throw away this entry?',
+    discardHelp: (name: string) =>
+      `What was entered for ${name} on this device is deleted. If an earlier attempt already reached the clinic server, that stays saved.`,
+    queued: 'Saved on this device.',
+    queuedHelp: 'It will be sent when the clinic server answers.',
+    staleCopy: (when: string) => `Copy saved on this device ${when}. It may be out of date.`,
+    recent: 'Recently opened on this device',
+    onlyHere: 'The clinic server cannot be reached. Only patients recently opened here are shown.',
+    noneHere: 'No match among patients recently opened here. The clinic may have more.',
+    summaryOnly:
+      'Family and duplicate records: Not checked. This device has only the basic details.',
+    consentUnchecked: 'Consent: Not checked. It needs the clinic server.',
+    aloneWhenSaved: 'No one else was registered on this number when this copy was saved.',
+    pendingHere: 'Changes shown here are waiting to be sent.',
+    refusedHere: 'A change to this record was not saved. Review it above.',
+    signOutNote: (count: number) =>
+      `Entries not yet sent: ${String(count)}. They stay on this device until you sign in here again.`,
+  },
   consent: {
     title: 'Consent',
     loadFailed: 'Consent could not be loaded.',
@@ -426,6 +479,7 @@ export const en = {
       hub: 'Clinic computer',
     },
     fields: {
+      viewedOfflineAt: 'Seen on a device while offline',
       periods: 'Opening hours',
       qualifications: 'Qualifications',
       consultationFeePaise: 'Consultation fee, in paise',

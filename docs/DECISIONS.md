@@ -260,3 +260,15 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **One number hired twice:** not decided by software. The two records may be different people, or hold different roles; both stay held until a number is changed. 3.6 shows this to the owner.
 - **Stale forms:** an update carries the record as the person saw it. Only their changes are written; the same field changed by someone else is refused rather than overwritten.
 - **Later:** rules for allergies, tokens, bills, stock and signed documents are for the packages that make those records.
+
+## D054 Device outbox and recent records (2026-12-31)
+
+- **What queues:** registering a patient and changing their details. Merging, consent, setup and sign-in need the hub: each is rare, or unsafe to decide without seeing the current state.
+- **One key:** an entry that may already have reached the hub keeps its idempotency key and exact body. Only "this is a different person" makes a new request.
+- **Whose:** an entry is sent only while its maker is signed in, and carries `x-clinickel-staff`, which the hub checks, so another tab's sign-in cannot take it over. It survives sign-out.
+- **Refusals** are kept until a person retries or throws them away. A fault in the hub leaves an entry waiting; a later entry may then pass it, and the field checks of D053 refuse rather than overwrite.
+- **Kept records:** only what the hub showed this person, at most 200 for 72 hours, removed when they sign out or their roles change. 72 hours so that a Monday outage still shows Friday's patients.
+- **Not encrypted:** any key would sit beside the data. The device's screen lock is the protection; revisit in 15.1.
+- **Views offline** are sent later and logged as `patient.read` with the device's time.
+- **IDs:** the hub still names new patients, so one registered offline cannot be opened until sent. A device-made ID can be added when something must hang off it (4.3).
+- **Dexie** for IndexedDB (PLAN 2.3).

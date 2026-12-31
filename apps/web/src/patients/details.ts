@@ -29,7 +29,7 @@ export const detailsOf = ({
   dateOfBirth,
   dateOfBirthEstimated,
   preferredLanguage,
-}: PatientSummary): PatientDetails => ({
+}: PatientDetails): PatientDetails => ({
   fullName,
   phone,
   sex,

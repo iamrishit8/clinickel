@@ -34,11 +34,18 @@ async function call<Result>(path: string, init: RequestInit): Promise<Result> {
 
 export const get = <Result>(path: string) => call<Result>(path, {});
 
-/** `key` is repeated when the same write is sent again, so that it is made only once. */
-export const post = <Result>(path: string, body: unknown, key: string = newId()) =>
+/**
+ * `key` is repeated when the same write is sent again, so that it is made only once. `staffId` is
+ * who the write was made by: the hub refuses it if someone else is signed in by the time it arrives.
+ */
+export const post = <Result>(path: string, body: unknown, key = newId(), staffId?: string) =>
   call<Result>(path, {
     method: 'POST',
     // Not `randomUUID`, which plain HTTP lacks.
-    headers: { 'content-type': 'application/json', 'idempotency-key': key },
+    headers: {
+      'content-type': 'application/json',
+      'idempotency-key': key,
+      ...(staffId && { 'x-clinickel-staff': staffId }),
+    },
     body: JSON.stringify(body),
   });

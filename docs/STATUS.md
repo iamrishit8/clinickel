@@ -39,7 +39,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 3.2 Change log and two-way sync, resumable
 - [x] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
 - [x] 3.3 Conflict rules from 2.2
-- [ ] 3.4 Device outbox and recent-record cache
+- [x] 3.4 Device outbox and recent-record cache
 - [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
 - [ ] 3.6 Pairing a device by QR; hub health in the owner's screen
 - [ ] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
@@ -208,6 +208,11 @@ None.
 ## Handoff notes
 
 Newest first, a few lines per package.
+
+- **3.4:** Device outbox and recent records are in (D054; ARCHITECTURE "Device outbox and recent records"). `pnpm check` and all browser tests pass on macOS; CI has not run it. "Out of reach" was simulated by dropping requests; no real device or Wi-Fi drop.
+  - Only patient registration and edits queue. 4.x: queue new write paths the same way; a token for an offline-registered patient needs a device-made patient ID.
+  - 3.6: entries of someone who never signs in on that device again stay there with no way to clear them. 3.7: test a tab closed mid-send, two tabs, and storage cleared by the browser (iOS does this to sites not installed; not checked). 15.1: device data is unencrypted (SECURITY "Data kept on devices"). Hindi words need native review.
+  - Seen once in five patients-spec runs: WebKit lost the child's typed name as the register dialog opened (`e2e/consent.ts`); not reproduced in four reruns.
 
 - **3.3:** Conflict rules are in (D053; ARCHITECTURE "Conflict rules"). Each is tested between two databases over the cloud's routes; `pnpm check` and the browser tests pass on macOS. Not run over a real network; CI has not run it. Migrations 0020-0021: hub and cloud must both update before syncing again.
   - 3.4: a queued patient edit must keep its `seen` values, and needs somewhere to show a refusal. 3.6: show held changes (one number hired twice) to the owner. 3.7: clocks: a field's time only has to beat the value it replaced, so a fast clock still wins over changes made apart from it; test that, and repairs across several pages.

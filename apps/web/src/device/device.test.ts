@@ -1,0 +1,227 @@
+import 'fake-indexeddb/auto';
+import type { PatientDetails, PatientSummary } from '@clinickel/contracts';
+import { newId } from '@clinickel/core';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../auth/api.ts';
+import { searchKept } from './search.ts';
+import { sendWaiting, withWaiting, type Send } from './send.ts';
+import { createStore, KEEP_MS, KEEP_RECORDS, type NewEntry, type Owner } from './store.ts';
+
+const asha: Owner = { clinicId: 'c1', staffId: 'asha', roles: ['receptionist'] };
+const ravi: Owner = { clinicId: 'c1', staffId: 'ravi', roles: ['doctor'] };
+
+const details: PatientDetails = {
+  fullName: 'Test Person',
+  phone: '+915550001234',
+  sex: 'female',
+  dateOfBirth: null,
+  dateOfBirthEstimated: false,
+  preferredLanguage: 'en',
+};
+const patient = (id: string, changes: Partial<PatientSummary> = {}): PatientSummary => ({
+  ...details,
+  id,
+  registeredAt: '2026-01-01T00:00:00.000Z',
+  ...changes,
+});
+
+/** The first of a list that the test expects to have something in it. */
+async function first<T>(list: Promise<T[]>): Promise<T> {
+  const [one] = await list;
+  if (!one) throw new Error('empty');
+  return one;
+}
+
+const fresh = (now?: () => number) => createStore(newId(), now);
+
+const entry = (owner: Owner, changes: Partial<NewEntry> = {}): NewEntry => ({
+  key: newId(),
+  path: '/api/patients/register',
+  body: { ...details, notDuplicates: [] },
+  clinicId: owner.clinicId,
+  staffId: owner.staffId,
+  staffName: owner.staffId,
+  ...changes,
+});
+
+/** A hub that answers each send with the next of these, and notes what arrived. */
+function hub(...answers: (ApiError['code'] | 'ok')[]) {
+  const got: { path: string; key: string; staffId: string }[] = [];
+  const send: Send = (path, _body, key, staffId) => {
+    got.push({ path, key, staffId });
+    const answer = answers.shift() ?? 'ok';
+    return answer === 'ok' ? Promise.resolve({}) : Promise.reject(new ApiError(answer));
+  };
+  return { got, send };
+}
+
+describe('outbox', () => {
+  it('sends in the order made, with the same key after a lost answer', async () => {
+    const store = fresh();
+    const [one, two] = [entry(asha), entry(asha)];
+    await store.add(one);
+    await store.add(two);
+
+    const down = hub('unreachable');
+    expect(await sendWaiting(store, asha, down.send, newId)).toBe(0);
+    expect(down.got).toHaveLength(1);
+    expect(await store.entries()).toHaveLength(2);
+
+    const up = hub();
+    expect(await sendWaiting(store, asha, up.send, newId)).toBe(2);
+    expect(up.got.map((one) => one.key)).toEqual([one.key, two.key]);
+    expect(await store.entries()).toEqual([]);
+  });
+
+  it('sends nothing made by someone else', async () => {
+    const store = fresh();
+    await store.add(entry(asha));
+    const up = hub();
+    await sendWaiting(store, ravi, up.send, newId);
+    expect(up.got).toEqual([]);
+    expect(await store.entries()).toHaveLength(1);
+  });
+
+  it('keeps a refusal for a person, and goes on to the next entry', async () => {
+    const store = fresh();
+    await store.add(entry(asha));
+    await store.add(entry(asha));
+    expect(await sendWaiting(store, asha, hub('conflict').send, newId)).toBe(1);
+    const left = await first(store.entries());
+    expect(left).toMatchObject({ status: 'refused', code: 'conflict' });
+
+    // Not sent again until someone decides.
+    const later = hub();
+    await sendWaiting(store, asha, later.send, newId);
+    expect(later.got).toEqual([]);
+
+    await store.separate(left.seq, ['other']);
+    const again = await first(store.entries());
+    expect(again).toMatchObject({ status: 'waiting', body: { notDuplicates: ['other'] } });
+    expect(again.key).not.toBe(left.key);
+  });
+
+  it('waits out a fault in the hub and a lost session', async () => {
+    const store = fresh();
+    await store.add(entry(asha));
+    for (const code of ['internal', 'unavailable', 'unauthenticated'] as const) {
+      await sendWaiting(store, asha, hub(code).send, newId);
+      expect((await store.entries())[0]).toMatchObject({ status: 'waiting' });
+    }
+  });
+
+  it('shows a record with its waiting edits, changing only what was changed', async () => {
+    const store = fresh();
+    await store.add(
+      entry(asha, {
+        path: '/api/patients/update',
+        body: { ...details, patientId: 'p1', fullName: 'New Name', seen: details },
+      }),
+    );
+    const now = patient('p1', { sex: 'other' });
+    expect(withWaiting(now, await store.entries())).toMatchObject({
+      fullName: 'New Name',
+      sex: 'other',
+    });
+  });
+
+  it('puts a sent edit into the kept copy', async () => {
+    const store = fresh();
+    await store.holdFor(asha);
+    await store.remember(asha, [patient('p1')]);
+    await store.add(
+      entry(asha, {
+        path: '/api/patients/update',
+        body: { ...details, patientId: 'p1', fullName: 'New Name', seen: details },
+      }),
+    );
+    await sendWaiting(store, asha, hub().send, newId);
+    expect((await first(store.recent(asha))).summary.fullName).toBe('New Name');
+  });
+});
+
+describe('records kept here', () => {
+  it('go when someone else signs in, or their roles change; waiting entries stay', async () => {
+    const store = fresh();
+    for (const next of [ravi, null, { ...asha, roles: ['lab' as const] }]) {
+      await store.holdFor(asha);
+      await store.remember(asha, [patient('p1')]);
+      await store.add(entry(asha));
+      await store.holdFor(next);
+      expect(await store.db.records.count()).toBe(0);
+    }
+    expect(await store.entries()).toHaveLength(3);
+  });
+
+  it('are not put back by an answer that arrives after sign-out', async () => {
+    const store = fresh();
+    await store.holdFor(asha);
+    await store.holdFor(null);
+    await store.remember(asha, [patient('p1')]);
+    expect(await store.db.records.count()).toBe(0);
+    expect(await store.recent(asha)).toEqual([]);
+  });
+
+  it('expire, and are limited in number', async () => {
+    let at = 1_000_000_000;
+    const store = fresh(() => at);
+    await store.holdFor(asha);
+    await store.remember(asha, [patient('old')]);
+    at += KEEP_MS + 1;
+    expect(await store.recent(asha)).toEqual([]);
+
+    const many = Array.from({ length: KEEP_RECORDS + 5 }, (_, i) => patient(`p${String(i)}`));
+    await store.remember(asha, many);
+    expect(await store.db.records.count()).toBe(KEEP_RECORDS);
+  });
+
+  it('keep a full record when a list shows the same patient again', async () => {
+    const store = fresh();
+    await store.holdFor(asha);
+    const profile = {
+      patient: patient('p1'),
+      family: [],
+      duplicates: [],
+      merged: [],
+    };
+    await store.rememberProfile(asha, profile);
+    await store.remember(asha, [patient('p1', { fullName: 'Renamed' })]);
+    const kept = await first(store.recent(asha));
+    expect(kept.profile).toBeDefined();
+    expect(kept.summary.fullName).toBe('Renamed');
+  });
+
+  it('do not make an old full record look newer than it is', async () => {
+    let at = 1_000_000_000;
+    const store = fresh(() => at);
+    await store.holdFor(asha);
+    const profile = { patient: patient('p1'), family: [], duplicates: [], merged: [] };
+    await store.rememberProfile(asha, profile);
+    at += 60_000;
+    await store.remember(asha, [patient('p1')]);
+    expect((await first(store.recent(asha))).profileAt).toBe(1_000_000_000);
+    at += KEEP_MS;
+    await store.remember(asha, [patient('p1')]);
+    expect((await first(store.recent(asha))).profile).toBeUndefined();
+  });
+
+  it('tells the hub once an hour what was shown while it was away', async () => {
+    const store = fresh(() => 7_200_000);
+    await store.holdFor(asha);
+    await store.sawOffline(asha, ['p1', 'p2']);
+    await store.sawOffline(asha, ['p1']);
+    await sendWaiting(store, asha, hub('unreachable').send, newId);
+    expect(await store.db.views.count()).toBe(2);
+    const up = hub();
+    await sendWaiting(store, asha, up.send, newId);
+    expect(up.got).toMatchObject([{ path: '/api/patients/viewed', staffId: 'asha' }]);
+    expect(await store.db.views.count()).toBe(0);
+  });
+
+  it('are searched by number or by name', () => {
+    const all = [patient('a', { fullName: 'Vidya Gokhale' }), patient('b', { fullName: 'Ravi' })];
+    expect(searchKept(all, '1234')).toHaveLength(2);
+    expect(searchKept(all, '123')).toEqual([]);
+    expect(searchKept(all, 'gokh vid').map((one) => one.id)).toEqual(['a']);
+  });
+});

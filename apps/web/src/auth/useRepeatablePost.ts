@@ -3,17 +3,35 @@
  * same key, so the hub does it once and answers as it did the first time.
  */
 import { newId } from '@clinickel/core';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { post } from './api.ts';
 
-export function useRepeatablePost() {
+export function useRepeatableKey() {
   const sent = useRef({ text: '', key: '' });
-  return useCallback(async <Result>(path: string, body: object): Promise<Result> => {
-    const text = path + JSON.stringify(body);
-    if (sent.current.text !== text) sent.current = { text, key: newId() };
-    const result = await post<Result>(path, body, sent.current.key);
-    // Sending the same thing after an answer is a new change.
-    sent.current = { text: '', key: '' };
-    return result;
-  }, []);
+  return useMemo(
+    () => ({
+      keyFor(path: string, body: object) {
+        const text = path + JSON.stringify(body);
+        if (sent.current.text !== text) sent.current = { text, key: newId() };
+        return sent.current.key;
+      },
+      /** Answered, or handed to the outbox: sending the same thing after this is a new change. */
+      done() {
+        sent.current = { text: '', key: '' };
+      },
+    }),
+    [],
+  );
+}
+
+export function useRepeatablePost() {
+  const { keyFor, done } = useRepeatableKey();
+  return useCallback(
+    async <Result>(path: string, body: object): Promise<Result> => {
+      const result = await post<Result>(path, body, keyFor(path, body));
+      done();
+      return result;
+    },
+    [keyFor, done],
+  );
 }

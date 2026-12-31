@@ -1,0 +1,97 @@
+/** The outbox as screens see it. Sending runs while someone is signed in. */
+import type { Identity } from '@clinickel/contracts';
+import { newId } from '@clinickel/core';
+import { liveQuery } from 'dexie';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { post } from '../auth/api.ts';
+import { mine, sendWaiting } from './send.ts';
+import { device, type Entry, type NewEntry } from './store.ts';
+
+const TRY_EVERY_MS = 10_000;
+
+export interface Outbox {
+  owner: Identity;
+  /** The signed-in person's entries, waiting or refused. */
+  entries: Entry[];
+  /** Waiting entries of other people who used this device, which only they can send. */
+  others: Entry[];
+  /** Grows each time entries reach the hub, so screens can read again. */
+  sent: number;
+  /** Keeps an entry to send. False when this browser cannot keep anything. */
+  add(entry: Pick<NewEntry, 'key' | 'path' | 'body'>): Promise<boolean>;
+  send(): void;
+}
+
+const Context = createContext<Outbox | undefined>(undefined);
+export const OutboxProvider = Context.Provider;
+
+export function useOutbox() {
+  const outbox = useContext(Context);
+  if (!outbox) throw new Error('No outbox');
+  return outbox;
+}
+
+// One round at a time: a second start would send the same entries again.
+let round: Promise<number> | undefined;
+
+export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
+  const [all, setAll] = useState<Entry[]>([]);
+  const [sent, setSent] = useState(0);
+
+  useEffect(() => {
+    const watched = liveQuery(() => device.entries()).subscribe({
+      next: setAll,
+      error: () => setAll([]),
+    });
+    return () => watched.unsubscribe();
+  }, []);
+
+  const send = useCallback(() => {
+    if (round) return;
+    round = sendWaiting(
+      device,
+      owner,
+      (path, body, key, staffId) => post(path, body, key, staffId),
+      newId,
+    );
+    void round
+      .then((count) => count > 0 && setSent((total) => total + count))
+      .catch(() => undefined)
+      .finally(() => (round = undefined));
+  }, [owner]);
+
+  useEffect(() => {
+    if (!connected) return;
+    send();
+    const timer = setInterval(send, TRY_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [connected, send]);
+
+  const add = useCallback<Outbox['add']>(
+    async (entry) => {
+      try {
+        const { clinicId, staffId, fullName } = owner;
+        await device.add({ ...entry, clinicId, staffId, staffName: fullName });
+      } catch {
+        return false;
+      }
+      // Asks the browser not to clear it when space runs low.
+      void navigator.storage?.persist?.().catch(() => false);
+      send();
+      return true;
+    },
+    [owner, send],
+  );
+
+  return useMemo(
+    () => ({
+      owner,
+      entries: all.filter(mine(owner)),
+      others: all.filter((entry) => !mine(owner)(entry)),
+      sent,
+      add,
+      send,
+    }),
+    [owner, all, sent, add, send],
+  );
+}

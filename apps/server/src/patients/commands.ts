@@ -4,6 +4,7 @@ import {
   patientInput,
   registerPatientInput,
   updatePatientInput,
+  viewedOfflineInput,
   type PatientDetails,
 } from '@clinickel/contracts';
 import {
@@ -22,7 +23,7 @@ import {
   updatePatientRow,
   type TenantTx,
 } from '@clinickel/db';
-import { defineCommand } from '../pipeline/command.ts';
+import { defineCommand, type AuditedRecord } from '../pipeline/command.ts';
 import { detailsOf, findMatches } from './matches.ts';
 
 /**
@@ -146,5 +147,24 @@ export const unmergePatient = defineCommand({
         { entityType: 'patient', entityId: mergedIntoId, before: { mergedRecord: id } },
       ],
     };
+  },
+});
+
+/**
+ * Puts in the activity log what a device showed from its own copy. The time is the device's word,
+ * so it is recorded as a value beside the hub's own time.
+ */
+export const recordOfflineViews = defineCommand({
+  permission: may.read,
+  input: viewedOfflineInput,
+  async run({ tx, input }) {
+    const audit: AuditedRecord[] = [];
+    for (const { patientId, at } of input.views) {
+      if (!(await findPatient(tx, patientId))) continue;
+      audit.push({ entityType: 'patient', entityId: patientId, after: { viewedOfflineAt: at } });
+    }
+    const [first, ...rest] = audit;
+    if (!first) throw new AppError('not_found', 'That patient was not found.');
+    return { result: null, audit: [first, ...rest] };
   },
 });

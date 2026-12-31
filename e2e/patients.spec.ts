@@ -7,11 +7,15 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
 import { consentForAChild } from './consent.ts';
 import { expect, test } from './fixtures.ts';
+import { throughAnOutage } from './offline.ts';
 
 test.use({ stubSignIn: false });
 
 const PROJECTS: Partial<
-  Record<string, Record<'doctor' | 'family' | 'phone' | 'child' | 'childPhone', string>>
+  Record<
+    string,
+    Record<'doctor' | 'family' | 'phone' | 'child' | 'childPhone' | 'away' | 'awayPhone', string>
+  >
 > = {
   'desktop-light': {
     doctor: '5550000101',
@@ -19,6 +23,8 @@ const PROJECTS: Partial<
     phone: '55500 07001',
     child: 'Ira Kelkar',
     childPhone: '55500 07101',
+    away: 'Ranade',
+    awayPhone: '55500 07201',
   },
   'iphone-dark': {
     doctor: '5550000102',
@@ -26,6 +32,8 @@ const PROJECTS: Partial<
     phone: '55500 07002',
     child: 'Neel Barve',
     childPhone: '55500 07102',
+    away: 'Limaye',
+    awayPhone: '55500 07202',
   },
 };
 
@@ -94,12 +102,6 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await fillForm(page, mother, 'female', '41');
   await look(page, info, 'register');
 
-  // With the hub out of reach nothing is saved, and nothing typed is lost.
-  await page.route('**/api/patients/**', (route) => route.abort());
-  await dialog.getByRole('button', { name: 'Register patient' }).click();
-  await expect(dialog.getByText('Nothing has been saved.')).toBeVisible();
-  await expect(dialog.getByLabel(/^Full name/)).toHaveValue(mother);
-  await page.unroute('**/api/patients/**');
   await dialog.getByRole('button', { name: 'Register patient' }).click();
   await expect(heading(mother)).toBeVisible();
   await expect(page.getByText('About 41 years')).toBeVisible();
@@ -158,4 +160,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await page.unroute('**/api/patients/**');
   const { child, childPhone } = project;
   await consentForAChild(page, info, look, { child, phone: childPhone });
+  const { away, awayPhone } = project;
+  await page.keyboard.press('Escape');
+  await throughAnOutage(page, info, look, { family: away, phone: awayPhone });
 });

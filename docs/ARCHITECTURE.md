@@ -118,6 +118,19 @@ For records that do not exist yet: allergies are never removed by sync, and a di
 
 A new clinic-owned table either syncs or says why not. To sync it: add it to `TABLES` in `db/src/sync.ts` (parents first), and in a migration add the `sync_log` trigger with the same key columns (see `0018`). A table two servers can both create a row of for one thing is keyed by that thing, not by `id`. A later migration that changes rows of a synced table fires the trigger: set `app.clinic_id` or ease the log's protection, as `0018` does.
 
+## Device outbox and recent records
+
+In `apps/web/src/device` (D054). IndexedDB database `clinickel`: `outbox` (entries to send), `records` (patients recently shown), `views` (records shown while the hub was away), `meta` (who the records belong to).
+
+| With the hub out of reach        | Behaviour                                                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Register a patient, edit details | Kept, shown as waiting on every screen, sent oldest first when the hub answers. The duplicate check is shown as "Not checked" and runs on the hub |
+| Open or search patients          | The device's copies, marked with their age; only those recently shown                                                                             |
+| Consent, merge, separate         | Not offered; consent reads "Not checked"                                                                                                          |
+| Anything else                    | Not saved, and the banner says so                                                                                                                 |
+
+Sending runs while someone is signed in and connected. A refused entry is resolved in the "Waiting to be sent" dialog. A new write that should work offline adds its path to `Entry` in `store.ts`, its wording to the dialog, and sends through the outbox when the request is unreachable.
+
 ## Boundaries (enforced by lint)
 
 - Packages are imported only through their public entry.

@@ -57,6 +57,14 @@ export const findPatientsInput = z.strictObject({ search: z.string().trim().min(
 
 export const patientInput = z.strictObject({ patientId: z.uuid() });
 
+/** Records a device showed from its own copy while the hub was out of reach. */
+export const viewedOfflineInput = z.strictObject({
+  views: z
+    .array(z.strictObject({ patientId: z.uuid(), at: z.iso.datetime() }))
+    .min(1)
+    .max(100),
+});
+
 export const mergePatientsInput = z.strictObject({
   /** The record that goes on being used. */
   keepId: z.uuid(),

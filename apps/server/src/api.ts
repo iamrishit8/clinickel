@@ -39,6 +39,11 @@ export function apiRoutes(database: Database, auth: Auth) {
     ) =>
       routes.post(path, async (c) => {
         const { actor } = await requireSession(c, auth);
+        // A device sends waiting entries later, when someone else may have signed in on it.
+        const madeBy = c.req.header('x-clinickel-staff');
+        if (madeBy && (actor.kind !== 'staff' || actor.staffId !== madeBy)) {
+          throw new AppError('unauthenticated', 'Please sign in.');
+        }
         const idempotencyKey = c.req.header('idempotency-key');
         if (!idempotencyKey) {
           throw new AppError('bad_request', 'The request could not be processed.');

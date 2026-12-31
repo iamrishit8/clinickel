@@ -81,6 +81,13 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - A search needs 4 digits or a word, and lists 20 at most.
 - Patient records are not stored on devices.
 
+## Data kept on devices
+
+- IndexedDB holds recently shown patients (200 at most, 72 hours) and entries not yet sent. Neither is encrypted: clinic devices need a screen lock.
+- Kept records are removed on sign-out, on a change of person or role, on a refusal, and when the hub says the session has ended. A device that cannot reach the hub does not learn it was signed out, so it keeps them until they expire.
+- Entries not yet sent survive sign-out and remote sign-out, including a lost device's. Only their maker can see or send them in the app.
+- The service worker still stores no API answer.
+
 ## Consent
 
 - Consent is recorded per purpose: care, messages, sharing records, and news and offers (D047). Records are only added: the application may not update or delete them, and a withdrawal is a new record. Each keeps the language used, the wording version and its language, how the person agreed, who decided and who recorded it.

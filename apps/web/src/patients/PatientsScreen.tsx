@@ -7,7 +7,9 @@ export function PatientsScreen({
   patientId,
   roles,
   remembered,
+  offline,
 }: {
+  offline: boolean;
   patientId: string | undefined;
   roles: readonly StaffRole[];
   remembered: RefObject<string>;
@@ -15,6 +17,6 @@ export function PatientsScreen({
   return patientId ? (
     <PatientPage patientId={patientId} roles={roles} />
   ) : (
-    <PatientSearch roles={roles} remembered={remembered} />
+    <PatientSearch roles={roles} remembered={remembered} offline={offline} />
   );
 }

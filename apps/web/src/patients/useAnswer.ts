@@ -59,10 +59,12 @@ export function useAnswer<Answer>(
 
   useEffect(() => void ask(), [ask]);
 
+  const refresh = useCallback(() => void ask(), [ask]);
+
   const current = question !== undefined && state.asked === question;
   return {
     answer: current ? state.answer : undefined,
     problem: current ? state.problem : undefined,
-    refresh: () => void ask(),
+    refresh,
   };
 }

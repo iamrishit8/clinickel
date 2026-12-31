@@ -6,7 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { createClinic } from '../identity/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
-import { mergePatients, registerPatient, unmergePatient, updatePatient } from './commands.ts';
+import {
+  mergePatients,
+  registerPatient,
+  unmergePatient,
+  updatePatient,
+  recordOfflineViews,
+} from './commands.ts';
 import { findExisting, findPatients, PATIENT_SEARCH_LIMIT, readPatient } from './queries.ts';
 
 let test: TestDatabase;
@@ -202,6 +208,23 @@ describe('changing details', () => {
       before: { fullName: 'Deepa Nair', phone: '+915550002800' },
       after: { fullName: 'Deepa Menon', phone: '+915550002801' },
     });
+  });
+});
+
+describe('records seen with the hub away', () => {
+  it('are logged as viewed, with the time the device gives', async () => {
+    const id = await register({ fullName: 'Omkar Phadke', phone: '+915550002750' });
+    const at = '2026-12-30T09:15:00.000Z';
+    const send = (patientId: string) =>
+      execute(test.database, recordOfflineViews, {
+        actor: doctor,
+        input: { views: [{ patientId, at }] },
+      });
+    await send(id);
+    expect(await history(id)).toContainEqual(
+      expect.objectContaining({ action: 'patient.read', after: { viewedOfflineAt: at } }),
+    );
+    await expect(send(newId())).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 

@@ -5,6 +5,7 @@
  */
 import type { DevicePerson, Identity, SessionState } from '@clinickel/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { device } from '../device/store.ts';
 import { get, post } from './api.ts';
 
 const CHECK_EVERY_MS = 30_000;
@@ -49,6 +50,8 @@ export function useSession() {
   const keep = useCallback((next: Identity | null) => {
     setIdentity(next);
     save(IDENTITY_KEY, next);
+    // Records kept on this device are for this person only. With no IndexedDB none are kept.
+    void device.holdFor(next).catch(() => undefined);
   }, []);
 
   const finishSignOut = useCallback(async () => {

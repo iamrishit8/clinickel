@@ -1,11 +1,14 @@
 import { PATIENT_LANGUAGES, type PatientProfile, type PatientSummary } from '@clinickel/contracts';
 import { CONSENT_PERMISSIONS, PATIENT_PERMISSIONS as may, type StaffRole } from '@clinickel/core';
-import { formatDate } from '@clinickel/i18n';
+import { formatDate, formatDateTime } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, DataView, Dialog, useToast, type DataState } from '@clinickel/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { useOutbox } from '../device/outbox.ts';
+import { withWaiting } from '../device/send.ts';
+import { device, type Kept } from '../device/store.ts';
 import { hrefFor } from '../shell/routes.ts';
 import { allows } from './allows.ts';
 import { summaryLine } from './describe.ts';
@@ -78,15 +81,22 @@ function Profile({
   profile,
   roles,
   refresh,
+  copy,
 }: {
   profile: PatientProfile;
   roles: readonly StaffRole[];
   refresh: () => void;
+  /** Set when this is the device's own copy, with what the copy holds. */
+  copy?: 'full' | 'summary';
 }) {
   const { locale, t } = useI18n();
   const words = t.patients;
-  const { patient, family, duplicates, merged } = profile;
-  const mayMerge = allows(roles, may.merge);
+  const { family, duplicates, merged } = profile;
+  const { entries } = useOutbox();
+  const patient = withWaiting(profile.patient, entries);
+  const waiting = entries.filter((entry) => entry.body.patientId === patient.id);
+  // Merging and separating need the hub.
+  const mayMerge = !copy && allows(roles, may.merge);
   const phone = patient.phone.replace(/^\+91/, '');
   return (
     <div className="flex flex-col gap-6">
@@ -102,6 +112,12 @@ function Profile({
             {PATIENT_LANGUAGES[patient.preferredLanguage]}
           </span>
         </p>
+        {waiting.some((entry) => entry.status === 'waiting') && (
+          <p className="text-warning">{t.device.pendingHere}</p>
+        )}
+        {waiting.some((entry) => entry.status === 'refused') && (
+          <p className="text-danger">{t.device.refusedHere}</p>
+        )}
         {allows(roles, may.update) && (
           <FormDialog title={words.edit} label={words.edit} patient={patient} onSaved={refresh} />
         )}
@@ -126,12 +142,13 @@ function Profile({
         </section>
       )}
 
+      {copy === 'summary' && <p className="text-warning">{t.device.summaryOnly}</p>}
       <section className="flex flex-col gap-2">
-        <h2 className="text-heading">{words.family}</h2>
-        {family.length > 0 ? (
+        {copy !== 'summary' && <h2 className="text-heading">{words.family}</h2>}
+        {copy === 'summary' ? null : family.length > 0 ? (
           <PatientList label={words.family} patients={family} />
         ) : (
-          <p className="text-muted">{words.noFamily}</p>
+          <p className="text-muted">{copy ? t.device.aloneWhenSaved : words.noFamily}</p>
         )}
         {allows(roles, may.register) && (
           <FormDialog
@@ -143,7 +160,10 @@ function Profile({
         )}
       </section>
 
-      {allows(roles, CONSENT_PERMISSIONS.read) && (
+      {copy && allows(roles, CONSENT_PERMISSIONS.read) && (
+        <p className="text-warning">{t.device.consentUnchecked}</p>
+      )}
+      {!copy && allows(roles, CONSENT_PERMISSIONS.read) && (
         // Asked again when the age or the records making up this person change.
         <ConsentSection
           key={`${patient.id} ${patient.dateOfBirth ?? ''} ${String(merged.length)}`}
@@ -165,7 +185,9 @@ function Profile({
                   <span className="ck-user-text">{record.fullName}</span>
                   <span className="text-muted">{summaryLine(locale, t, record)}</span>
                 </span>
-                {allows(roles, may.unmerge) && <Separate patient={record} onDone={refresh} />}
+                {!copy && allows(roles, may.unmerge) && (
+                  <Separate patient={record} onDone={refresh} />
+                )}
               </li>
             ))}
           </ul>
@@ -177,6 +199,24 @@ function Profile({
   );
 }
 
+/** The device's own copy of this record, looked for only while the hub cannot be reached. */
+function useKept(patientId: string, wanted: boolean) {
+  const { owner } = useOutbox();
+  const [kept, setKept] = useState<Kept>();
+  useEffect(() => {
+    if (!wanted) return;
+    void device
+      .recent(owner)
+      .then(async (records) => {
+        const found = records.find((record) => record.patientId === patientId);
+        setKept(found);
+        if (found) await device.sawOffline(owner, [patientId]);
+      })
+      .catch(() => undefined);
+  }, [owner, patientId, wanted]);
+  return wanted ? kept : undefined;
+}
+
 export function PatientPage({
   patientId,
   roles,
@@ -184,11 +224,27 @@ export function PatientPage({
   patientId: string;
   roles: readonly StaffRole[];
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const words = t.patients;
+  const { owner, sent } = useOutbox();
   const { answer, problem, refresh } = useAnswer<PatientProfile>('/api/patients/profile', {
     patientId,
   });
+  const kept = useKept(patientId, problem === 'unreachable' && !answer);
+
+  useEffect(() => {
+    if (answer && !problem) void device.rememberProfile(owner, answer).catch(() => undefined);
+    if (problem === 'refused') void device.forgetRecords().catch(() => undefined);
+  }, [owner, answer, problem]);
+
+  // Entries have reached the hub since this was read.
+  const read = useRef(sent);
+  useEffect(() => {
+    if (read.current === sent) return;
+    read.current = sent;
+    refresh();
+  }, [sent, refresh]);
+
   const why =
     problem === 'unreachable'
       ? t.access.unreachable
@@ -197,16 +253,29 @@ export function PatientPage({
         : undefined;
   const state: DataState<PatientProfile> = answer
     ? { status: 'ready', data: answer, ...(problem && { savedCopy: words.savedCopy }) }
-    : problem
-      ? { status: 'error', title: words.loadFailed, ...(why && { description: why }) }
-      : { status: 'loading' };
+    : kept
+      ? {
+          status: 'ready',
+          data: kept.profile
+            ? { ...kept.profile, patient: kept.summary }
+            : { patient: kept.summary, family: [], duplicates: [], merged: [] },
+          savedCopy: t.device.staleCopy(
+            formatDateTime(locale, new Date((kept.profile && kept.profileAt) || kept.savedAt)),
+          ),
+        }
+      : problem
+        ? { status: 'error', title: words.loadFailed, ...(why && { description: why }) }
+        : { status: 'loading' };
+  const copy = !answer && kept ? (kept.profile ? 'full' : 'summary') : undefined;
   return (
     <div className="flex flex-col gap-4">
       <a href={hrefFor('patients')} className="min-h-control content-center self-start underline">
         {words.back}
       </a>
       <DataView state={state} isEmpty={() => false} empty={{ title: words.none }} onRetry={refresh}>
-        {(profile) => <Profile profile={profile} roles={roles} refresh={refresh} />}
+        {(profile) => (
+          <Profile profile={profile} roles={roles} refresh={refresh} {...(copy && { copy })} />
+        )}
       </DataView>
     </div>
   );

@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityLog } from '../activity/ActivityLog.tsx';
 import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
+import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
+import { OutboxBanner } from '../device/OutboxBanner.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
 import { SetupScreen } from '../setup/SetupScreen.tsx';
 import { StaffScreen } from '../setup/StaffScreen.tsx';
@@ -63,7 +65,9 @@ function Screen({
   section,
   roles,
   staffId,
+  offline,
 }: {
+  offline: boolean;
   section: Section;
   roles: readonly StaffRole[];
   staffId: string;
@@ -85,6 +89,7 @@ function Screen({
         patientId={patientId}
         roles={roles}
         remembered={patientSearch}
+        offline={offline}
       />
     );
   }
@@ -109,6 +114,7 @@ export function AppShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const locked = identity.secondFactor !== 'done' && identity.secondFactor !== 'not_needed';
   const { connection, checkedAt, check } = useConnection();
+  const outbox = useOutboxFor(identity, connection.status === 'connected');
   const hash = useHash();
   const [paletteOpen, setPaletteOpen] = useState(false);
   usePaletteShortcut(setPaletteOpen);
@@ -169,84 +175,92 @@ export function AppShell({
   ];
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
-      <button
-        type="button"
-        onClick={() => heading.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-40 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
-      >
-        {words.skipToContent}
-      </button>
-      <aside className="hidden border-r border-border bg-surface md:sticky md:top-0 md:block md:h-dvh md:overflow-y-auto print:hidden">
-        <p className="px-5 py-4 text-heading">Clinickel</p>
-        <Sidebar sections={sections} current={current} />
-      </aside>
+    <OutboxProvider value={outbox}>
+      <div className="min-h-dvh md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+        <button
+          type="button"
+          onClick={() => heading.current?.focus()}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-40 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
+        >
+          {words.skipToContent}
+        </button>
+        <aside className="hidden border-r border-border bg-surface md:sticky md:top-0 md:block md:h-dvh md:overflow-y-auto print:hidden">
+          <p className="px-5 py-4 text-heading">Clinickel</p>
+          <Sidebar sections={sections} current={current} />
+        </aside>
 
-      <div className="min-w-0">
-        <div className="sticky top-0 z-30 bg-surface pt-[env(safe-area-inset-top)] print:hidden">
-          <header className="flex items-center border-b border-border px-2 py-2 sm:gap-2 sm:px-4">
-            <p className="mr-auto min-w-0 truncate text-muted sm:px-2">
-              <span className="text-heading text-ink md:hidden">Clinickel</span>
-              <span className="hidden md:inline">
-                {identity.fullName} · {identity.roles.map((role) => t.roles[role]).join(', ')}
-              </span>
-            </p>
-            <Button
-              variant="quiet"
-              className="px-2"
-              // The name keeps the visible shortcut, so saying what is on screen finds it.
-              aria-label={words.searchWithShortcut}
-              aria-keyshortcuts="Control+K Meta+K"
-              onClick={() => setPaletteOpen(true)}
-            >
-              <SearchIcon />
-              <span className="hidden font-mono text-label text-muted lg:inline">Ctrl K</span>
-            </Button>
-            <ConnectionIndicator
-              connection={connection}
-              checkedAt={checkedAt}
-              onCheck={() => void check()}
-            />
-            <PreferencesDialog preferences={preferences} />
-            <AccountDialog
-              identity={identity}
-              controls={controls}
-              open={accountOpen}
-              onOpenChange={setAccountOpen}
-            />
-          </header>
-          <ConnectionBanner connection={connection} />
-          {locked && (
-            <section
-              aria-label={words.ownerLocked}
-              className="flex items-center justify-between gap-3 border-b border-border px-4 py-1 text-muted"
-            >
-              {words.ownerLocked}
-              <Button variant="quiet" onClick={() => setAccountOpen(true)}>
-                {words.unlockOwner}
+        <div className="min-w-0">
+          <div className="sticky top-0 z-30 bg-surface pt-[env(safe-area-inset-top)] print:hidden">
+            <header className="flex items-center border-b border-border px-2 py-2 sm:gap-2 sm:px-4">
+              <p className="mr-auto min-w-0 truncate text-muted sm:px-2">
+                <span className="text-heading text-ink md:hidden">Clinickel</span>
+                <span className="hidden md:inline">
+                  {identity.fullName} · {identity.roles.map((role) => t.roles[role]).join(', ')}
+                </span>
+              </p>
+              <Button
+                variant="quiet"
+                className="px-2"
+                // The name keeps the visible shortcut, so saying what is on screen finds it.
+                aria-label={words.searchWithShortcut}
+                aria-keyshortcuts="Control+K Meta+K"
+                onClick={() => setPaletteOpen(true)}
+              >
+                <SearchIcon />
+                <span className="hidden font-mono text-label text-muted lg:inline">Ctrl K</span>
               </Button>
-            </section>
-          )}
+              <ConnectionIndicator
+                connection={connection}
+                checkedAt={checkedAt}
+                onCheck={() => void check()}
+              />
+              <PreferencesDialog preferences={preferences} />
+              <AccountDialog
+                identity={identity}
+                controls={controls}
+                open={accountOpen}
+                onOpenChange={setAccountOpen}
+              />
+            </header>
+            <ConnectionBanner connection={connection} />
+            <OutboxBanner />
+            {locked && (
+              <section
+                aria-label={words.ownerLocked}
+                className="flex items-center justify-between gap-3 border-b border-border px-4 py-1 text-muted"
+              >
+                {words.ownerLocked}
+                <Button variant="quiet" onClick={() => setAccountOpen(true)}>
+                  {words.unlockOwner}
+                </Button>
+              </section>
+            )}
+          </div>
+
+          <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4 pb-24 sm:px-8 sm:pt-8 md:pb-8">
+            <h1 ref={heading} tabIndex={-1} className="text-title">
+              {title}
+            </h1>
+            {current && open.includes(current) ? (
+              <Screen
+                section={current}
+                roles={usable}
+                staffId={identity.staffId}
+                offline={connection.status === 'unreachable'}
+              />
+            ) : current ? (
+              <LockedScreen onUnlock={() => setAccountOpen(true)} />
+            ) : (
+              <a href={hrefFor('today')} className="underline">
+                {words.goToToday}
+              </a>
+            )}
+          </main>
         </div>
 
-        <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4 pb-24 sm:px-8 sm:pt-8 md:pb-8">
-          <h1 ref={heading} tabIndex={-1} className="text-title">
-            {title}
-          </h1>
-          {current && open.includes(current) ? (
-            <Screen section={current} roles={usable} staffId={identity.staffId} />
-          ) : current ? (
-            <LockedScreen onUnlock={() => setAccountOpen(true)} />
-          ) : (
-            <a href={hrefFor('today')} className="underline">
-              {words.goToToday}
-            </a>
-          )}
-        </main>
+        <TabBar sections={sections} current={current} />
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
       </div>
-
-      <TabBar sections={sections} current={current} />
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
-    </div>
+    </OutboxProvider>
   );
 }

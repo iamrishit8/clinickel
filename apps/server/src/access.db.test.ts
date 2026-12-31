@@ -57,6 +57,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/patients/update': desk,
   'POST /api/patients/merge': ['owner', 'doctor'],
   'POST /api/patients/unmerge': ['owner', 'doctor'],
+  'POST /api/patients/viewed': lookUp,
   'POST /api/consent/overview': lookUp,
   'POST /api/consent/record': desk,
   'POST /api/consent/withdraw': desk,
@@ -74,13 +75,13 @@ let clock = new Date('2026-06-01T09:00:00Z').getTime();
 
 interface Person {
   identity: Identity;
-  send(route: string, body?: unknown): Promise<Response>;
+  send(route: string, body?: unknown, extra?: Record<string, string>): Promise<Response>;
 }
 
 /** Signs a number in with a browser of its own, which keeps its cookies. */
 async function signIn(phone: string): Promise<Person> {
   const cookies = new Map<string, string>();
-  async function send(route: string, body?: unknown) {
+  async function send(route: string, body?: unknown, extra?: Record<string, string>) {
     const [method = '', path = ''] = route.split(' ');
     const response = await app.request(path, {
       method,
@@ -88,6 +89,7 @@ async function signIn(phone: string): Promise<Person> {
         'content-type': 'application/json',
         'idempotency-key': newId(),
         cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
+        ...extra,
       },
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
     });
@@ -186,6 +188,7 @@ describe('routes', () => {
       revokeHub: hubs.revokeHub,
       registerPatient: patientCommands.registerPatient,
       updatePatient: patientCommands.updatePatient,
+      recordOfflineViews: patientCommands.recordOfflineViews,
       mergePatients: patientCommands.mergePatients,
       unmergePatient: patientCommands.unmergePatient,
     };
@@ -196,9 +199,18 @@ describe('routes', () => {
     for (const { permission } of Object.values(reads)) {
       expect(isViewAction(permission.action), permission.action).toBe(true);
     }
-    for (const { permission } of Object.values(writes)) {
+    const { recordOfflineViews, ...changing } = writes;
+    // Written to the log, but what it records is looking.
+    expect(isViewAction(recordOfflineViews.permission.action)).toBe(true);
+    for (const { permission } of Object.values(changing)) {
       expect(isViewAction(permission.action), permission.action).toBe(false);
     }
+  });
+
+  it('refuse a waiting entry that someone else made', async () => {
+    const madeBy = { 'x-clinickel-staff': as('doctor').identity.staffId };
+    const route = 'POST /api/patients/register';
+    expect((await as('receptionist').send(route, {}, madeBy)).status).toBe(401);
   });
 
   it('refuse anyone not signed in', async () => {
@@ -352,7 +364,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw/.test(
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed/.test(
           route,
         ),
     );
@@ -418,6 +430,7 @@ describe('another clinic', () => {
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],
       ['POST /api/patients/unmerge', { patientId }],
+      ['POST /api/patients/viewed', { views: [{ patientId, at: '2026-01-01T00:00:00.000Z' }] }],
       [
         'POST /api/consent/record',
         { ...decision, noticeLanguage: 'en', noticeVersion: NOTICE_VERSION },
