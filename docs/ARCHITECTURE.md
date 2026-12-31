@@ -14,6 +14,7 @@ The target design is PLAN.md section 2. This file records what exists and must b
 | `packages/adapters`  | Outside services, each with a simulator: SMS so far                                                          |
 | `packages/contracts` | Shared API types and input schemas                                                                           |
 | `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |
+| `apps/hub`           | Hub packaging: release builder, installer, supervisor, updates and rollback                                  |
 | `scripts/autopilot`  | Build runner: `status` (progress file), `limits` (session outcome), `session` (spawns the CLI), `run` (loop) |
 
 ## Server
@@ -31,6 +32,14 @@ The target design is PLAN.md section 2. This file records what exists and must b
 - `apps/server/src/hub` (D050): `certificates.ts` (authority and server certificate), `store.ts` (`<data directory>/tls`), `network.ts` (names devices use), `listen.ts` (HTTPS listener, renewal), `access.ts` (what plain HTTP may do, `/connect/info.json` and `/connect/clinickel-ca.crt`).
 - `apps/web/src/connect` is `#/connect`: certificate steps per platform and checks of offline copy, installation and camera. A browser on plain HTTP from another device sees only this screen.
 - **Offline:** no internet is used at any step. A change of address is picked up within a minute.
+
+## Hub packaging
+
+- **Release** (`apps/hub/src/build.ts`, D055): a self-contained folder for one platform: the server and tools bundled to one file each, migrations, web app, Postgres and Node.
+- **Installed:** `supervisor.mjs` and its own `node`, `releases/<version>/`, `state.json` (which release), `hub.env` (settings), `data/` (database, `tls`, `backups`), `logs/`.
+- **Supervisor** (`supervisor.ts`): started at boot by the operating system; runs the current release's server, restarts it, fetches and applies updates (`stage.ts`, `update.ts`, D056). It asks the server to stop over the Node IPC channel, and the server stops when that channel closes.
+- **Backup** (`apps/server/src/backup`, `packages/db/src/snapshot.ts`, D057): the running server writes an encrypted file daily; `restore.ts` rebuilds a data directory from one.
+- **Offline:** installing, starting, backing up, restoring and rolling back use no internet. Only fetching an update does; without it the check is logged and tried again later.
 
 ## Clinics and people
 

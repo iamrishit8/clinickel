@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createSmsSimulator } from '@clinickel/adapters';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { startBackups } from './backup/backup.ts';
 import { createAuth } from './auth/service.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
 import { openDatabase } from './database.ts';
@@ -42,11 +43,28 @@ async function start(): Promise<void> {
   const config = readConfig();
   const logger = createLogger(config.logLevel);
   logCrashes(logger);
+  // Whoever was reading the log has gone, as when the supervisor is killed. Stopping cleanly, and
+  // the database with it, matters more than the lines lost.
+  process.stdout.on('error', () => {});
+  process.stderr.on('error', () => {});
+  // Listened for from the start, so that a request made while starting is not lost. Under the
+  // hub's supervisor it comes over a channel: Windows has no signal that asks a program to stop.
+  // The channel closing means the supervisor has gone.
+  const stopRequested = new Promise<string>((resolve) => {
+    process.once('SIGINT', resolve);
+    process.once('SIGTERM', resolve);
+    if (!process.send) return;
+    process.on('message', (message) => {
+      if (message === 'stop') resolve('supervisor');
+    });
+    process.once('disconnect', () => resolve('supervisor gone'));
+  });
 
   const database = await openDatabase(config, logger);
   // No handlers yet; each phase adds those for its events.
   await workOutbox(database, {}, logger);
-  const webBuilt = existsSync(join(WEB_DIR, 'index.html'));
+  const webDir = config.webDir ?? WEB_DIR;
+  const webBuilt = existsSync(join(webDir, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
   // The only message service until real accounts exist (16.2).
   const sms = createSmsSimulator();
@@ -58,7 +76,7 @@ async function start(): Promise<void> {
     api: { database, auth: createAuth({ database, sms, logger }) },
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
     ...(config.seedDemo && { smsInbox: sms }),
-    ...(webBuilt && { webDir: WEB_DIR }),
+    ...(webBuilt && { webDir }),
     ...(secure && { localTls: secure }),
     config,
     logger,
@@ -84,12 +102,26 @@ async function start(): Promise<void> {
       logger,
     });
 
-  const stop = (signal: string) => {
+  const backups =
+    config.backup &&
+    database.adminUrl &&
+    startBackups(
+      {
+        ...config.backup,
+        adminUrl: database.adminUrl,
+        settings: config.sync
+          ? { CLINICKEL_CLOUD_URL: config.sync.url, CLINICKEL_SYNC_KEY: config.sync.key }
+          : {},
+      },
+      logger,
+    );
+
+  void stopRequested.then((signal) => {
     logger.info('server stopping', { signal });
     setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
     const stopped = new Promise((resolve) => server.close(resolve));
     stopSync.abort();
-    Promise.all([stopped, secure?.close(), sync?.stop()]).then(() => {
+    Promise.all([stopped, secure?.close(), sync?.stop(), backups && backups.stop()]).then(() => {
       database.close().then(
         () => process.exit(0),
         (error: unknown) => {
@@ -98,9 +130,7 @@ async function start(): Promise<void> {
         },
       );
     });
-  };
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
+  });
 }
 
 await start();

@@ -272,3 +272,28 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Views offline** are sent later and logged as `patient.read` with the device's time.
 - **IDs:** the hub still names new patients, so one registered offline cannot be opened until sent. A device-made ID can be added when something must hang off it (4.3).
 - **Dexie** for IndexedDB (PLAN 2.3).
+
+## D055 A hub release is a bundled, self-contained folder (2026-12-31)
+
+- **What:** esbuild makes the server and tools one file each; beside them the migrations, web app, the platform's Postgres and the Node that runs them. A plain script installs it.
+- **Why:** it can be copied, unpacked and swapped with nothing to fetch. Node runs TypeScript directly only outside `node_modules`, and pnpm's links do not survive being moved on Windows.
+- **Rejected:** installing packages on the clinic computer (needs internet and a registry at each update); a graphical installer (signing accounts, a tool per platform; revisit after the pilot); Docker.
+- Built per platform on that platform. About 330 MB unpacked, mostly Postgres and Node.
+
+## D056 An update is tried out of reach, and undone by putting the database back (2026-12-31)
+
+- A supervisor, not the server, updates: something must outlive the thing being replaced. It does not update itself.
+- The database is stopped and copied, then the new release starts on a random port on this computer only, with sync and backups off. It must report ready and stay up. Failing that, the copy goes back. Nobody could write during the trial, so nothing is lost and no down-migrations are needed.
+- A version that fails is not tried again on that hub. An interrupted trial (power, shutdown) is.
+- **No rollback after the trial:** by then records have been entered, and putting the copy back would lose them.
+- Applied between 02:00 and 05:00 or at start. Signed manifests (Ed25519), forwards only.
+- **Later:** background jobs must not contact anyone during a trial (8.x), or a rolled-back job would send again.
+
+## D057 Backups are rows read over SQL, encrypted with a recovery code (2026-12-31)
+
+- The bundled Postgres has no `pg_dump`. Every table is read in one repeatable-read transaction, each row in Postgres' own text form, while the server runs.
+- Restore migrates a fresh database to the backup's version, loads with triggers off, then migrates on. So a newer release reads an older backup, and the database gets a new server ID as D052 requires.
+- The job queue is not copied; waiting outbox events are queued again. Sessions are not restored.
+- **Key:** random, shown once, so no weak passphrase. Rejected: a passphrase (guessable); a public key with the private half only on paper (no gain while the hub holds the data in clear).
+- **Rejected:** copying the data directory (needs the database stopped, ties the backup to one platform); Postgres' low-level backup API (easy to get subtly wrong).
+- Daily, 14 kept, so up to a day can be lost on a hub without cloud sync. Point-in-time restore is 15.4.

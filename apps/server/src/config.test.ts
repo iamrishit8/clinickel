@@ -68,3 +68,21 @@ describe('loadConfig', () => {
     expect(load).not.toThrow(/sk-secret|99999/);
   });
 });
+
+describe('hub backups', () => {
+  const code = 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567';
+
+  it('are on only for a hub with its own database and a recovery code', () => {
+    const hub = { CLINICKEL_MODE: 'hub', CLINICKEL_BACKUP_KEY: code };
+    expect(loadConfig(hub).backup).toBeDefined();
+    expect(loadConfig({ CLINICKEL_MODE: 'hub' }).backup).toBeUndefined();
+    const external = { ...hub, CLINICKEL_DATABASE_URL: 'postgres://localhost/clinickel' };
+    expect(loadConfig(external).backup).toBeUndefined();
+  });
+
+  it('refuse a mistyped code rather than run without them', () => {
+    expect(() => loadConfig({ CLINICKEL_MODE: 'hub', CLINICKEL_BACKUP_KEY: 'short' })).toThrow(
+      'CLINICKEL_BACKUP_KEY',
+    );
+  });
+});

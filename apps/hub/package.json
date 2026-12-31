@@ -1,0 +1,22 @@
+{
+  "name": "@clinickel/hub",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "release": "node src/build-cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@clinickel/adapters": "workspace:*",
+    "@clinickel/db": "workspace:*",
+    "@clinickel/server": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

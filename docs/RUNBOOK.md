@@ -20,6 +20,12 @@
 | `CLINICKEL_DATABASE_PORT`      | Port of that database                                        | `54329` |
 | `CLINICKEL_SEED_DEMO`          | `true` adds the demo clinic. Refused in cloud                | `false` |
 
+| Hub variable                | Meaning                                               | Default |
+| --------------------------- | ----------------------------------------------------- | ------- |
+| `CLINICKEL_BACKUP_KEY`      | Recovery code; without it no backups are made         | none    |
+| `CLINICKEL_BACKUP_COPY_DIR` | A second folder for each backup, which must exist     | none    |
+| `CLINICKEL_WEB_DIR`         | The built staff app, when not in its repository place | none    |
+
 Background jobs that failed every retry are in `pgboss.job` under `outbox-dead`; the server log has `background job failed`. Migrations (the admin URL) also install the job queue, so a server without it needs them run once.
 
 With an external database, the owner must be able to create roles on the first migration, and `clinickel_app` then needs a login: `alter role clinickel_app login password '...'`.
@@ -33,7 +39,7 @@ Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standar
 There is no screen for this yet (3.6). The hub needs `CLINICKEL_CLOUD_URL` (the cloud's HTTPS address) and `CLINICKEL_SYNC_KEY`, never committed to a file in the repository. The key is `<clinic ID>.<43 random characters>` (`newHubKey` in `apps/server/src/sync/key.ts`); the owner registers its SHA-256 with `POST /api/hubs/add` (`name`, `keyHash`). Demo data must be off.
 
 - The log says `synced with the cloud`, or `sync with the cloud failed` with a code: `unauthenticated` (key wrong or revoked), `conflict` (hub and cloud on different versions: update the older), anything else is usually no internet. It retries by itself.
-- The activity log is copied both ways with the records. A database restored from a backup, or copied to a second machine, must get a new server ID before use, as its owner: `CREATE OR REPLACE FUNCTION app.server_id() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT '<new UUID>'::uuid $$;`. Otherwise the tamper check reports its new entries.
+- The activity log is copied both ways with the records. `restore` (below) does this itself. A database restored or copied to a second machine any other way, the cloud's included, must get a new server ID before use, as its owner: `CREATE OR REPLACE FUNCTION app.server_id() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT '<new UUID>'::uuid $$;`. Otherwise the tamper check reports its new entries.
 - `changes held back from sync` means some records could not be applied and the two do not match. They are in `sync_held`, with the Postgres error code. Usually one mobile number was added as staff on both sides (`23505`): change the number on one of the two records (Staff screen), and both arrive at the next round. Then switch off the one not wanted.
 
 ## Signing in
@@ -67,4 +73,53 @@ Prefer the `.local` name: it survives an address change. Android before version 
 
 The certificates are in `<data directory>/tls`. `authority.key` can vouch for this hub to every device that trusts it: never copy it off the computer except into an encrypted backup. If it is lost, the server refuses to start; restore it, or delete the whole `tls` folder, remove the old certificate from every device and set each up again.
 
-Deployment, restore and hub support are added in phases 3, 15 and 16.
+## Installing a hub
+
+A release is built on the kind of computer it is for (it carries that Node and Postgres):
+
+```bash
+pnpm --filter @clinickel/web build
+pnpm --filter @clinickel/hub release build 1.0.0 dist/hub-1.0.0
+```
+
+Copy the folder to the clinic computer and run, as an administrator:
+
+```bash
+sudo ./install.sh --cloud-url https://... --update-url https://... --update-key <public key>   # macOS, Linux
+install.cmd --cloud-url https://... --update-url https://... --update-key <public key>         # Windows
+```
+
+- Give the sync key as `CLINICKEL_SYNC_KEY=... ` in the environment (`sudo CLINICKEL_SYNC_KEY=... ./install.sh ...`), not as a flag. Leave out both it and `--cloud-url` for a hub that syncs nowhere.
+- **Write down the recovery code.** It is printed once; it is also in `hub.env`, which is lost with the computer.
+- `--backup-copy-dir <folder on another disk or USB drive>` keeps a second copy of every backup.
+- Other options: `--root`, `--user` (the account it runs as; defaults to whoever ran `sudo`), `--port`, `--https-port`, `--database-port`, `--no-service`.
+- Installed to `/Library/Application Support/Clinickel`, `/opt/clinickel` or `C:\ProgramData\Clinickel`. It starts at boot (LaunchDaemon, systemd unit `clinickel-hub`, or scheduled task `ClinickelHub`).
+- Windows opens both ports on private networks. On macOS allow incoming connections if asked; on Linux open them in the firewall (`ufw allow 3000,3443/tcp`).
+- Turn on disk encryption (FileVault, BitLocker, LUKS): the hub's database is not encrypted by Clinickel.
+- To change a setting, edit `hub.env` and restart the service. Running `install` again upgrades in place and keeps data, settings and code; do this to replace the supervisor, which does not update itself. Stop the service first: `sudo launchctl bootout system /Library/LaunchDaemons/in.clinickel.hub.plist`, `sudo systemctl stop clinickel-hub`, or `schtasks /End /TN ClinickelHub`.
+- The log is `logs/hub.log` in the installation folder (four files of 5 MB at most).
+
+## Publishing an update
+
+```bash
+pnpm --filter @clinickel/hub release keygen ~/clinickel-release.key      # once; prints the public key
+pnpm --filter @clinickel/hub release build 1.1.0 dist/hub-1.1.0 dist/feed ~/clinickel-release.key
+```
+
+Upload the archive, then `<platform>.json`, from `dist/feed` to the update address. One feed holds every platform. **Update the cloud first** if the release adds a migration: hub and cloud on different versions do not sync. Keep the private key off the repository and backed up; hubs accept nothing else, and changing it means reinstalling each.
+
+A hub checks every six hours, downloads in the background, and applies between 02:00 and 05:00 (`CLINICKEL_UPDATE_HOUR`) or when it next starts. It copies the database, tries the new version where no device can reach it, and goes back if it does not come up. `state.json` shows `current`, `previous` and `bad` (versions never tried again here). A release that fails only after that trial is not rolled back: publish a fixed, higher version.
+
+## Backup and restore
+
+A hub with a recovery code backs up daily (checked hourly; first ten seconds after start) to `data/backups`, keeping 14. `status.json` there gives the last one and whether the second copy got there; the log says `backup made` or `backup failed`. A backup holds every record, the certificates devices trust, and the sync settings.
+
+To restore, on the same or a replacement computer (install first, then stop the service):
+
+```bash
+cd "<installation>"
+sudo ./node releases/<version>/hub/cli.mjs verify <file>.backup     # optional: is it whole?
+sudo ./node releases/<version>/hub/cli.mjs restore <file>.backup
+```
+
+It asks for the recovery code. Data already there is moved to `data.before-restore-<time>`, never deleted; remove it once the restored hub is checked. Everyone signs in again (**signing in by SMS code needs internet**), and a device removed after the backup was made must be removed again. With cloud sync, start the hub and what was entered after the backup returns from the cloud if it had been sent. Use a release at least as new as the one that made the backup. Without `sudo` on Windows: an administrator prompt, `node.exe`.

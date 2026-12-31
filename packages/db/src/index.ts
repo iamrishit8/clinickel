@@ -11,6 +11,7 @@ export * from './audit.ts';
 export * from './audit-sync.ts';
 export {
   startLocalDatabase,
+  stopLocalDatabase,
   LocalDatabaseError,
   type LocalDatabase,
   type LocalDatabaseOptions,
@@ -32,6 +33,7 @@ export type { Jobs, OutboxJob } from './jobs.ts';
 export * from './consent.ts';
 export * from './patients.ts';
 export * from './setup.ts';
+export * from './snapshot.ts';
 export * from './sync.ts';
 export { migrateDatabase, SCHEMA_VERSION } from './migrate.ts';
 export {

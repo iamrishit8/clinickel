@@ -32,6 +32,15 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - Copying by a hub is not written to the audit log as viewing. Changes made by sync appear in the receiving side's log as the entries their origin wrote (D052); applying them adds none. Where applying has to repair something (undoing a merge, dropping overlapping hours, keeping the last owner), the receiving server logs it as made by the system (D053). Keeping the last owner restores an owner another owner removed: check the log and remove them again if that was meant.
 - A hub cannot add to the cloud's own chain. It is otherwise trusted for what it reports: a stolen hub key could send false entries, as it could false records, until revoked.
 
+## Hub backups and updates
+
+- **Backups** are AES-256-GCM under a random 160-bit recovery code (D057), header authenticated, so a changed or cut file is refused. A file holds everything, the certificate authority's key and the sync key included: the code protects all of it.
+- The code is also in `hub.env` (needed to back up unattended), beside the unencrypted data it protects. It guards copies that leave the computer, not the computer. Disk encryption is the owner's to turn on (RUNBOOK).
+- Restoring drops all sessions. Devices removed and PINs changed after the backup come back as they were.
+- **Updates** run only if signed with the publisher's Ed25519 key, match the signed size and SHA-256, and are newer than what runs. The feed and the line are not trusted. Whoever holds the private key can run anything on every hub: keep it offline.
+- The first installation is not signed by us: get the release over a channel you trust.
+- The hub runs as an ordinary account (`LocalService` on Windows), never root. Its folder is closed to other accounts (file mode; `icacls` on Windows).
+
 ## Roles and permissions
 
 Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in `core` lists them, and a test holds this table to it. `system` is the server with nobody signed in. A person may do what any of their roles may (D038, D043).

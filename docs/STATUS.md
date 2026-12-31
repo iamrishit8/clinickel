@@ -40,7 +40,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
 - [x] 3.3 Conflict rules from 2.2
 - [x] 3.4 Device outbox and recent-record cache
-- [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
+- [x] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
 - [ ] 3.6 Pairing a device by QR; hub health in the owner's screen
 - [ ] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
 - [ ] 3.R Phase 3 review and exit test
@@ -192,7 +192,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 ## Phase 16: Go live (needs the owner's accounts)
 
 - [ ] 16.1 Production hosting in India, domains, secrets
-- [ ] 16.1b Check the hub on real devices (from 3.1): certificate install, `.local` name, app install and camera on Android, iOS and Windows, with a Windows PC as hub. Needs the owner and the devices
+- [ ] 16.1b Check the hub on real devices (from 3.1): certificate install, `.local` name, app install and camera on Android, iOS and Windows, with a Windows PC as hub. From 3.5: install, start on boot, update and restore on Windows, macOS and Linux. Needs the owner and the devices
 - [ ] 16.2 Replace simulators with real services one at a time, each checked end to end
 - [ ] 16.3 WhatsApp number and template approval
 - [ ] 16.4 Licensed drug database connected and validated against known cases
@@ -209,6 +209,10 @@ None.
 
 Newest first, a few lines per package.
 
+- **3.5:** `apps/hub` (D055-D057; RUNBOOK "Installing a hub", "Publishing an update", "Backup and restore"). On macOS arm64 a real release was built, installed with `--no-service`, backed up, updated, rolled back from a broken version, restored and killed outright. `pnpm check` passes; CI has not run it (Linux is new to the release test, which needs several GB of disk).
+  - **Not checked:** start on boot through launchd, systemd or Task Scheduler (needs an administrator; only the files are tested, and `plutil` accepts the plist); anything on Windows or Linux; an update over real HTTPS; installer signing. Added to 16.1b.
+  - 3.6: hub health can read `data/backups/status.json` and `state.json` (the server is not told the latter's path yet); warn when a backup is old or not copied. 3.7: cut power during an update and a backup for real; after a restore test cursors against a real cloud. 8.x: no outgoing jobs during an update trial (D056). 15.4: time a restore of a large clinic. 16.1: **still no way to create a real clinic**; a new hub fills from the cloud or stays empty.
+  - Seen once in a full browser run: iPhone patients spec found 0 of 2 patients after the offline entries were sent (`e2e/offline.ts`); passed on rerun. No web code changed here. 3.7 should look.
 - **3.4:** Device outbox and recent records are in (D054; ARCHITECTURE "Device outbox and recent records"). `pnpm check` and all browser tests pass on macOS; CI has not run it. "Out of reach" was simulated by dropping requests; no real device or Wi-Fi drop.
   - Only patient registration and edits queue. 4.x: queue new write paths the same way; a token for an offline-registered patient needs a device-made patient ID.
   - 3.6: entries of someone who never signs in on that device again stay there with no way to clear them. 3.7: test a tab closed mid-send, two tabs, and storage cleared by the browser (iOS does this to sites not installed; not checked). 15.1: device data is unencrypted (SECURITY "Data kept on devices"). Hindi words need native review.

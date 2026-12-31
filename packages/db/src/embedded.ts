@@ -14,6 +14,8 @@ export interface LocalDatabaseOptions {
   /** Holds the database files, its passwords and its log. Back this up, keep it private. */
   dataDir: string;
   port: number;
+  /** Migrate only this far. Restore uses it to load a backup made by an older version. */
+  schemaVersion?: number;
 }
 
 export interface LocalDatabase {
@@ -141,6 +143,17 @@ async function asAdmin(url: string, work: (client: pg.Client) => Promise<void>):
   }
 }
 
+/** Stops a database left running by a server that was killed. Does nothing if none is. */
+export async function stopLocalDatabase(dataDir: string): Promise<void> {
+  const cluster = join(resolve(dataDir), 'postgres');
+  if (!(await exists(join(cluster, 'postmaster.pid')))) return;
+  const { pg_ctl } = await binaries();
+  await removeStalePidFile(cluster);
+  if ((await run(pg_ctl, ['status', '-D', cluster])) !== 0) return;
+  const code = await run(pg_ctl, ['stop', '-w', '-m', 'fast', '-D', cluster]);
+  if (code !== 0) throw new LocalDatabaseError(`Postgres did not stop (code ${code})`);
+}
+
 /**
  * Starts the Postgres that ships with Clinickel, creating it on first use, and
  * brings its schema up to date. Needs no internet, Docker or installed Postgres.
@@ -182,7 +195,7 @@ export async function startLocalDatabase(options: LocalDatabaseOptions): Promise
       const found = await client.query('select 1 from pg_database where datname = $1', [DATABASE]);
       if (found.rowCount === 0) await client.query(`create database ${DATABASE}`);
     });
-    await migrateDatabase(adminUrl);
+    await migrateDatabase(adminUrl, options.schemaVersion);
     await asAdmin(adminUrl, async (client) => {
       const password = client.escapeLiteral(secret.app);
       await client.query(`alter role ${APP_USER} login password ${password}`);

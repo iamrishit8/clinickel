@@ -9,6 +9,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | Payments            | 7              | pending   | gateway account, KYC                          |
 | SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
 | WhatsApp            | 8              | pending   | business account, number, sender registration |
+| Hub updates         | 3.5            | in place  | a web address for files; a signing key        |
 | Video               | 8              | pending   | provider key                                  |
 | Drug database       | 5              | pending   | licence (e.g. MIMS/CIMS)                      |
 | Labs                | 11             | pending   | partner agreements                            |
@@ -17,6 +18,12 @@ Every outside service has a simulator first. Each adapter records here: simulato
 ## Hub certificates
 
 No account or key: each hub is its own authority (D050). Not replaced by a simulator, but **real devices are stood in for** by browsers on the build computer; see 16.1b in STATUS.md.
+
+## Hub updates
+
+`ReleaseFeed` in `packages/adapters/src/releases`: the latest signed description per platform, and the archive it names. The simulator is a folder (`CLINICKEL_UPDATE_URL=file:///...`); plain HTTP is accepted only from the same computer. **No real feed or publisher key exists.**
+
+Go live (16.1): make the key (`release keygen`, RUNBOOK) and keep the private half offline; host the feed over HTTPS (any static file host, without redirects); build one release per platform on that platform; install hubs with `--update-url` and `--update-key`. Code-signing and notarising the installer for macOS and Windows would need developer accounts and is not done.
 
 ## Cloud (hub to cloud sync)
 

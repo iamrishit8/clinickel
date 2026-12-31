@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseRecoveryCode } from './backup/key.ts';
 import { HUB_KEY_PATTERN } from './sync/key.ts';
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
@@ -18,6 +19,12 @@ const envSchema = z.object({
   // Hub only, both or neither: where to sync and the key the owner registered in the cloud.
   CLINICKEL_CLOUD_URL: z.url({ protocol: /^https?$/ }).optional(),
   CLINICKEL_SYNC_KEY: z.string().regex(HUB_KEY_PATTERN).optional(),
+  // The built staff app. Unset in the repository, where its usual place is known.
+  CLINICKEL_WEB_DIR: z.string().optional(),
+  // Hub only: the recovery code backups are encrypted with. Unset, no backups are made.
+  CLINICKEL_BACKUP_KEY: z.string().optional(),
+  // A second place for each backup, ideally another disk.
+  CLINICKEL_BACKUP_COPY_DIR: z.string().optional(),
   CLINICKEL_SEED_DEMO: z.enum(['true', 'false']).default('false'),
 });
 
@@ -36,6 +43,9 @@ export interface ServerConfig {
   logLevel: z.infer<typeof envSchema>['CLINICKEL_LOG_LEVEL'];
   database: DatabaseConfig;
   seedDemo: boolean;
+  webDir: string | undefined;
+  /** Absent in the cloud, with an external database, and with no key. */
+  backup: { key: Buffer; dataDir: string; copyDir: string | undefined } | undefined;
   /** Absent in the cloud, and on a hub that syncs nowhere. */
   sync: { url: string; key: string; clinicId: string } | undefined;
 }
@@ -81,6 +91,11 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     if (seedDemo) throw new ConfigError(['CLINICKEL_SEED_DEMO']);
   }
 
+  const backupKey = values.CLINICKEL_BACKUP_KEY
+    ? parseRecoveryCode(values.CLINICKEL_BACKUP_KEY)
+    : undefined;
+  if (values.CLINICKEL_BACKUP_KEY && !backupKey) throw new ConfigError(['CLINICKEL_BACKUP_KEY']);
+
   return {
     mode: values.CLINICKEL_MODE,
     host: values.CLINICKEL_HOST,
@@ -97,6 +112,15 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
           port: values.CLINICKEL_DATABASE_PORT,
         },
     seedDemo,
+    webDir: values.CLINICKEL_WEB_DIR,
+    backup:
+      backupKey && !cloud && !url
+        ? {
+            key: backupKey,
+            dataDir: values.CLINICKEL_DATA_DIR,
+            copyDir: values.CLINICKEL_BACKUP_COPY_DIR,
+          }
+        : undefined,
     sync:
       cloudUrl && key
         ? { url: cloudUrl, key, clinicId: HUB_KEY_PATTERN.exec(key)?.[1] ?? '' }
