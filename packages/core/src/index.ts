@@ -32,6 +32,8 @@ export * from './errors.ts';
 export * from './identity/permissions.ts';
 export * from './identity/access.ts';
 export * from './identity/rules.ts';
+export * from './identity/hours.ts';
+export * from './identity/setup.ts';
 export * from './ids.ts';
 export * from './people.ts';
 export * from './permissions.ts';

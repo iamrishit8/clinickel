@@ -3,6 +3,7 @@ import { AppError } from '@clinickel/core';
 import type { SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
+import { MAX_LOGO_URL_LENGTH } from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
@@ -119,7 +120,12 @@ export function createApp({
   );
 
   if (api) {
-    app.use('/api/*', bodyLimit({ maxSize: 16 * 1024 }));
+    // Every write is small but one: a letterhead carries its logo.
+    const small = bodyLimit({ maxSize: 16 * 1024 });
+    const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
+    app.use('/api/*', (c, next) =>
+      (c.req.path === '/api/identity/set-letterhead' ? withLogo : small)(c, next),
+    );
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

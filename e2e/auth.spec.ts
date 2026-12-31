@@ -119,6 +119,27 @@ test('the owner unlocks with an authenticator and can sign a device out', async 
   await page.getByRole('button', { name: 'Check for tampering' }).click();
   await expect(page.getByText(/none altered or missing/)).toBeVisible();
   await look(page, info, 'activity log');
+
+  // Setup saved to the real hub, with a logo, which its limits and security policy must allow.
+  await page.goto('/#/settings');
+  await expect(page.getByText('Setup is complete.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Letterhead' }).click();
+  // One white pixel, padded past the size every other request is held to.
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.getByLabel('Logo').setInputFiles({
+    name: 'logo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.concat([pixel, Buffer.alloc(100_000)]),
+  });
+  await page.getByRole('button', { name: 'Save letterhead' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Letterhead' }).click();
+  const logo = page.getByRole('region', { name: 'How the page will look' }).locator('img');
+  await expect(logo).toHaveJSProperty('naturalWidth', 1);
   await page.getByRole('button', { name: 'Account of Dr. Meera Kulkarni' }).click();
 
   // Its own device only: the other projects share this hub.

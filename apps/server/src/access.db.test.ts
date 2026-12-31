@@ -14,6 +14,7 @@ import * as consentCommands from './consent/commands.ts';
 import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
+import * as setup from './identity/setup.ts';
 import { createLogger } from './logger.ts';
 import * as patientCommands from './patients/commands.ts';
 import * as patientQueries from './patients/queries.ts';
@@ -29,6 +30,10 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'GET /api/identity/clinic': anyStaff,
   'GET /api/identity/staff': ownerOnly,
   'GET /api/identity/devices': ownerOnly,
+  'GET /api/identity/setup': anyStaff,
+  'POST /api/identity/set-opening-hours': ownerOnly,
+  'POST /api/identity/set-doctor-profile': ownerOnly,
+  'POST /api/identity/set-letterhead': ownerOnly,
   'POST /api/identity/rename-clinic': ownerOnly,
   'POST /api/identity/add-branch': ownerOnly,
   'POST /api/identity/update-branch': ownerOnly,
@@ -151,6 +156,7 @@ describe('routes', () => {
   it('are behind a permission from the matrix', () => {
     const reads = {
       ...queries,
+      readSetup: setup.readSetup,
       findPatients: patientQueries.findPatients,
       findExisting: patientQueries.findExisting,
       readPatient: patientQueries.readPatient,
@@ -159,6 +165,9 @@ describe('routes', () => {
     };
     const writes = {
       ...commands,
+      setOpeningHours: setup.setOpeningHours,
+      setDoctorProfile: setup.setDoctorProfile,
+      setLetterhead: setup.setLetterhead,
       ...consentCommands,
       registerPatient: patientCommands.registerPatient,
       updatePatient: patientCommands.updatePatient,

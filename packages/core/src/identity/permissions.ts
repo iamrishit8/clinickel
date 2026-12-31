@@ -14,6 +14,9 @@ export const IDENTITY_PERMISSIONS = {
   updateStaff: ownerOnly('staff.update'),
   /** Includes everyone's phone number. */
   listStaff: ownerOnly('staff.list'),
+  setHours: ownerOnly('hours.set'),
+  setDoctorProfile: ownerOnly('doctor.set_profile'),
+  setLetterhead: ownerOnly('letterhead.set'),
   listDevices: ownerOnly('device.list'),
   /** Signs the device out and stops PINs working on it. */
   revokeDevice: ownerOnly('device.revoke'),

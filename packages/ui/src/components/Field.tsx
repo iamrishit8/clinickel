@@ -72,7 +72,12 @@ export function TextField({ label, hint, error, ...props }: TextFieldProps) {
   return (
     <Field label={label} hint={hint} error={error} required={props.required}>
       {({ className, ...attributes }) => (
-        <input {...props} {...attributes} className={cx(className, 'h-control')} />
+        <input
+          {...props}
+          {...attributes}
+          // A file picker draws its own button, which needs room around it.
+          className={cx(className, props.type === 'file' ? 'py-2' : 'h-control')}
+        />
       )}
     </Field>
   );

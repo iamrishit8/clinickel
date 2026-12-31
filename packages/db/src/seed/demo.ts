@@ -1,5 +1,12 @@
 import { insertMembership } from '../identity.ts';
-import { branches, clinics, patients } from '../schema/index.ts';
+import {
+  branches,
+  clinics,
+  doctorProfiles,
+  letterheads,
+  openingPeriods,
+  patients,
+} from '../schema/index.ts';
 import type { Database } from '../database.ts';
 import { DEMO_HOUSEHOLDS, DEMO_STAFF, demoPhone } from './demo-data.ts';
 import { runSeeds, type Seed } from './framework.ts';
@@ -59,8 +66,43 @@ const demoPatients: Seed = {
   },
 };
 
+/** Morning and evening, Monday to Saturday, as many clinics keep. */
+const demoSetup: Seed = {
+  name: 'demo-setup',
+  async run(tx, { clinicId, id }) {
+    await tx.insert(openingPeriods).values(
+      [1, 2, 3, 4, 5, 6].flatMap((day) =>
+        [
+          ['09:30', '13:00'],
+          ['17:00', '20:30'],
+        ].map(([opens = '', closes = '']) => ({
+          clinicId,
+          branchId: id('branch:1'),
+          day,
+          opens,
+          closes,
+        })),
+      ),
+    );
+    const doctors = DEMO_STAFF.flatMap(([, role], index) =>
+      role === 'owner' || role === 'doctor' ? [index] : [],
+    );
+    await tx.insert(doctorProfiles).values(
+      doctors.map((index) => ({
+        clinicId,
+        membershipId: id(`staff:${index}`),
+        qualifications: 'MBBS',
+        consultationFeePaise: 50_000,
+        followUpFeePaise: 30_000,
+        followUpDays: 7,
+      })),
+    );
+    await tx.insert(letterheads).values({ clinicId, tagline: 'Family medicine for all ages' });
+  },
+};
+
 /** Later phases append their own seeds here (schedules, medicines, bills). */
-export const DEMO_SEEDS: readonly Seed[] = [clinic, staff, demoPatients];
+export const DEMO_SEEDS: readonly Seed[] = [clinic, staff, demoPatients, demoSetup];
 
 export function seedDemoClinic(database: Database): Promise<string[]> {
   return runSeeds(database, DEMO_CLINIC_ID, DEMO_SEEDS);

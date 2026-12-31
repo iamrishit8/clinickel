@@ -30,9 +30,20 @@ The target design is PLAN.md section 2. This file records what exists and must b
 
 `users` is a mobile number that signs in, shared by all clinics. A `membership` is that person in one clinic: name, roles, registration number, branches (all, or those in `membership_branches`) and whether active (D037, D038). `Actor.staffId` is the membership ID and `Actor.roles` its roles.
 
-The commands and queries are in `apps/server/src/identity`; rules and permissions in `core/identity`; input schemas and mobile-number normalisation in `contracts`. Changes to a clinic's people and branches lock the clinic row first, so "one owner and one open branch remain" holds under concurrent requests. `identity/routes.ts` serves them under `/api/identity`, writes requiring an `Idempotency-Key`; screens for the clinic, branches and staff come in 2.7.
+The commands and queries are in `apps/server/src/identity`; rules and permissions in `core/identity`; input schemas and mobile-number normalisation in `contracts`. Changes to a clinic's people and branches lock the clinic row first, so "one owner and one open branch remain" holds under concurrent requests. `identity/routes.ts` serves them under `/api/identity`, writes requiring an `Idempotency-Key`; the screens are in `apps/web/src/setup`.
 
 - **Offline:** all of it works on the hub with no internet. For sync (3.2): a user's ID is local to its database, because hub and cloud can each meet a new number while apart. Send the phone number with a membership and let the receiver call `app.user_id_for_phone`.
+
+## Clinic setup
+
+The owner's Settings screen walks through clinic and branches, opening hours, doctors, fees and letterhead; the Staff screen is the same list of people (D048).
+
+- `opening_periods`: a branch's week, several stretches a day, day 1 being Monday, times as `HH:MM` clinic time. Saved as a whole week. Rules in `core/identity/hours.ts`.
+- `doctor_profiles`: one per doctor's membership: qualifications, consultation and follow-up fee in paise, and the days within which a visit is a follow-up. 4.x and 7.x read these.
+- `letterheads`: one per clinic: tagline, foot and a PNG or JPEG logo kept in the row, so it prints and syncs with no file store. Names, addresses and registration numbers are not copied into it. `apps/web/src/setup/Letterhead.tsx` draws it; 5.7 prints it.
+- Which steps are done is worked out from the records (`setupProgress`), never stored.
+- `GET /api/identity/setup` is for all staff and holds no phone numbers.
+- **Offline:** read from and written to the hub, so it works with no internet. A device that cannot reach the hub saves nothing and says so, keeping what was typed; the same save sent again is made once. Nothing is kept on the device. For 3.3: the latest save wins, for a week of hours, a profile and the letterhead each as a whole.
 
 ## Roles and permissions
 

@@ -8,6 +8,8 @@ import { ActivityLog } from '../activity/ActivityLog.tsx';
 import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
+import { SetupScreen } from '../setup/SetupScreen.tsx';
+import { StaffScreen } from '../setup/StaffScreen.tsx';
 import { useConnection } from './connection.ts';
 import { ConnectionBanner, ConnectionIndicator } from './ConnectionIndicator.tsx';
 import { Sidebar, TabBar } from './Navigation.tsx';
@@ -57,12 +59,23 @@ function LockedScreen({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function Screen({ section, roles }: { section: Section; roles: readonly StaffRole[] }) {
+function Screen({
+  section,
+  roles,
+  staffId,
+}: {
+  section: Section;
+  roles: readonly StaffRole[];
+  staffId: string;
+}) {
   const { t } = useI18n();
   // Kept by the shell, which is made afresh for each person.
   const patientSearch = useRef('');
   const hash = useHash();
   if (section === 'activity') return <ActivityLog />;
+  if (section === 'settings') return <SetupScreen staffId={staffId} />;
+  // Attendance and pay, which the accountant's screen is for, come later.
+  if (section === 'staff' && roles.includes('owner')) return <StaffScreen staffId={staffId} />;
   if (section === 'patients') {
     const patientId = patientFromHash(hash);
     // A new page for each patient, so nothing open about one is left for the next.
@@ -221,7 +234,7 @@ export function AppShell({
             {title}
           </h1>
           {current && open.includes(current) ? (
-            <Screen section={current} roles={usable} />
+            <Screen section={current} roles={usable} staffId={identity.staffId} />
           ) : current ? (
             <LockedScreen onUnlock={() => setAccountOpen(true)} />
           ) : (

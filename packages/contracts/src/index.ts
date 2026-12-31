@@ -10,3 +10,4 @@ export * from './consent.ts';
 export * from './patients.ts';
 export * from './phone.ts';
 export * from './roles.ts';
+export * from './setup.ts';

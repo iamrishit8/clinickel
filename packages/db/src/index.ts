@@ -30,6 +30,7 @@ export {
 export type { Jobs, OutboxJob } from './jobs.ts';
 export * from './consent.ts';
 export * from './patients.ts';
+export * from './setup.ts';
 export { migrateDatabase } from './migrate.ts';
 export {
   appendAudit,

@@ -24,6 +24,9 @@ const DETAILS: Partial<Record<string, Permission>> = {
   branch: IDENTITY_PERMISSIONS.readClinic,
   staff: IDENTITY_PERMISSIONS.listStaff,
   device: IDENTITY_PERMISSIONS.listDevices,
+  opening_hours: IDENTITY_PERMISSIONS.readClinic,
+  doctor_profile: IDENTITY_PERMISSIONS.readClinic,
+  letterhead: IDENTITY_PERMISSIONS.readClinic,
   session: AUDIT_PERMISSIONS.read,
   patient: PATIENT_PERMISSIONS.read,
   consent: CONSENT_PERMISSIONS.read,
@@ -36,6 +39,15 @@ export function canSeeAuditDetails(actor: Actor, entityType: string): boolean {
 }
 
 /** Records about the clinic and its own people. Showing any other kind shows a patient's record. */
-const NOT_ABOUT_PATIENTS = new Set(['clinic', 'branch', 'staff', 'device', 'session']);
+const NOT_ABOUT_PATIENTS = new Set([
+  'clinic',
+  'branch',
+  'staff',
+  'device',
+  'session',
+  'opening_hours',
+  'doctor_profile',
+  'letterhead',
+]);
 
 export const isPatientRecord = (entityType: string) => !NOT_ABOUT_PATIENTS.has(entityType);

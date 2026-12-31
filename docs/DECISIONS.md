@@ -204,3 +204,12 @@ A shared number alone is never a duplicate, because families share one. The give
 - **Not required to register:** care must not wait for a form, so consent is shown as "Not recorded" rather than blocking. Later features that send or share must refuse without it.
 - **Limits to check with a lawyer before real use:** the guardian's identity is not verified (the DPDP Rules ask for verifiable consent, with exemptions for health care), and the notice wording is a draft.
 - **Offline:** decided on the hub. For 3.3: when hub and cloud hold conflicting decisions made apart, a withdrawal should win, since clocks may be wrong.
+
+## D048 Setup is a set of steps over ordinary records, for a clinic that already exists (2026-12-31)
+
+- **Steps:** clinic, hours, doctors, fees, letterhead. Each saves on its own and can be reopened, so there is no half-finished wizard state to lose or sync. Alternative: one form submitted at the end, which loses everything on an outage.
+- **Fees:** per doctor: consultation, follow-up, and the follow-up window. Priced services and GST are 7.1. Money is whole paise.
+- **Hours:** per branch, several periods a day. Holidays and each doctor's own hours are 4.1.
+- **Logo:** in the database as a small data address (up to about 150 KB), because the hub has no file store yet and a letterhead must print offline.
+- **Creating the clinic** is not a screen: `clinic.create` stays with the system, because an open "first run" page on a hub would let whoever reaches it first own the clinic. Packaging (3.5) or go-live (16.1) needs a guarded way to run it.
+- **Offline:** on the hub only; nothing is queued on a device.

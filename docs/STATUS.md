@@ -30,7 +30,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 2.4 Audit log and its viewer: who saw or changed what, with before and after
 - [x] 2.5 Patient registration by phone number, family under one number, duplicate detection and merging
 - [x] 2.6 Consent records: purpose, language, withdrawal, guardians for minors
-- [ ] 2.7 Clinic setup wizard: hours, doctors, fees, letterhead
+- [x] 2.7 Clinic setup wizard: hours, doctors, fees, letterhead
 - [ ] 2.R Phase 2 review and exit test
 
 ## Phase 3: Offline core
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **2.7:** Setup is in (D048; ARCHITECTURE "Clinic setup"; `apps/web/src/setup`, `server/src/identity/setup.ts`). Settings is the wizard, Staff manages people and resets authenticators; devices stay in the account dialog. 3.5/16.1: **there is still no way to create a real clinic**; only the demo seed does. 4.1: build on `opening_periods`; holidays and doctor hours are not done. 5.7: print with `Letterhead.tsx` (no print layout yet). 7.1: consultation fees are in `doctor_profiles`. 2.R: the web bundle is over Vite's 500 kB warning (not checked whether it was before); server errors show one sentence per error code; Hindi words need native review.
 - **2.6:** Consent is in (D047; ARCHITECTURE "Consent", SECURITY "Consent"). 8.x, 11.x, 13.6, 14.2: call `consentOf` (`server/src/consent/standing.ts`) and act only on `given`; 3.3 needs "withdrawal wins". 2.R: the clinic cannot yet edit the wording or print a paper form, and the name in the notice is "this clinic". Wording (English and Hindi) is a draft needing legal and native review; guardians are not verified. The demo clinic has no consent records. Browser tests cannot sign one person in from two specs (30 s gap, 5 codes an hour): `e2e/consent.ts` runs inside the patients test.
 - **2.5:** Patients are in (D045, D046; ARCHITECTURE "Patients"). Anything that stores a `patient_id` must read across `patientGroup` and resolve with `currentPatients`, never move rows on merge. 2.6: guardians and consent hang off a record, so read them across the group too; minors are `ageOn(...) < 18`, and an age-only patient has an estimated date. `apps/server/src/api.ts` now makes a module's routes. 2.R: the duplicate check reads all candidates per request and name search is a plain `ILIKE`; measure at size in 15.2. Still not done: a link from a patient's page to their activity history, and Hindi words need native review.
 - **2.4:** The owner's "Activity log" screen (D044; SECURITY, ARCHITECTURE "Writes, events and jobs"). For each new kind of record: who may see its values in `core/audit.ts`, words in `activity.records` and `activity.fields`, and for each new permission a label in `activity.actions` (a test requires it). 2.5: patient views must be `patient.read` or `patient.search`; give `patient` its own permission in `core/audit.ts`; there is no link yet from a patient's page to their history (filter by `entityId`). Hindi words need native review. Seen, not fixed: at 390 px wide in a desktop browser the header cuts "Clinickel" short. Fixed a flaky PIN assertion in `auth.db.test.ts`.

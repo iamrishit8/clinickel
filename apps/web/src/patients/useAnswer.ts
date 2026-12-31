@@ -1,5 +1,5 @@
 /**
- * One question about patients, answered by the hub and kept only in memory. With the hub out of
+ * One question, answered by the hub and kept only in memory. With the hub out of
  * reach, what is on screen stays and says it is not fresh.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,8 +20,15 @@ const problemOf = (thrown: unknown): Problem => {
   return code === 'forbidden' || code === 'unauthenticated' ? 'refused' : 'failed';
 };
 
-/** Nothing is asked while `body` is undefined. */
-export function useAnswer<Answer>(path: string, body: object | undefined) {
+/**
+ * Nothing is asked while `body` is undefined. `send` must stay the same function between renders;
+ * pass `get` for a read that takes no question.
+ */
+export function useAnswer<Answer>(
+  path: string,
+  body: object | undefined,
+  send: (path: string, body: unknown) => Promise<Answer> = post<Answer>,
+) {
   const question = body && JSON.stringify(body);
   const [state, setState] = useState<State<Answer>>({
     asked: undefined,
@@ -36,7 +43,7 @@ export function useAnswer<Answer>(path: string, body: object | undefined) {
     if (question === undefined) return;
     setState((now) => ({ ...now, problem: undefined }));
     try {
-      const answer = await post<Answer>(path, JSON.parse(question));
+      const answer = await send(path, JSON.parse(question));
       if (mine === latest.current) setState({ asked: question, answer, problem: undefined });
     } catch (thrown) {
       if (mine !== latest.current) return;
@@ -48,7 +55,7 @@ export function useAnswer<Answer>(path: string, body: object | undefined) {
         problem,
       }));
     }
-  }, [path, question]);
+  }, [path, question, send]);
 
   useEffect(() => void ask(), [ask]);
 

@@ -12,6 +12,7 @@ import {
   updateStaff,
 } from './commands.ts';
 import { listDevices, listStaff, readClinic } from './queries.ts';
+import { readSetup, setDoctorProfile, setLetterhead, setOpeningHours } from './setup.ts';
 
 export function identityRoutes(database: Database, auth: Auth) {
   const { routes, read, write } = apiRoutes(database, auth);
@@ -19,6 +20,10 @@ export function identityRoutes(database: Database, auth: Auth) {
   read('/clinic', readClinic);
   read('/staff', listStaff);
   read('/devices', listDevices);
+  read('/setup', readSetup);
+  write('/set-opening-hours', setOpeningHours);
+  write('/set-doctor-profile', setDoctorProfile);
+  write('/set-letterhead', setLetterhead);
   write('/rename-clinic', renameClinic);
   write('/add-branch', addBranch);
   write('/update-branch', updateBranch);
