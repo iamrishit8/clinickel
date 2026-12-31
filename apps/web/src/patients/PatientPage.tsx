@@ -1,5 +1,5 @@
 import { PATIENT_LANGUAGES, type PatientProfile, type PatientSummary } from '@clinickel/contracts';
-import { PATIENT_PERMISSIONS as may, type StaffRole } from '@clinickel/core';
+import { CONSENT_PERMISSIONS, PATIENT_PERMISSIONS as may, type StaffRole } from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, DataView, Dialog, useToast, type DataState } from '@clinickel/ui';
@@ -8,6 +8,7 @@ import { ApiError, post } from '../auth/api.ts';
 import { hrefFor } from '../shell/routes.ts';
 import { allows } from './allows.ts';
 import { summaryLine } from './describe.ts';
+import { ConsentSection } from './ConsentSection.tsx';
 import { CompareDialog, MergeOtherDialog } from './MergeDialog.tsx';
 import { PatientForm } from './PatientForm.tsx';
 import { PatientList } from './PatientList.tsx';
@@ -139,6 +140,15 @@ function Profile({
           />
         )}
       </section>
+
+      {allows(roles, CONSENT_PERMISSIONS.read) && (
+        // Asked again when the age or the records making up this person change.
+        <ConsentSection
+          key={`${patient.id} ${patient.dateOfBirth ?? ''} ${String(merged.length)}`}
+          patient={patient}
+          roles={roles}
+        />
+      )}
 
       {merged.length > 0 && (
         <section className="flex flex-col gap-2">

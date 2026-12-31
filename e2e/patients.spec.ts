@@ -5,13 +5,28 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
+import { consentForAChild } from './consent.ts';
 import { expect, test } from './fixtures.ts';
 
 test.use({ stubSignIn: false });
 
-const PROJECTS: Partial<Record<string, { doctor: string; family: string; phone: string }>> = {
-  'desktop-light': { doctor: '5550000101', family: 'Gokhale', phone: '55500 07001' },
-  'iphone-dark': { doctor: '5550000102', family: 'Sathe', phone: '55500 07002' },
+const PROJECTS: Partial<
+  Record<string, Record<'doctor' | 'family' | 'phone' | 'child' | 'childPhone', string>>
+> = {
+  'desktop-light': {
+    doctor: '5550000101',
+    family: 'Gokhale',
+    phone: '55500 07001',
+    child: 'Ira Kelkar',
+    childPhone: '55500 07101',
+  },
+  'iphone-dark': {
+    doctor: '5550000102',
+    family: 'Sathe',
+    phone: '55500 07002',
+    child: 'Neel Barve',
+    childPhone: '55500 07102',
+  },
 };
 
 /** The dialogs of this screen: a passing notice is a dialog too. */
@@ -60,6 +75,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
   const project = PROJECTS[info.project.name];
   test.skip(!project, 'one desktop and one phone');
   if (!project) return;
+  // Two journeys on one sign-in, with several accessibility scans.
+  test.slow();
   const { doctor, family, phone } = project;
   const [mother, son] = [`Vidya ${family}`, `Tanmay ${family}`];
   const dialog = page.getByRole('dialog', { name: FORMS });
@@ -129,4 +146,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByText('Could not refresh. This was loaded earlier.')).toBeVisible();
   await expect(results.getByRole('link')).toHaveCount(3);
+
+  await page.unroute('**/api/patients/**');
+  const { child, childPhone } = project;
+  await consentForAChild(page, info, look, { child, phone: childPhone });
 });

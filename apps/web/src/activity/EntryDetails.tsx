@@ -18,6 +18,11 @@ function show(t: Messages, names: Record<string, string>, field: string, value: 
   if (field === 'roles') return wordFor(t.roles, text);
   if (field === 'sex') return wordFor(t.patients.sexes, text);
   if (field === 'preferredLanguage') return wordFor(PATIENT_LANGUAGES, text);
+  if (field === 'purpose') return wordFor(t.consent.purposes, text);
+  if (field === 'decision') return wordFor(t.consent.decisions, text);
+  if (field === 'agreedHow') return wordFor(t.consent.methods, text);
+  if (field === 'guardianRelation') return wordFor(t.consent.relations, text);
+  if (field === 'toldIn' || field === 'noticeLanguage') return wordFor(PATIENT_LANGUAGES, text);
   if (field === 'method') return wordFor(words.methods, text);
   if (field === 'branches' && text === 'all') return words.all;
   return names[text] ?? text;

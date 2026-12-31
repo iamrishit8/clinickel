@@ -194,3 +194,13 @@ The second record gets `merged_into_id`; its rows stay where they are, and readi
 ## D046 Duplicates are suggested by rules, and only a person decides (2026-12-31)
 
 A shared number alone is never a duplicate, because families share one. The given name must agree (with common Indian spellings in English letters folded together, initials, and one letter's difference in longer words); a different sex, or birth dates that disagree in more than one part, rule it out. A likely duplicate must be answered before a second record is made, and the server enforces it. With another number, only the exact name and date of birth are mentioned. A patient who knows only their age gets an estimated date of birth, marked as such and compared by year. Known limits: a name in Devanagari does not match the same name in English letters (merge by hand), and brothers with names one letter apart may be mentioned as possibly the same. Rejected: a similarity score, whose threshold nobody at a desk can understand, and phonetic codes made for English names.
+
+## D047 Consent is a ledger per purpose, and only "given" permits anything (2026-12-31)
+
+- **Purposes:** records and treatment; messages; sharing records; news and offers. Separate, so refusing one does not refuse the rest. Video consultation consent is per visit and comes in 8.9.
+- **Ledger:** each agreement and withdrawal is a row that cannot be updated or deleted, and the latest across merged records wins, so a wrong merge undoes cleanly. Rejected: a status column, which loses what was agreed, when and how.
+- **Language and wording:** the language spoken and the wording shown (version and language) are kept separately. Wording exists in English and Hindi; for other languages the screen says there is none and staff explain from the English. Rejected: machine translation of legal wording.
+- **Children:** under 18 a parent or lawful guardian decides; an adult may have only a legal guardian decide. A guardian's consent for a child, or a child's own after a corrected birth date, becomes `renew`. Consent cannot be given with no age recorded; it can always be withdrawn.
+- **Not required to register:** care must not wait for a form, so consent is shown as "Not recorded" rather than blocking. Later features that send or share must refuse without it.
+- **Limits to check with a lawyer before real use:** the guardian's identity is not verified (the DPDP Rules ask for verifiable consent, with exemptions for health care), and the notice wording is a draft.
+- **Offline:** decided on the hub. For 3.3: when hub and cloud hold conflicting decisions made apart, a withdrawal should win, since clocks may be wrong.

@@ -28,7 +28,7 @@ import { detailsOf, findMatches } from './matches.ts';
  * Changes to a clinic's patients happen one at a time, so that two desks cannot both register
  * one person, or merge two records into each other.
  */
-async function holdPatients(tx: TenantTx) {
+export async function holdPatients(tx: TenantTx) {
   if (!(await lockClinic(tx))) throw new AppError('not_found', 'This clinic was not found.');
 }
 
@@ -39,7 +39,7 @@ async function mustFind(tx: TenantTx, patientId: string) {
 }
 
 /** A record still in use. One that was merged away is read through the record it joined. */
-async function mustBeCurrent(tx: TenantTx, patientId: string) {
+export async function mustBeCurrent(tx: TenantTx, patientId: string) {
   const patient = await mustFind(tx, patientId);
   if (patient.mergedIntoId) {
     throw new AppError('conflict', 'That record has been merged into another. Open it again.');

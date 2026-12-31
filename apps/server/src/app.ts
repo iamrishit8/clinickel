@@ -14,6 +14,7 @@ import type { ServerConfig } from './config.ts';
 import { toErrorResponse } from './error-response.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
+import { consentRoutes } from './consent/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
 import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
@@ -121,6 +122,7 @@ export function createApp({
     app.use('/api/*', bodyLimit({ maxSize: 16 * 1024 }));
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
+    app.route('/api/consent', consentRoutes(api.database, api.auth));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
     app.route('/api/audit', auditRoutes(api.database, api.auth));
   }

@@ -10,6 +10,8 @@ import { createAuth } from './auth/service.ts';
 import { totpCode, totpStep } from './auth/totp.ts';
 import { loadConfig } from './config.ts';
 import * as auditQueries from './audit/queries.ts';
+import * as consentCommands from './consent/commands.ts';
+import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import { createLogger } from './logger.ts';
@@ -41,6 +43,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/patients/update': desk,
   'POST /api/patients/merge': ['owner', 'doctor'],
   'POST /api/patients/unmerge': ['owner', 'doctor'],
+  'POST /api/consent/overview': lookUp,
+  'POST /api/consent/record': desk,
+  'POST /api/consent/withdraw': desk,
   'GET /api/audit/entries': ownerOnly,
   'GET /api/audit/check': ownerOnly,
 };
@@ -150,8 +155,16 @@ describe('routes', () => {
       findExisting: patientQueries.findExisting,
       readPatient: patientQueries.readPatient,
       readAudit: auditQueries.readAudit,
+      readConsent: consentQueries.readConsent,
     };
-    const writes = { ...commands, ...patientCommands };
+    const writes = {
+      ...commands,
+      ...consentCommands,
+      registerPatient: patientCommands.registerPatient,
+      updatePatient: patientCommands.updatePatient,
+      mergePatients: patientCommands.mergePatients,
+      unmergePatient: patientCommands.unmergePatient,
+    };
     for (const { permission } of Object.values({ ...writes, ...reads })) {
       expect(ALL_PERMISSIONS).toContain(permission);
     }

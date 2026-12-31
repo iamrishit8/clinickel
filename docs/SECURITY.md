@@ -45,6 +45,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `patient.update`      | yes   | yes    | yes          |            |     |            |        |
 | `patient.merge`       | yes   | yes    |              |            |     |            |        |
 | `patient.unmerge`     | yes   | yes    |              |            |     |            |        |
+| `consent.read`        | yes   | yes    | yes          |            | yes |            |        |
+| `consent.record`      | yes   | yes    | yes          |            |     |            |        |
+| `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
 
@@ -59,6 +62,14 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - Merging is for doctors and owners, because a wrong merge shows one person's history as another's. It can be undone.
 - A search needs 4 digits or a word, and lists 20 at most.
 - Patient records are not stored on devices.
+
+## Consent
+
+- Consent is recorded per purpose: care, messages, sharing records, and news and offers (D047). Records are only added: the application may not update or delete them, and a withdrawal is a new record. Each keeps the language used, the wording version and its language, how the person agreed, who decided and who recorded it.
+- Under 18, a parent or lawful guardian decides; an adult decides alone or through a legal guardian. Consent a guardian gave for a child is not relied on once they turn 18.
+- **Nothing verifies who the guardian is.** Staff type the name and relation they are told. The law's "verifiable consent" for children needs a lawyer's view before real use, as does the wording of each notice.
+- Every look at a patient's consent, and every change, is in the activity log. The guardian's name is personal data kept in the record and the log.
+- Code that sends or shares a patient's details must ask `consentOf` and go ahead only on `given`.
 
 ## Sign-in and devices
 

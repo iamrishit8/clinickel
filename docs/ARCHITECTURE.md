@@ -46,6 +46,12 @@ A `Permission` is one action and the roles that may do it; `execute` and `query`
 
 - **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key. What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; merges made apart on hub and cloud need a rule in 3.3.
 
+## Consent
+
+`apps/server/src/consent` serves `/api/consent`; rules and the versioned wording are in `core/consent`, and the section on a patient's page in `apps/web/src/patients/Consent*.tsx`. `consent_events` is a ledger: the application may only insert and read. What stands is derived on each read from every record in the patient's group (latest decision per purpose): `not_recorded`, `given`, `withdrawn` or `renew`. **Before sending or sharing anything, ask `consentOf` and go ahead only on `given`.** Released wording is never edited; add a version (a test holds the old one).
+
+- **Offline:** works on the hub with no internet. A device that cannot reach the hub records nothing and says so, and resending carries the same idempotency key. Nothing is stored on the device. Decisions made apart on hub and cloud need a rule in 3.3.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.
