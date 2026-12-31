@@ -177,3 +177,12 @@ TOTP (RFC 6238) works with no internet, needs no account and no cost per use. Un
 ## D043 One permission matrix; clinical notes are for doctors only (2026-12-31)
 
 Each module declares its permissions in `core`, `ALL_PERMISSIONS` gathers them, and a test compares the table in SECURITY.md with the code. Routes are tested over HTTP with one person per role, and an unlisted route fails. A package that adds actions adds its permissions then; only the clinical-note pair is declared ahead of its screens, so that the rule is fixed before anything holds notes. The owner does not read clinical notes unless also a doctor: running a clinic is not a reason to read them. Owner screens stay in the navigation before the second factor and show as locked, so an owner can find them and learns what to do. Rejected: roles or permissions that each clinic edits, which no small clinic asked for and every safety test would have to allow for; row-level security by role in the database, which would repeat the rules in SQL for one application that already checks every request.
+
+## D044 The activity log is for the owner, hides what their role may not read, and checks itself on request (2026-12-31)
+
+- **Who:** `audit.read` is the owner's alone, behind the second factor. Recorded values are shown per kind of record (`core/audit.ts`): clinical notes only to an owner who is also a doctor, and a kind nobody has listed to no one. Alternative: show the owner everything, which would undo D043.
+- **Views:** showing a patient's name or values in the log is itself recorded as `audit.read` against that patient. Looking at entries about the clinic and its staff is not recorded.
+- **Views and changes** are told apart by the action's verb: `read`, `list` and `search` look, everything else changes. A test holds queries and commands to it.
+- **Tamper check:** a button, not part of each page, because it rehashes every entry. Until pressed the screen says "not checked", and a pass states what it cannot see (D015).
+- **Refused requests** are not in the audit log: nothing was seen or changed, a locked owner's screens cause them routinely, and anyone signed in could flood the chain. They appear in the server's request log without the person. Revisit in 15.1.
+- **Offline:** read live from the hub, so it works with no internet. Nothing of it is stored on a device. With the hub out of reach, entries already on screen stay, marked as loaded earlier.

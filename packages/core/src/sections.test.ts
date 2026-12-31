@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUDIT_PERMISSIONS } from './audit.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { STAFF_ROLES } from './people.ts';
 import { SECTIONS, sectionsFor } from './sections.ts';
@@ -27,6 +28,12 @@ describe('sectionsFor', () => {
     expect(STAFF_ROLES.filter((role) => sectionsFor([role]).includes('settings'))).toEqual([
       'owner',
     ]);
+  });
+
+  it('offers the activity log to exactly the roles that may read it', () => {
+    expect(STAFF_ROLES.filter((role) => sectionsFor([role]).includes('activity'))).toEqual(
+      AUDIT_PERMISSIONS.read.roles,
+    );
   });
 
   it('offers a person with two roles the screens of both, once each', () => {

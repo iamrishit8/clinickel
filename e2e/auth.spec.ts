@@ -110,6 +110,16 @@ test('the owner unlocks with an authenticator and can sign a device out', async 
   await page.getByRole('button', { name: 'Unlock owner actions' }).click();
   await expect(page.getByText('Owner actions are unlocked.')).toBeVisible();
   await look(page, info, 'devices');
+  await page.keyboard.press('Escape');
+
+  // The real log: what was just done is in it, and the hub finds its chain whole.
+  await page.goto('/#/activity');
+  const entries = page.getByRole('list', { name: 'Entries, newest first' });
+  await expect(entries.getByText('Added an authenticator').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Check for tampering' }).click();
+  await expect(page.getByText(/none altered or missing/)).toBeVisible();
+  await look(page, info, 'activity log');
+  await page.getByRole('button', { name: 'Account of Dr. Meera Kulkarni' }).click();
 
   // Its own device only: the other projects share this hub.
   const own = page.getByRole('listitem').filter({ hasText: 'this computer' });

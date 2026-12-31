@@ -14,6 +14,7 @@ export const SECTIONS = [
   'billing',
   'staff',
   'reports',
+  'activity',
   'settings',
 ] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -36,6 +37,7 @@ const ROLE_SECTIONS: Record<StaffRole, readonly Section[]> = {
     'pharmacy',
     'labs',
     'staff',
+    'activity',
     'settings',
   ],
   doctor: [

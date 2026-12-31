@@ -27,7 +27,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 2.1 Clinics, branches, users, memberships
 - [x] 2.2 Phone OTP, PIN switching, owner second factor, devices
 - [x] 2.3 Roles, permissions, separate access by role
-- [ ] 2.4 Audit log and its viewer: who saw or changed what, with before and after
+- [x] 2.4 Audit log and its viewer: who saw or changed what, with before and after
 - [ ] 2.5 Patient registration by phone number, family under one number, duplicate detection and merging
 - [ ] 2.6 Consent records: purpose, language, withdrawal, guardians for minors
 - [ ] 2.7 Clinic setup wizard: hours, doctors, fees, letterhead
@@ -207,6 +207,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **2.4:** The owner's "Activity log" screen (D044; SECURITY, ARCHITECTURE "Writes, events and jobs"). For each new kind of record: who may see its values in `core/audit.ts`, words in `activity.records` and `activity.fields`, and for each new permission a label in `activity.actions` (a test requires it). 2.5: patient views must be `patient.read` or `patient.search`; give `patient` its own permission in `core/audit.ts`; there is no link yet from a patient's page to their history (filter by `entityId`). Hindi words need native review. Seen, not fixed: at 390 px wide in a desktop browser the header cuts "Clinickel" short. Fixed a flaky PIN assertion in `auth.db.test.ts`.
 - **2.3:** Roles are enforced by one matrix (D043; SECURITY "Roles and permissions"). Add each new permission set to `core/access-matrix.ts` and its table, and each route to `server/src/access.db.test.ts`. Use `CLINICAL_PERMISSIONS` for anything showing clinical notes (5.x), so a non-doctor owner is refused. A locked owner sees owner-only screens as locked; an owner with no other role cannot even read the clinic until unlocked. Not yet: limiting data to a member's branches (nothing is branch-scoped until 4.1). 2.4: refused requests are not audited.
 - **2.2:** Sign-in is in (D040-D042; ARCHITECTURE "Sign-in"; `apps/server/src/auth`, `apps/web/src/auth`). Routes start with `requireSession`; an owner's `Actor` lacks `owner` until the authenticator code. 2.3: `sectionsFor` already takes all roles, and shows owner sections while locked, so screens must handle a refusal. 2.4: sign-in audit entries are listed in SECURITY.md. 2.7: needs a staff screen with "reset authenticator" (route exists), and server errors are still shown as one general sentence. Real SMS does not exist (16.2). Open: a sole owner who loses the authenticator has no self-service recovery; Hindi sign-in words need native review.
 - **2.1:** `users` + `memberships` replace `staff_members`; `Actor` now has `roles` (ARCHITECTURE "Clinics and people", D037-D039). No routes or screens yet. 2.2: add routes for `apps/server/src/identity` and build the `Actor` from an **active** membership; sign-in needs its own `SECURITY DEFINER` function to list a number's memberships before a clinic is chosen (RLS hides them), and must handle one number in several clinics. 2.3: `sectionsFor` takes one role; use the union of the person's roles. 2.5: reuse `mobileNumber` from `contracts`. 2.7: screens for clinic, branches and staff, including adding doctors. 3.2: sync memberships by phone, not user ID. CI passed on `main` for Phase 1.

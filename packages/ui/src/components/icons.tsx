@@ -41,6 +41,7 @@ export const PillIcon = icon(
 export const FlaskIcon = icon(
   'M6 2.5h4M6.5 2.5V6L3 13a.7.7 0 00.6 1h8.8a.7.7 0 00.6-1L9.5 6V2.5M5 10h6',
 );
+export const HistoryIcon = icon('M3 8a5 5 0 105-5 5 5 0 00-4 2M3.5 2.5V5H6M8 5.5V8l2 1.5');
 export const RupeeIcon = icon('M4 3h8M4 6h8M4 3h2a3 3 0 010 6H4l5.5 4.5');
 export const StaffIcon = icon(
   'M6 7a2 2 0 100-4 2 2 0 000 4zM2.5 13a3.5 3 0 017 0M11 7a1.5 1.5 0 100-3M11 10a2.5 2.5 0 012.5 3',

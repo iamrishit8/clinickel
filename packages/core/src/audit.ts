@@ -1,0 +1,38 @@
+/** Who may read the audit log, and how much of each entry. */
+import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
+import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
+import { isAllowed, type Actor, type Permission } from './permissions.ts';
+
+export const AUDIT_PERMISSIONS = {
+  read: { action: 'audit.read', roles: ['owner'] },
+} satisfies Record<string, Permission>;
+
+/** An action ending in one of these showed records. Every other action changed something. */
+export const VIEW_VERBS = ['read', 'list', 'search'] as const;
+
+export const isViewAction = (action: string) =>
+  VIEW_VERBS.some((verb) => action.endsWith(`.${verb}`));
+
+/**
+ * What a reader must be allowed to do to see the values recorded for a kind of record. A module
+ * adds its kinds here. A kind that is not listed has its values hidden from everyone.
+ */
+const DETAILS: Partial<Record<string, Permission>> = {
+  clinic: IDENTITY_PERMISSIONS.readClinic,
+  branch: IDENTITY_PERMISSIONS.readClinic,
+  staff: IDENTITY_PERMISSIONS.listStaff,
+  device: IDENTITY_PERMISSIONS.listDevices,
+  session: AUDIT_PERMISSIONS.read,
+  patient: AUDIT_PERMISSIONS.read,
+  clinical_note: CLINICAL_PERMISSIONS.readNotes,
+};
+
+export function canSeeAuditDetails(actor: Actor, entityType: string): boolean {
+  const needed = Object.hasOwn(DETAILS, entityType) ? DETAILS[entityType] : undefined;
+  return needed !== undefined && isAllowed(actor, needed);
+}
+
+/** Records about the clinic and its own people. Showing any other kind shows a patient's record. */
+const NOT_ABOUT_PATIENTS = new Set(['clinic', 'branch', 'staff', 'device', 'session']);
+
+export const isPatientRecord = (entityType: string) => !NOT_ABOUT_PATIENTS.has(entityType);

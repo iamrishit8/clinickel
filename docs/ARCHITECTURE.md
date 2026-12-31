@@ -55,6 +55,7 @@ A command is a `Permission`, a Zod input schema and a `run` function that return
 - **Idempotency:** same key, actor, action and input returns the first result; anything else is a `conflict`. A failed write releases its key. Keys are kept, not expired, because a device can resend after a long outage.
 - **Outbox:** `pipeline/outbox.ts` runs the handlers for an event's type and marks it done in one transaction. Handlers write only to the database; an outside call gets its own queued job.
 - **Jobs:** pg-boss, schema `pgboss`, installed with the migrations. Job data has IDs only. Failures retry with growing delays (up to 12 times, at most an hour apart), then move to `outbox-dead`. Add new queues in `packages/db/src/jobs.ts`.
+- **Reading the log:** `apps/server/src/audit` and `apps/web/src/activity` (D044). Record the changed record itself as `entityType` and `entityId`, with `before` and `after` as flat objects, so the screen can compare them field by field; add the kind's words to `activity.records` and each new action to `activity.actions` in `packages/i18n`.
 - **Offline:** all of this is inside the local Postgres, so a hub does it with no internet. Unfinished jobs survive a restart and wait up to a year.
 
 ## Boundaries (enforced by lint)

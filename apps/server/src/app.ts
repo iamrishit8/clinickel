@@ -7,6 +7,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import pkg from '../package.json' with { type: 'json' };
+import { auditRoutes } from './audit/routes.ts';
 import { authRoutes } from './auth/routes.ts';
 import type { Auth } from './auth/service.ts';
 import type { ServerConfig } from './config.ts';
@@ -119,6 +120,7 @@ export function createApp({
     app.use('/api/*', bodyLimit({ maxSize: 16 * 1024 }));
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
+    app.route('/api/audit', auditRoutes(api.database, api.auth));
   }
   if (smsInbox) app.get('/api/dev/messages', (c) => c.json(smsInbox.sent()));
 

@@ -7,6 +7,7 @@ export {
   type TenantTx,
 } from './database.ts';
 export * from './access.ts';
+export * from './audit.ts';
 export {
   startLocalDatabase,
   LocalDatabaseError,

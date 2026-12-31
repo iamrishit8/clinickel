@@ -1,3 +1,4 @@
+import { ALL_PERMISSIONS } from '@clinickel/core';
 import { describe, expect, it } from 'vitest';
 import { plural } from './format.ts';
 import { locales, readLocale, saveLocale } from './locales.ts';
@@ -33,6 +34,13 @@ describe('catalogues', () => {
     );
     expect(untranslated).toEqual([]);
   });
+});
+
+it('has words for every action that can be recorded', () => {
+  const actions = ALL_PERMISSIONS.map((permission) => permission.action);
+  expect(actions.filter((action) => !Object.hasOwn(messages.en.activity.actions, action))).toEqual(
+    [],
+  );
 });
 
 describe('readLocale', () => {

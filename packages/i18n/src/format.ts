@@ -10,6 +10,15 @@ export function formatTime(locale: Locale, time: Date) {
   return time.toLocaleTimeString(localeInfo[locale].formats);
 }
 
+/** Date and time as they are at the clinic, whatever the device's time zone is set to. */
+export function formatDateTime(locale: Locale, time: Date) {
+  return time.toLocaleString(localeInfo[locale].formats, {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
 export interface PluralForms {
   one: string;
   other: string;

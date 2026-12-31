@@ -78,6 +78,13 @@
       "when": 1798671948882,
       "tag": "0010_protect-sign-in",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798678324846,
+      "tag": "0011_audit-indexes",
+      "breakpoints": true
     }
   ]
 }

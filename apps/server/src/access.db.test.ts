@@ -1,7 +1,7 @@
 /** Each role, over HTTP, can do exactly what is written here and nothing else. */
 import { createSmsSimulator } from '@clinickel/adapters';
 import type { Identity } from '@clinickel/contracts';
-import { ALL_PERMISSIONS, newId, STAFF_ROLES, type StaffRole } from '@clinickel/core';
+import { ALL_PERMISSIONS, isViewAction, newId, STAFF_ROLES, type StaffRole } from '@clinickel/core';
 import { seedDemoClinic } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { createApp } from './app.ts';
 import { createAuth } from './auth/service.ts';
 import { totpCode, totpStep } from './auth/totp.ts';
 import { loadConfig } from './config.ts';
+import * as auditQueries from './audit/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import { createLogger } from './logger.ts';
@@ -28,6 +29,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/identity/update-staff': ownerOnly,
   'POST /api/identity/revoke-device': ownerOnly,
   'POST /api/identity/reset-second-factor': ownerOnly,
+  'GET /api/audit/entries': ownerOnly,
+  'GET /api/audit/check': ownerOnly,
 };
 
 let test: TestDatabase;
@@ -121,14 +124,24 @@ async function rolesLetThrough(route: string) {
 describe('routes', () => {
   it('are all listed here', () => {
     const served = app.routes
-      .filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/identity/'))
+      // Sign-in has no permission to hold yet, and the message inbox is for development.
+      .filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/'))
+      .filter(({ path }) => !path.startsWith('/api/auth/') && !path.startsWith('/api/dev/'))
       .map(({ method, path }) => `${method} ${path}`);
     expect(served.sort()).toEqual(Object.keys(ROUTES).sort());
   });
 
   it('are behind a permission from the matrix', () => {
-    for (const { permission } of Object.values({ ...commands, ...queries })) {
+    const reads = { ...queries, readAudit: auditQueries.readAudit };
+    for (const { permission } of Object.values({ ...commands, ...reads })) {
       expect(ALL_PERMISSIONS).toContain(permission);
+    }
+    // The log tells looking from changing by the name of the action.
+    for (const { permission } of Object.values(reads)) {
+      expect(isViewAction(permission.action), permission.action).toBe(true);
+    }
+    for (const { permission } of Object.values(commands)) {
+      expect(isViewAction(permission.action), permission.action).toBe(false);
     }
   });
 

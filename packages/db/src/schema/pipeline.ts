@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  index,
   jsonb,
   pgTable,
   primaryKey,
@@ -39,7 +40,12 @@ export const auditLog = pgTable(
     after: jsonb('after_data'),
     requestId: text('request_id'),
   },
-  (table) => [unique('audit_log_clinic_id_seq').on(table.clinicId, table.seq)],
+  (table) => [
+    unique('audit_log_clinic_id_seq').on(table.clinicId, table.seq),
+    index('audit_log_actor').on(table.clinicId, table.actorId, table.seq),
+    index('audit_log_entity').on(table.clinicId, table.entityId, table.seq),
+    index('audit_log_time').on(table.clinicId, table.occurredAt),
+  ],
 );
 
 /** Something that happened, saved with the change and acted on afterwards. */

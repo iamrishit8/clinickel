@@ -4,6 +4,7 @@ import { localeInfo, locales, messages } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, CommandPalette, EmptyState, SearchIcon, type Command } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
+import { ActivityLog } from '../activity/ActivityLog.tsx';
 import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
 import { useConnection } from './connection.ts';
@@ -57,6 +58,7 @@ function LockedScreen({ onUnlock }: { onUnlock: () => void }) {
 
 function Screen({ section }: { section: Section }) {
   const { t } = useI18n();
+  if (section === 'activity') return <ActivityLog />;
   return (
     <EmptyState
       title={t.shell.notBuilt(t.sections[section].label)}

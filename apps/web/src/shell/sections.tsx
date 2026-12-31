@@ -2,6 +2,7 @@ import type { Section } from '@clinickel/core';
 import {
   CalendarIcon,
   FlaskIcon,
+  HistoryIcon,
   HomeIcon,
   MessageIcon,
   NotesIcon,
@@ -30,5 +31,6 @@ export const sectionIcons: Record<Section, ComponentType> = {
   billing: RupeeIcon,
   staff: StaffIcon,
   reports: ReportIcon,
+  activity: HistoryIcon,
   settings: SettingsIcon,
 };

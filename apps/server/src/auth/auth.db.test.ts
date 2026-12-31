@@ -432,13 +432,14 @@ describe('signing a device out remotely', () => {
     await signIn(device, DESK);
     await device.call('/api/auth/set-pin', { pin: '2580' });
     const rows = await test.asOwner<{ action: string; text: string }>(
-      'select action, row_to_json(a)::text as text from audit_log a',
+      // Only what was recorded: hashes, IDs and times can hold any four digits by chance.
+      `select action, concat(before_data, after_data) as text from audit_log`,
     );
     const actions = new Set(rows.map((row) => row.action));
     for (const action of ['session.start', 'session.end', 'pin.set', 'device.register']) {
       expect(actions, action).toContain(action);
     }
-    expect(rows.some((row) => row.text.includes('2580') && row.action === 'pin.set')).toBe(false);
+    expect(rows.filter((row) => row.text.includes('2580'))).toEqual([]);
     expect(await test.database.withTenant(DEMO_CLINIC_ID, findBrokenAuditEntries)).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - The service worker keeps only the app's own files, never an API answer.
 - Not yet: TLS on the hub (3.1), rate limits beyond sign-in codes and PINs.
 - Every write and patient-record view is checked against a `Permission` and audited in the same transaction. The application cannot change or delete audit entries; `findBrokenAuditEntries` detects edits and gaps made by the database owner.
+- The owner reads the log at `GET /api/audit/entries` (50 a page) and asks for the chain check at `/api/audit/check` (D044). No route writes to it. Values are hidden from roles that may not read that kind of record: add each new kind to `core/audit.ts`. Showing a patient's record there is recorded as a view. The app keeps none of it on the device.
 - Job data, visible across clinics in the `pgboss` schema, holds IDs only. Job failures are stored and logged without error messages.
 - Not yet: detecting removal of the newest audit entries, or a rewrite of the whole chain, by the database owner; that needs hashes anchored outside the database (15.6).
 - Secret scan on every commit (`scripts/secret-scan.mjs`).
@@ -29,6 +30,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `clinic.create`       |       |        |              |            |     |            | yes    |
 | `clinic.rename`       | yes   |        |              |            |     |            |        |
 | `clinic.read`         | yes   | yes    | yes          | yes        | yes | yes        |        |
+| `audit.read`          | yes   |        |              |            |     |            |        |
 | `branch.add`          | yes   |        |              |            |     |            |        |
 | `branch.update`       | yes   |        |              |            |     |            |        |
 | `staff.add`           | yes   |        |              |            |     |            |        |
