@@ -22,6 +22,8 @@ export const CORE_MODULES = [
 
 export type CoreModule = (typeof CORE_MODULES)[number];
 
+export * from './access-matrix.ts';
+export * from './encounters/permissions.ts';
 export * from './errors.ts';
 export * from './identity/permissions.ts';
 export * from './identity/access.ts';

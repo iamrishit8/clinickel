@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { STAFF_ROLES } from './people.ts';
 import { SECTIONS, sectionsFor } from './sections.ts';
 
@@ -16,10 +17,10 @@ describe('sectionsFor', () => {
     expect([...reachable].sort()).toEqual([...SECTIONS].sort());
   });
 
-  it('offers clinical notes to doctors only', () => {
-    expect(STAFF_ROLES.filter((role) => sectionsFor([role]).includes('consultations'))).toEqual([
-      'doctor',
-    ]);
+  it('offers consultations to exactly the roles that may read clinical notes', () => {
+    expect(STAFF_ROLES.filter((role) => sectionsFor([role]).includes('consultations'))).toEqual(
+      CLINICAL_PERMISSIONS.readNotes.roles,
+    );
   });
 
   it('keeps settings with the owner', () => {

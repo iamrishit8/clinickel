@@ -51,6 +51,8 @@ export const hi: Messages = {
     account: (name) => `${name} का खाता`,
     ownerLocked: 'मालिक के काम बंद हैं।',
     unlockOwner: 'खोलें',
+    sectionLocked: 'यह पेज बंद है',
+    sectionLockedHelp: 'यह मालिक के लिए है। इसे खोलने के लिए अपने ऑथेंटिकेटर का कोड डालें।',
     searchWithShortcut: 'काम खोजें, Ctrl K',
     notBuilt: (section) => `“${section}” स्क्रीन अभी बनी नहीं है`,
     nothingRecorded: 'इस स्क्रीन पर कुछ भी दर्ज या जाँचा नहीं जाता।',

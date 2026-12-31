@@ -1,0 +1,12 @@
+import type { Permission } from '../permissions.ts';
+
+const doctorOnly = (action: string): Permission => ({ action, roles: ['doctor'] });
+
+/**
+ * Clinical notes: what a doctor writes about a patient. Hidden from every other role, the owner
+ * included, unless that person is also a doctor. Screens that show or change notes use these.
+ */
+export const CLINICAL_PERMISSIONS = {
+  readNotes: doctorOnly('clinical_note.read'),
+  writeNotes: doctorOnly('clinical_note.write'),
+} satisfies Record<string, Permission>;

@@ -127,6 +127,8 @@ export const en = {
     account: (name: string) => `Account of ${name}`,
     ownerLocked: 'Owner actions are locked.',
     unlockOwner: 'Unlock',
+    sectionLocked: 'This screen is locked',
+    sectionLockedHelp: 'It is for the owner. Enter your authenticator code to open it.',
     searchWithShortcut: 'Search actions, Ctrl K',
     notBuilt: (section: string) => `${section} is not built yet`,
     nothingRecorded: 'Nothing is recorded or checked on this screen.',

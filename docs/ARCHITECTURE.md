@@ -34,6 +34,12 @@ The commands and queries are in `apps/server/src/identity`; rules and permission
 
 - **Offline:** all of it works on the hub with no internet. For sync (3.2): a user's ID is local to its database, because hub and cloud can each meet a new number while apart. Send the phone number with a membership and let the receiver call `app.user_id_for_phone`.
 
+## Roles and permissions
+
+A `Permission` is one action and the roles that may do it; `execute` and `query` refuse anyone else. Sets live in `core/<module>/permissions.ts` and are gathered in `core/access-matrix.ts` (the matrix is in SECURITY.md, D043). A new set goes into `ALL_PERMISSIONS`, a new route into `apps/server/src/access.db.test.ts`. The app uses `sectionsFor` and `usableRoles` only to choose what to show.
+
+- **Offline:** the hub decides from its own memberships, with no internet. A device that cannot reach the hub shows the screens of the roles it last heard of, which hold no clinic data; the next request is judged by the current roles.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

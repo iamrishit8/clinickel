@@ -1,5 +1,5 @@
 import type { Identity } from '@clinickel/contracts';
-import { sectionsFor, type Section } from '@clinickel/core';
+import { sectionsFor, usableRoles, type Section } from '@clinickel/core';
 import { localeInfo, locales, messages } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, CommandPalette, EmptyState, SearchIcon, type Command } from '@clinickel/ui';
@@ -43,6 +43,18 @@ function useHeadingFocus(hash: string) {
   return heading;
 }
 
+/** A screen only the owner role gives, before the authenticator code: nothing of it is loaded. */
+function LockedScreen({ onUnlock }: { onUnlock: () => void }) {
+  const { t } = useI18n();
+  return (
+    <EmptyState
+      title={t.shell.sectionLocked}
+      description={t.shell.sectionLockedHelp}
+      action={<Button onClick={onUnlock}>{t.shell.unlockOwner}</Button>}
+    />
+  );
+}
+
 function Screen({ section }: { section: Section }) {
   const { t } = useI18n();
   return (
@@ -71,8 +83,10 @@ export function AppShell({
   usePaletteShortcut(setPaletteOpen);
   const heading = useHeadingFocus(hash);
 
-  // What is shown, not what is allowed: the server refuses owner actions until unlocked.
+  // What is shown, not what is allowed: the server authorises every request on its own.
   const sections = sectionsFor(identity.roles);
+  // Until unlocked, the owner role opens nothing. Its screens stay listed, so they can be found.
+  const open = sectionsFor(usableRoles(identity.roles, !locked));
   const asked = sectionFromHash(hash);
   const current = asked && sections.includes(asked) ? asked : undefined;
   const title = current ? t.sections[current].label : asked ? words.notForRole : words.notFound;
@@ -171,12 +185,15 @@ export function AppShell({
           </header>
           <ConnectionBanner connection={connection} />
           {locked && (
-            <p className="flex items-center justify-between gap-3 border-b border-border px-4 py-1 text-muted">
+            <section
+              aria-label={words.ownerLocked}
+              className="flex items-center justify-between gap-3 border-b border-border px-4 py-1 text-muted"
+            >
               {words.ownerLocked}
               <Button variant="quiet" onClick={() => setAccountOpen(true)}>
                 {words.unlockOwner}
               </Button>
-            </p>
+            </section>
           )}
         </div>
 
@@ -184,8 +201,10 @@ export function AppShell({
           <h1 ref={heading} tabIndex={-1} className="text-title">
             {title}
           </h1>
-          {current ? (
+          {current && open.includes(current) ? (
             <Screen section={current} />
+          ) : current ? (
+            <LockedScreen onUnlock={() => setAccountOpen(true)} />
           ) : (
             <a href={hrefFor('today')} className="underline">
               {words.goToToday}
