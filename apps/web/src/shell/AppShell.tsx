@@ -1,5 +1,5 @@
 import type { Identity } from '@clinickel/contracts';
-import { sectionsFor, usableRoles, type Section } from '@clinickel/core';
+import { sectionsFor, usableRoles, type Section, type StaffRole } from '@clinickel/core';
 import { localeInfo, locales, messages } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, CommandPalette, EmptyState, SearchIcon, type Command } from '@clinickel/ui';
@@ -7,12 +7,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityLog } from '../activity/ActivityLog.tsx';
 import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
+import { PatientsScreen } from '../patients/PatientsScreen.tsx';
 import { useConnection } from './connection.ts';
 import { ConnectionBanner, ConnectionIndicator } from './ConnectionIndicator.tsx';
 import { Sidebar, TabBar } from './Navigation.tsx';
 import { usePreferences } from './preferences.ts';
 import { PreferencesDialog } from './PreferencesDialog.tsx';
-import { hrefFor, sectionFromHash, useHash } from './routes.ts';
+import { hrefFor, patientFromHash, sectionFromHash, useHash } from './routes.ts';
 
 /** Ctrl+K, or Cmd+K on a Mac. Not over another dialog, where leaving would lose typed input. */
 function usePaletteShortcut(setOpen: (next: (open: boolean) => boolean) => void) {
@@ -56,9 +57,24 @@ function LockedScreen({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function Screen({ section }: { section: Section }) {
+function Screen({ section, roles }: { section: Section; roles: readonly StaffRole[] }) {
   const { t } = useI18n();
+  // Kept by the shell, which is made afresh for each person.
+  const patientSearch = useRef('');
+  const hash = useHash();
   if (section === 'activity') return <ActivityLog />;
+  if (section === 'patients') {
+    const patientId = patientFromHash(hash);
+    // A new page for each patient, so nothing open about one is left for the next.
+    return (
+      <PatientsScreen
+        key={patientId ?? 'search'}
+        patientId={patientId}
+        roles={roles}
+        remembered={patientSearch}
+      />
+    );
+  }
   return (
     <EmptyState
       title={t.shell.notBuilt(t.sections[section].label)}
@@ -88,7 +104,8 @@ export function AppShell({
   // What is shown, not what is allowed: the server authorises every request on its own.
   const sections = sectionsFor(identity.roles);
   // Until unlocked, the owner role opens nothing. Its screens stay listed, so they can be found.
-  const open = sectionsFor(usableRoles(identity.roles, !locked));
+  const usable = usableRoles(identity.roles, !locked);
+  const open = sectionsFor(usable);
   const asked = sectionFromHash(hash);
   const current = asked && sections.includes(asked) ? asked : undefined;
   const title = current ? t.sections[current].label : asked ? words.notForRole : words.notFound;
@@ -204,7 +221,7 @@ export function AppShell({
             {title}
           </h1>
           {current && open.includes(current) ? (
-            <Screen section={current} />
+            <Screen section={current} roles={usable} />
           ) : current ? (
             <LockedScreen onUnlock={() => setAccountOpen(true)} />
           ) : (

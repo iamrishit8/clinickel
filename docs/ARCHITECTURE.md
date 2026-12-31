@@ -40,6 +40,12 @@ A `Permission` is one action and the roles that may do it; `execute` and `query`
 
 - **Offline:** the hub decides from its own memberships, with no internet. A device that cannot reach the hub shows the screens of the roles it last heard of, which hold no clinic data; the next request is judged by the current roles.
 
+## Patients
+
+`apps/server/src/patients` serves `/api/patients`; matching and ages are in `core/patients`, the screens in `apps/web/src/patients` (`#/patients` and `#/patients/<id>`). Family means the records sharing a number. A merge only sets `merged_into_id` (D045): **anything that stores a `patient_id` keeps it, and reads a person's records across `patientGroup`**, resolving a given ID with `currentPatients`. Changes lock the clinic row, so two desks cannot register one person twice.
+
+- **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key. What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; merges made apart on hub and cloud need a rule in 3.3.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

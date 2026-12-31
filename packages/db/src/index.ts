@@ -28,6 +28,7 @@ export {
   type NewMembership,
 } from './identity.ts';
 export type { Jobs, OutboxJob } from './jobs.ts';
+export * from './patients.ts';
 export { migrateDatabase } from './migrate.ts';
 export {
   appendAudit,

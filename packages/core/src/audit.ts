@@ -1,6 +1,7 @@
 /** Who may read the audit log, and how much of each entry. */
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
+import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import { isAllowed, type Actor, type Permission } from './permissions.ts';
 
 export const AUDIT_PERMISSIONS = {
@@ -23,7 +24,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   staff: IDENTITY_PERMISSIONS.listStaff,
   device: IDENTITY_PERMISSIONS.listDevices,
   session: AUDIT_PERMISSIONS.read,
-  patient: AUDIT_PERMISSIONS.read,
+  patient: PATIENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
 };
 

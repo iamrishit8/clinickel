@@ -1,4 +1,4 @@
-import type { AuditEntry } from '@clinickel/contracts';
+import { PATIENT_LANGUAGES, type AuditEntry } from '@clinickel/contracts';
 import type { Messages } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Table } from '@clinickel/ui';
@@ -16,6 +16,8 @@ function show(t: Messages, names: Record<string, string>, field: string, value: 
   if (typeof value === 'object') return JSON.stringify(value);
   const text = String(value);
   if (field === 'roles') return wordFor(t.roles, text);
+  if (field === 'sex') return wordFor(t.patients.sexes, text);
+  if (field === 'preferredLanguage') return wordFor(PATIENT_LANGUAGES, text);
   if (field === 'method') return wordFor(words.methods, text);
   if (field === 'branches' && text === 'all') return words.all;
   return names[text] ?? text;

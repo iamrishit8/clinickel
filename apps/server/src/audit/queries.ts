@@ -21,6 +21,13 @@ import { defineQuery } from '../pipeline/command.ts';
 
 export const AUDIT_PAGE_SIZE = 50;
 
+/** The IDs of other patient records that an entry about a patient refers to. */
+function otherPatients(value: unknown): string[] {
+  if (!value || typeof value !== 'object') return [];
+  const { mergedInto, mergedRecord } = value as Record<string, unknown>;
+  return [mergedInto, mergedRecord].filter((id) => typeof id === 'string');
+}
+
 export const readAudit = defineQuery({
   permission: may.read,
   input: auditFilterInput,
@@ -40,10 +47,18 @@ export const readAudit = defineQuery({
         named.name,
       ]),
     );
-    const patients = await patientNames(
-      tx,
-      rows.filter((row) => row.entityType === 'patient').map((row) => row.entityId),
-    );
+    const patientRows = rows.filter((row) => row.entityType === 'patient');
+    // A merge names the other record inside what it recorded.
+    const referred = patientRows
+      .filter((row) => canSeeAuditDetails(actor, row.entityType))
+      .flatMap((row) => [...otherPatients(row.before), ...otherPatients(row.after)]);
+    const patients = await patientNames(tx, [
+      ...new Set([...patientRows.map((row) => row.entityId), ...referred]),
+    ]);
+    for (const { id, name } of patients) {
+      if (!referred.includes(id)) continue;
+      names[id] = name;
+    }
     const subjects = new Map([
       ...Object.entries(names),
       ...(clinic ? [[clinic.id, clinic.name] as const] : []),
@@ -51,6 +66,7 @@ export const readAudit = defineQuery({
     ]);
 
     const viewed = new Map<string, { entityType: string; entityId: string }>();
+    for (const entityId of referred) viewed.set(entityId, { entityType: 'patient', entityId });
     const entries = rows.map((row) => {
       const { seq, actorKind, actorId, action, entityType, entityId } = row;
       const visible = canSeeAuditDetails(actor, entityType);

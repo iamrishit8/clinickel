@@ -186,3 +186,11 @@ Each module declares its permissions in `core`, `ALL_PERMISSIONS` gathers them, 
 - **Tamper check:** a button, not part of each page, because it rehashes every entry. Until pressed the screen says "not checked", and a pass states what it cannot see (D015).
 - **Refused requests** are not in the audit log: nothing was seen or changed, a locked owner's screens cause them routinely, and anyone signed in could flood the chain. They appear in the server's request log without the person. Revisit in 15.1.
 - **Offline:** read live from the hub, so it works with no internet. Nothing of it is stored on a device. With the hub out of reach, entries already on screen stay, marked as loaded earlier.
+
+## D045 A merge links records and moves nothing (2026-12-31)
+
+The second record gets `merged_into_id`; its rows stay where they are, and reading a person means reading every record in the group. So signed records are never rewritten, the audit history stays true, and a wrong merge is undone by clearing one field, including a merge made on top of an earlier one. Nothing is copied into the record kept: staff choose which to keep and edit it. Only doctors and owners merge or separate. Rejected: moving everything to one record and deleting the other, which cannot be undone and would rewrite clinical records.
+
+## D046 Duplicates are suggested by rules, and only a person decides (2026-12-31)
+
+A shared number alone is never a duplicate, because families share one. The given name must agree (with common Indian spellings in English letters folded together, initials, and one letter's difference in longer words); a different sex, or birth dates that disagree in more than one part, rule it out. A likely duplicate must be answered before a second record is made, and the server enforces it. With another number, only the exact name and date of birth are mentioned. A patient who knows only their age gets an estimated date of birth, marked as such and compared by year. Known limits: a name in Devanagari does not match the same name in English letters (merge by hand), and brothers with names one letter apart may be mentioned as possibly the same. Rejected: a similarity score, whose threshold nobody at a desk can understand, and phonetic codes made for English names.

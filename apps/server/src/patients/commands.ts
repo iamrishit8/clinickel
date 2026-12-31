@@ -1,0 +1,147 @@
+/** Changes to patient records. Run them through `execute`. */
+import {
+  mergePatientsInput,
+  patientInput,
+  registerPatientInput,
+  updatePatientInput,
+  type PatientDetails,
+} from '@clinickel/contracts';
+import {
+  AppError,
+  isPlausibleDateOfBirth,
+  newId,
+  PATIENT_PERMISSIONS as may,
+  todayInIndia,
+} from '@clinickel/core';
+import {
+  clearMerge,
+  findPatient,
+  insertPatient,
+  lockClinic,
+  updatePatientRow,
+  type TenantTx,
+} from '@clinickel/db';
+import { defineCommand } from '../pipeline/command.ts';
+import { detailsOf, findMatches } from './matches.ts';
+
+/**
+ * Changes to a clinic's patients happen one at a time, so that two desks cannot both register
+ * one person, or merge two records into each other.
+ */
+async function holdPatients(tx: TenantTx) {
+  if (!(await lockClinic(tx))) throw new AppError('not_found', 'This clinic was not found.');
+}
+
+async function mustFind(tx: TenantTx, patientId: string) {
+  const patient = await findPatient(tx, patientId);
+  if (!patient) throw new AppError('not_found', 'That patient was not found.');
+  return patient;
+}
+
+/** A record still in use. One that was merged away is read through the record it joined. */
+async function mustBeCurrent(tx: TenantTx, patientId: string) {
+  const patient = await mustFind(tx, patientId);
+  if (patient.mergedIntoId) {
+    throw new AppError('conflict', 'That record has been merged into another. Open it again.');
+  }
+  return patient;
+}
+
+function checkDateOfBirth({ dateOfBirth, dateOfBirthEstimated }: PatientDetails) {
+  const wrong = dateOfBirth
+    ? !isPlausibleDateOfBirth(dateOfBirth, todayInIndia(new Date()))
+    : dateOfBirthEstimated;
+  if (wrong) {
+    throw new AppError('validation_failed', 'Check the age or date of birth.', {
+      issues: [{ path: 'dateOfBirth', message: 'Check the age or date of birth.' }],
+    });
+  }
+}
+
+export const registerPatient = defineCommand({
+  permission: may.register,
+  input: registerPatientInput,
+  async run({ tx, actor, input }) {
+    const { notDuplicates, ...details } = input;
+    checkDateOfBirth(details);
+    await holdPatients(tx);
+    const unanswered = (await findMatches(tx, [details])).filter(
+      ({ patient, strength }) => strength === 'likely' && !notDuplicates.includes(patient.id),
+    );
+    if (unanswered.length > 0) {
+      throw new AppError('conflict', 'This patient may already be registered.');
+    }
+    const patientId = newId();
+    await insertPatient(tx, { id: patientId, clinicId: actor.clinicId, ...details });
+    return {
+      result: { patientId },
+      audit: [{ entityType: 'patient', entityId: patientId, after: { ...details } }],
+    };
+  },
+});
+
+export const updatePatient = defineCommand({
+  permission: may.update,
+  input: updatePatientInput,
+  async run({ tx, input }) {
+    const { patientId, ...details } = input;
+    checkDateOfBirth(details);
+    await holdPatients(tx);
+    const before = detailsOf(await mustBeCurrent(tx, patientId));
+    await updatePatientRow(tx, patientId, details);
+    return {
+      result: null,
+      audit: [{ entityType: 'patient', entityId: patientId, before, after: { ...details } }],
+    };
+  },
+});
+
+export const mergePatients = defineCommand({
+  permission: may.merge,
+  input: mergePatientsInput,
+  async run({ tx, input }) {
+    const { keepId, duplicateId } = input;
+    if (keepId === duplicateId) {
+      throw new AppError('bad_request', 'A record cannot be merged into itself.');
+    }
+    await holdPatients(tx);
+    await mustBeCurrent(tx, keepId);
+    await mustBeCurrent(tx, duplicateId);
+    await updatePatientRow(tx, duplicateId, { mergedIntoId: keepId, mergedAt: new Date() });
+    return {
+      result: null,
+      audit: [
+        {
+          entityType: 'patient',
+          entityId: duplicateId,
+          before: { mergedInto: null },
+          after: { mergedInto: keepId },
+        },
+        { entityType: 'patient', entityId: keepId, after: { mergedRecord: duplicateId } },
+      ],
+    };
+  },
+});
+
+export const unmergePatient = defineCommand({
+  permission: may.unmerge,
+  input: patientInput,
+  async run({ tx, input }) {
+    await holdPatients(tx);
+    const { id, mergedIntoId } = await mustFind(tx, input.patientId);
+    if (!mergedIntoId) throw new AppError('conflict', 'That record is not merged.');
+    await clearMerge(tx, id);
+    return {
+      result: null,
+      audit: [
+        {
+          entityType: 'patient',
+          entityId: id,
+          before: { mergedInto: mergedIntoId },
+          after: { mergedInto: null },
+        },
+        { entityType: 'patient', entityId: mergedIntoId, before: { mergedRecord: id } },
+      ],
+    };
+  },
+});

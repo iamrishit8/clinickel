@@ -33,3 +33,6 @@ export * from './ids.ts';
 export * from './people.ts';
 export * from './permissions.ts';
 export * from './sections.ts';
+export * from './patients/age.ts';
+export * from './patients/matching.ts';
+export * from './patients/permissions.ts';

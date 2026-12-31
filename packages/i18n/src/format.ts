@@ -11,6 +11,14 @@ export function formatTime(locale: Locale, time: Date) {
 }
 
 /** Date and time as they are at the clinic, whatever the device's time zone is set to. */
+/** A date with no time, written as `YYYY-MM-DD`: the same day wherever it is read. */
+export function formatDate(locale: Locale, date: string) {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(localeInfo[locale].formats, {
+    timeZone: 'UTC',
+    dateStyle: 'medium',
+  });
+}
+
 export function formatDateTime(locale: Locale, time: Date) {
   return time.toLocaleString(localeInfo[locale].formats, {
     timeZone: 'Asia/Kolkata',

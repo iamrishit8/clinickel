@@ -11,6 +11,8 @@ describe('sectionFromHash', () => {
 
   it('does not guess at an unknown address', () => {
     expect(sectionFromHash('#/nothing')).toBeUndefined();
+    expect(sectionFromHash('#/patients/019b76da-a800-7000-8000-000000000001')).toBe('patients');
+    expect(sectionFromHash('#/patients/nobody')).toBeUndefined();
   });
 });
 

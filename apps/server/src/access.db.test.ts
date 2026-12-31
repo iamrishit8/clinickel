@@ -13,9 +13,14 @@ import * as auditQueries from './audit/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import { createLogger } from './logger.ts';
+import * as patientCommands from './patients/commands.ts';
+import * as patientQueries from './patients/queries.ts';
 
 const anyStaff = STAFF_ROLES;
 const ownerOnly: readonly StaffRole[] = ['owner'];
+
+const desk: readonly StaffRole[] = ['owner', 'doctor', 'receptionist'];
+const lookUp: readonly StaffRole[] = [...desk, 'lab'];
 
 /** Every route behind a permission. A new route fails the first test until it is added. */
 const ROUTES: Record<string, readonly StaffRole[]> = {
@@ -29,6 +34,13 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/identity/update-staff': ownerOnly,
   'POST /api/identity/revoke-device': ownerOnly,
   'POST /api/identity/reset-second-factor': ownerOnly,
+  'POST /api/patients/search': lookUp,
+  'POST /api/patients/existing': lookUp,
+  'POST /api/patients/profile': lookUp,
+  'POST /api/patients/register': desk,
+  'POST /api/patients/update': desk,
+  'POST /api/patients/merge': ['owner', 'doctor'],
+  'POST /api/patients/unmerge': ['owner', 'doctor'],
   'GET /api/audit/entries': ownerOnly,
   'GET /api/audit/check': ownerOnly,
 };
@@ -132,15 +144,22 @@ describe('routes', () => {
   });
 
   it('are behind a permission from the matrix', () => {
-    const reads = { ...queries, readAudit: auditQueries.readAudit };
-    for (const { permission } of Object.values({ ...commands, ...reads })) {
+    const reads = {
+      ...queries,
+      findPatients: patientQueries.findPatients,
+      findExisting: patientQueries.findExisting,
+      readPatient: patientQueries.readPatient,
+      readAudit: auditQueries.readAudit,
+    };
+    const writes = { ...commands, ...patientCommands };
+    for (const { permission } of Object.values({ ...writes, ...reads })) {
       expect(ALL_PERMISSIONS).toContain(permission);
     }
     // The log tells looking from changing by the name of the action.
     for (const { permission } of Object.values(reads)) {
       expect(isViewAction(permission.action), permission.action).toBe(true);
     }
-    for (const { permission } of Object.values(commands)) {
+    for (const { permission } of Object.values(writes)) {
       expect(isViewAction(permission.action), permission.action).toBe(false);
     }
   });

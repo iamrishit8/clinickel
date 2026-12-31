@@ -39,6 +39,12 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `device.list`         | yes   |        |              |            |     |            |        |
 | `device.revoke`       | yes   |        |              |            |     |            |        |
 | `second_factor.reset` | yes   |        |              |            |     |            |        |
+| `patient.search`      | yes   | yes    | yes          |            | yes |            |        |
+| `patient.read`        | yes   | yes    | yes          |            | yes |            |        |
+| `patient.register`    | yes   | yes    | yes          |            |     |            |        |
+| `patient.update`      | yes   | yes    | yes          |            |     |            |        |
+| `patient.merge`       | yes   | yes    |              |            |     |            |        |
+| `patient.unmerge`     | yes   | yes    |              |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
 
@@ -46,6 +52,13 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.
+
+## Patient records
+
+- Every patient shown is recorded: search results, the check before registering, a patient's page with its family and possible duplicates, and the activity log. Queries that carry a name or number are POSTs, so neither sits in an address.
+- Merging is for doctors and owners, because a wrong merge shows one person's history as another's. It can be undone.
+- A search needs 4 digits or a word, and lists 20 at most.
+- Patient records are not stored on devices.
 
 ## Sign-in and devices
 

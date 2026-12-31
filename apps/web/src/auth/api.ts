@@ -34,10 +34,11 @@ async function call<Result>(path: string, init: RequestInit): Promise<Result> {
 
 export const get = <Result>(path: string) => call<Result>(path, {});
 
-export const post = <Result>(path: string, body: unknown) =>
+/** `key` is repeated when the same write is sent again, so that it is made only once. */
+export const post = <Result>(path: string, body: unknown, key: string = newId()) =>
   call<Result>(path, {
     method: 'POST',
-    // The key lets a resent write be recognised. Not `randomUUID`, which plain HTTP lacks.
-    headers: { 'content-type': 'application/json', 'idempotency-key': newId() },
+    // Not `randomUUID`, which plain HTTP lacks.
+    headers: { 'content-type': 'application/json', 'idempotency-key': key },
     body: JSON.stringify(body),
   });
