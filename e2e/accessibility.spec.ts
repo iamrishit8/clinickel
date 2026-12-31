@@ -111,8 +111,8 @@ test.describe('app shell', () => {
   });
 
   test('dialogs and the command palette', async ({ page }, info) => {
-    await page.getByRole('button', { name: 'Display and role' }).click();
-    await check(page, 'display and role');
+    await page.getByRole('button', { name: 'Display' }).click();
+    await check(page, 'display');
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /^Connected/ }).click();
@@ -144,7 +144,7 @@ test.describe('in Hindi', () => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /^जुड़ा है/ })).toBeVisible();
     await check(page, 'today');
-    for (const button of ['दिखावट और भूमिका', /^जुड़ा है/, 'काम खोजें']) {
+    for (const button of ['दिखावट', /^जुड़ा है/, 'काम खोजें']) {
       await page.getByRole('button', { name: button }).click();
       await check(page, String(button));
       await page.keyboard.press('Escape');

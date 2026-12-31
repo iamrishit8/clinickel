@@ -1,16 +1,19 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { patients, users } from './schema/index.ts';
+import { membershipsForPhone } from './access.ts';
+import { memberships, otpChallenges, patients, users } from './schema/index.ts';
+import { demoPhone } from './seed/demo-data.ts';
 import { DEMO_CLINIC_ID, seedDemoClinic } from './seed/demo.ts';
 import { createTestDatabase, type TestDatabase } from './testing.ts';
 
+const DEMO_STAFF_PHONES = [demoPhone(100)] as const;
 const OTHER_CLINIC_ID = '019b76da-a800-7000-8000-000000000002';
 
 /**
  * Tables deliberately shared by all clinics. Holds no clinic or patient data.
- * `users` has a policy of its own, tested below.
+ * `users` and `otp_challenges` have policies of their own, tested below.
  */
-const SHARED_TABLES = ['users'];
+const SHARED_TABLES = ['users', 'otp_challenges'];
 
 let test: TestDatabase;
 
@@ -49,6 +52,8 @@ describe('every table', () => {
                       || ':' || (p.with_check like '%current_clinic_id()%')
                from pg_policies p
                where p.schemaname = n.nspname and p.tablename = c.relname
+                 -- Read only, for signing in; tested below.
+                 and not (p.policyname in ('own_memberships', 'own_clinics') and p.cmd = 'SELECT')
              ) as policies
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where c.relkind in ('r', 'p')
@@ -152,5 +157,41 @@ describe('users, shared by all clinics', () => {
     await rejectsWith(write(sql`insert into users (phone) values ('+915550008888')`), DENIED);
     await rejectsWith(write(sql`update users set phone = '+915550008888'`), DENIED);
     await rejectsWith(write(sql`delete from users`), DENIED);
+  });
+});
+
+describe('signing in, before there is a clinic', () => {
+  const [owner] = DEMO_STAFF_PHONES;
+
+  it('sees only the number being signed in, and only that person’s memberships', async () => {
+    const found = await test.database.withPhone(owner, (tx) => membershipsForPhone(tx, owner));
+    expect(found).toMatchObject([{ clinicId: DEMO_CLINIC_ID, fullName: 'Dr. Meera Kulkarni' }]);
+
+    const seen = await test.database.withPhone(owner, async (tx) => ({
+      users: (await tx.select().from(users)).length,
+      patients: (await tx.select().from(patients)).length,
+      staff: (await tx.select().from(memberships)).length,
+    }));
+    // Without the lookup, which names the user, no membership is visible either.
+    expect(seen).toEqual({ users: 1, patients: 0, staff: 0 });
+  });
+
+  it('cannot read or write another number’s codes', async () => {
+    const row = (phone: string) => ({
+      phone,
+      codeHash: 'x',
+      createdAt: new Date(),
+      expiresAt: new Date(),
+    });
+    await test.database.withPhone(owner, (tx) => tx.insert(otpChallenges).values(row(owner)));
+    const others = await test.database.withPhone('+915550009999', (tx) =>
+      tx.select().from(otpChallenges),
+    );
+    expect(others).toEqual([]);
+    await rejectsWith(
+      test.database.withPhone('+915550009999', (tx) => tx.insert(otpChallenges).values(row(owner))),
+      DENIED,
+    );
+    expect(await test.countAsApplication('otp_challenges')).toBe(0);
   });
 });

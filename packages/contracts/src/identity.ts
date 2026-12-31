@@ -65,3 +65,7 @@ export const updateStaffInput = person.extend({
   branches: branchAccess,
   active: z.boolean(),
 });
+
+export const revokeDeviceInput = z.strictObject({ deviceId: z.uuid() });
+
+export const resetSecondFactorInput = z.strictObject({ staffId: z.uuid() });

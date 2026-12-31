@@ -132,7 +132,7 @@ The server serves `apps/web/dist`. A small worker, filled with the build's file 
 
 ## D033 A role preview stands in for sign-in (2026-12-31)
 
-Until 2.2 the role is picked under "Display and role" and saved on the device. Navigation per role is in `core`, decides only what is shown, and grants nothing: the server authorises every action. Only doctors see consultations. 2.3 may refine the lists.
+Replaced by real sign-in in 2.2 (D040-D042). Until then the role is picked under "Display and role" and saved on the device. Navigation per role is in `core`, decides only what is shown, and grants nothing: the server authorises every action. Only doctors see consultations. 2.3 may refine the lists.
 
 ## D034 The connection indicator reports only what it checked (2026-12-31)
 
@@ -161,3 +161,15 @@ Owners of small clinics usually see patients too, so `roles` is a list and a per
 ## D039 Sign-in comes before identity screens and routes (2026-12-31)
 
 2.1 delivers the tables, rules, input schemas (`contracts`) and audited commands and queries, with no HTTP route and no screen: without a session there is no trustworthy `Actor`. 2.2 adds routes with the session, and the screens for clinic, branches and staff come with the setup wizard (2.7). Nothing is deleted: staff are deactivated and branches closed, because records point to them, and a clinic always keeps one active owner and one open branch.
+
+## D040 Server-side sessions in cookies (2026-12-31)
+
+A session is a row in the clinic's own tables, named by a random token in an `HttpOnly`, `SameSite=Strict` cookie (`<clinic ID>.<secret>`); only the token's hash is stored. Signing out, deactivation and remote sign-out take effect on the next request. It ends after 12 hours unused or 30 days, and a device has one session at a time. The clinic ID in the cookie only chooses where to look; the secret must be found there. Rejected: signed tokens (JWT), which cannot be withdrawn without a list that amounts to a session table.
+
+## D041 A code by text registers a device; a PIN switches people on it (2026-12-31)
+
+A 6-digit code proves a number. It lasts 5 minutes, allows 5 guesses, and a number gets one per 30 seconds and 5 per hour. Only staff numbers are sent one, so the service cannot be used to text strangers, and the answer is the same either way. The browser then holds a device secret, and each person who has proved their number on it can return with a 4 to 6 digit PIN for 90 days, on a hub with the internet down. Five wrong PINs lock it until a new code. A PIN session cannot set a PIN or add an authenticator. Deactivating someone or changing their number removes their PIN access everywhere; signing a device out removes it for everyone there. Rejected: passwords, which shared front-desk computers invite people to share; a PIN that works on any device, which is guessable from anywhere.
+
+## D042 The owner's second factor is an authenticator app (2026-12-31)
+
+TOTP (RFC 6238) works with no internet, needs no account and no cost per use. Until it is entered in a session, and again 12 hours later, the owner role is not in the `Actor`: the person keeps their other roles. It is added only from a session started by a code. Another owner can reset it; nobody can reset their own. Rejected: a second text message, which is the same factor again and needs the internet; passkeys, which need HTTPS that the hub lacks until 3.1 and are worth revisiting then. No recovery codes yet, so a clinic's only owner who loses their authenticator needs the database fixed by hand (RUNBOOK). Revisit before the pilot.

@@ -47,6 +47,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@clinickel/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
       '@clinickel/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -108,6 +111,8 @@ importers:
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)
+
+  packages/adapters: {}
 
   packages/contracts:
     dependencies:

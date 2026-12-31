@@ -54,6 +54,7 @@ const ROLE_SECTIONS: Record<StaffRole, readonly Section[]> = {
   accountant: ['today', 'billing', 'reports', 'staff'],
 };
 
-export function sectionsFor(role: StaffRole): readonly Section[] {
-  return ROLE_SECTIONS[role];
+/** Everything any of the roles offers, in the order of the first role that names it. */
+export function sectionsFor(roles: readonly StaffRole[]): readonly Section[] {
+  return [...new Set(roles.flatMap((role) => ROLE_SECTIONS[role]))];
 }

@@ -4,6 +4,8 @@ import {
   addStaffInput,
   createClinicInput,
   renameClinicInput,
+  resetSecondFactorInput,
+  revokeDeviceInput,
   updateBranchInput,
   updateStaffInput,
 } from '@clinickel/contracts';
@@ -19,11 +21,18 @@ import {
 import {
   branches,
   clinics,
+  deleteSecondFactor,
+  endSessions,
   findClinic,
+  findDeviceById,
+  findMembership,
+  forgetDevicePeople,
+  forgetMemberEverywhere,
   insertMembership,
   listBranches,
   listMemberships,
   lockClinic,
+  updateDevice,
   updateMembership,
   type Membership,
   type TenantTx,
@@ -164,11 +173,53 @@ export const updateStaff = defineCommand({
     checkOwnerRemains(before, after, otherOwners);
 
     await updateMembership(tx, actor.clinicId, after);
+    // Signed out at once, and for good: coming back must take a fresh code by text.
+    if (!after.active || after.phone !== before.phone) {
+      await endSessions(tx, { membershipId: staffId }, new Date());
+      await forgetMemberEverywhere(tx, staffId);
+    }
     return {
       result: null,
       audit: [
         { entityType: 'staff', entityId: staffId, before: { ...before }, after: { ...after } },
       ],
     };
+  },
+});
+
+export const revokeDevice = defineCommand({
+  permission: may.revokeDevice,
+  input: revokeDeviceInput,
+  async run({ tx, input: { deviceId } }) {
+    const device = await findDeviceById(tx, deviceId);
+    if (!device || device.revokedAt) {
+      throw new AppError('not_found', 'That device was not found.');
+    }
+    const at = new Date();
+    await updateDevice(tx, deviceId, { revokedAt: at });
+    await endSessions(tx, { deviceId }, at);
+    await forgetDevicePeople(tx, deviceId);
+    return {
+      result: null,
+      audit: [{ entityType: 'device', entityId: deviceId, before: { name: device.name } }],
+    };
+  },
+});
+
+/** For an owner who has lost their authenticator. They add a new one at their next sign-in. */
+export const resetSecondFactor = defineCommand({
+  permission: may.resetSecondFactor,
+  input: resetSecondFactorInput,
+  async run({ tx, actor, input: { staffId } }) {
+    // Their own would let an unlocked screen swap in someone else's authenticator.
+    if (actor.kind === 'staff' && actor.staffId === staffId) {
+      throw new AppError('forbidden', 'Another owner must reset your authenticator.');
+    }
+    if (!(await findMembership(tx, staffId))) {
+      throw new AppError('not_found', 'That person was not found.');
+    }
+    await deleteSecondFactor(tx, staffId);
+    await endSessions(tx, { membershipId: staffId }, new Date());
+    return { result: null, audit: [{ entityType: 'staff', entityId: staffId }] };
   },
 });

@@ -27,6 +27,14 @@ A hub's data directory holds the database, its passwords and `postgres.log`; cop
 
 Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standard output. Quote the `requestId` from an error to find its log line.
 
+## Signing in
+
+With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner and doctor) to `5550000107`. No message is sent: read the code from `curl localhost:3000/api/dev/messages`. With `pnpm dev:web`, start the hub beside it.
+
+- Locked PIN: the person signs in with a code.
+- Lost or stolen device: an owner opens their account (top right), unlocks owner actions, and chooses "Sign out device". This works on the hub with no internet.
+- Lost authenticator: another owner resets it (`POST /api/identity/reset-second-factor`; a screen comes in 2.7). A clinic's only owner has no self-service recovery: delete their row in `second_factors` as the database owner.
+
 ## Unattended build
 
 - Start: `scripts/autopilot.sh --background`. The Mac must stay powered, open and online.

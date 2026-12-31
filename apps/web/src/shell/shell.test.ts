@@ -16,8 +16,8 @@ describe('sectionFromHash', () => {
 
 describe('densityFor', () => {
   it('follows the role unless a choice was made', () => {
-    expect(densityFor('doctor', 'auto')).toBe('compact');
-    expect(densityFor('receptionist', 'auto')).toBe('comfortable');
-    expect(densityFor('doctor', 'comfortable')).toBe('comfortable');
+    expect(densityFor(['doctor'], 'auto')).toBe('compact');
+    expect(densityFor(['receptionist'], 'auto')).toBe('comfortable');
+    expect(densityFor(['doctor'], 'comfortable')).toBe('comfortable');
   });
 });

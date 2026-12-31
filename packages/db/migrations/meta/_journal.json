@@ -64,6 +64,20 @@
       "when": 1798671692343,
       "tag": "0008_defer-idempotency-clinic",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798671948276,
+      "tag": "0009_sign-in",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798671948882,
+      "tag": "0010_protect-sign-in",
+      "breakpoints": true
     }
   ]
 }

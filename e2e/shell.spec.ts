@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, signInAs, test } from './fixtures.ts';
 
 const phone = (name: string) => /android|iphone/.test(name);
 
@@ -8,12 +8,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function viewAs(page: import('@playwright/test').Page, role: string) {
-  await page.getByRole('button', { name: 'Display and role' }).click();
-  await page.getByLabel('View as').selectOption(role);
-  await page.keyboard.press('Escape');
+  await signInAs(page, [role]);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-test('navigation follows the role, and the choice survives a reload', async ({ page }) => {
+test('navigation follows the signed-in role', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Main' });
   await viewAs(page, 'pharmacist');
   await expect(nav.getByRole('link')).toHaveText(['Today', 'Pharmacy', 'Billing']);
@@ -74,7 +74,7 @@ test('the palette opens by touch and offers only what the role can see', async (
 
 test('the palette does not open over another dialog', async ({ page }, info) => {
   test.skip(phone(info.project.name), 'keyboard');
-  await page.getByRole('button', { name: 'Display and role' }).click();
+  await page.getByRole('button', { name: 'Display' }).click();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('combobox', { name: 'Search actions' })).toBeHidden();
 });

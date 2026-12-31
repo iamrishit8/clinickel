@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createSmsSimulator } from '@clinickel/adapters';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { createAuth } from './auth/service.ts';
 import { ConfigError, loadConfig, type ServerConfig } from './config.ts';
 import { openDatabase } from './database.ts';
 import { createLogger, type Logger } from './logger.ts';
@@ -43,7 +45,12 @@ async function start(): Promise<void> {
   await workOutbox(database, {}, logger);
   const webBuilt = existsSync(join(WEB_DIR, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
+  // The only message service until real accounts exist (16.2).
+  const sms = createSmsSimulator();
   const app = createApp({
+    api: { database, auth: createAuth({ database, sms, logger }) },
+    // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
+    ...(config.seedDemo && { smsInbox: sms }),
     ...(webBuilt && { webDir: WEB_DIR }),
     config,
     logger,

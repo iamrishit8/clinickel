@@ -7,8 +7,15 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | AI reading (Claude) | 6              | pending   | API key                                       |
 | Speech              | 6              | pending   | provider key                                  |
 | Payments            | 7              | pending   | gateway account, KYC                          |
-| WhatsApp, SMS       | 8              | pending   | business account, number, sender registration |
+| SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
+| WhatsApp            | 8              | pending   | business account, number, sender registration |
 | Video               | 8              | pending   | provider key                                  |
 | Drug database       | 5              | pending   | licence (e.g. MIMS/CIMS)                      |
 | Labs                | 11             | pending   | partner agreements                            |
 | ABDM / ABHA         | 14             | pending   | sandbox access, certification                 |
+
+## SMS
+
+`Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
+
+Go live (16.2): choose a provider; in India register the sender ID and message template under TRAI's DLT rules; add a real adapter with its key from the environment; reject when the provider cannot be reached, so the screen says the code was not sent. A hub needs internet for this; PINs and authenticator codes do not.

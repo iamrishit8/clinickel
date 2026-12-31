@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@clinickel/adapters": "workspace:*",
     "@clinickel/contracts": "workspace:*",
     "@clinickel/core": "workspace:*",
     "@clinickel/db": "workspace:*",

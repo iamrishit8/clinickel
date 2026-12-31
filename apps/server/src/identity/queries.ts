@@ -1,6 +1,6 @@
 /** What can be read about a clinic and its people. Run them through `query`. */
 import { AppError, IDENTITY_PERMISSIONS as may } from '@clinickel/core';
-import { findClinic, listBranches, listMemberships } from '@clinickel/db';
+import { findClinic, listBranches, listDeviceRows, listMemberships } from '@clinickel/db';
 import { z } from 'zod';
 import { defineQuery } from '../pipeline/command.ts';
 
@@ -39,5 +39,21 @@ export const listStaff = defineQuery({
   input: nothing,
   async run({ tx }) {
     return { result: await listMemberships(tx), viewed: [] };
+  },
+});
+
+export const listDevices = defineQuery({
+  permission: may.listDevices,
+  input: nothing,
+  async run({ tx }) {
+    const rows = await listDeviceRows(tx);
+    return {
+      result: rows.map(({ id, name, lastSeenAt }) => ({
+        id,
+        name,
+        lastSeenAt: lastSeenAt.toISOString(),
+      })),
+      viewed: [],
+    };
   },
 });

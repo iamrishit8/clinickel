@@ -1,5 +1,5 @@
 /** Choices saved on this device, so they apply with no network. */
-import { STAFF_ROLES, type StaffRole } from '@clinickel/core';
+import type { StaffRole } from '@clinickel/core';
 import {
   applyThemePreference,
   readThemePreference,
@@ -12,12 +12,11 @@ export const densityPreferences = ['auto', 'comfortable', 'compact'] as const;
 export type DensityPreference = (typeof densityPreferences)[number];
 
 const DENSITY_KEY = 'clinickel.density';
-const ROLE_KEY = 'clinickel.preview-role';
 
-/** Compact for the doctor and pharmacy, comfortable for everyone else, unless chosen. */
-export function densityFor(role: StaffRole, preference: DensityPreference) {
+/** Compact for doctors and pharmacy, comfortable for everyone else, unless chosen. */
+export function densityFor(roles: readonly StaffRole[], preference: DensityPreference) {
   if (preference !== 'auto') return preference;
-  return role === 'doctor' || role === 'pharmacist' ? 'compact' : 'comfortable';
+  return roles.includes('doctor') || roles.includes('pharmacist') ? 'compact' : 'comfortable';
 }
 
 /** A saved value that is not one of `allowed`, or storage that refuses, gives the first. */
@@ -38,23 +37,29 @@ function saveChoice(key: string, value: string) {
   }
 }
 
-export function usePreferences() {
+/**
+ * The theme belongs to the device, so that the sign-in screen has it. Spacing belongs to the
+ * person, who may share the device.
+ */
+export function usePreferences(userId: string, roles: readonly StaffRole[]) {
+  const densityKey = `${DENSITY_KEY}.${userId}`;
   const [theme, setTheme] = useState<ThemePreference>(() =>
     readThemePreference(() => localStorage),
   );
-  const [density, setDensity] = useState(() => readChoice(DENSITY_KEY, densityPreferences));
-  // Stands in for the signed-in user's role until sign-in exists (2.2).
-  const [role, setRole] = useState(() => readChoice(ROLE_KEY, STAFF_ROLES));
+  const [density, setDensity] = useState(() => readChoice(densityKey, densityPreferences));
+  const applied = densityFor(roles, density);
 
   // On <html>, so that dialogs, menus and toasts share it.
   useEffect(() => {
-    document.documentElement.dataset.density = densityFor(role, density);
-  }, [role, density]);
+    document.documentElement.dataset.density = applied;
+    return () => {
+      delete document.documentElement.dataset.density;
+    };
+  }, [applied]);
 
   return {
     theme,
     density,
-    role,
     chooseTheme(next: ThemePreference) {
       setTheme(next);
       applyThemePreference(document.documentElement, next);
@@ -62,11 +67,7 @@ export function usePreferences() {
     },
     chooseDensity(next: DensityPreference) {
       setDensity(next);
-      saveChoice(DENSITY_KEY, next);
-    },
-    chooseRole(next: StaffRole) {
-      setRole(next);
-      saveChoice(ROLE_KEY, next);
+      saveChoice(densityKey, next);
     },
   };
 }

@@ -6,5 +6,5 @@ import { serviceWorker } from './service-worker-plugin.ts';
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
   // In development the hub runs separately (`pnpm dev`).
-  server: { proxy: { '/health': 'http://127.0.0.1:3000' } },
+  server: { proxy: { '/health': 'http://127.0.0.1:3000', '/api': 'http://127.0.0.1:3000' } },
 });

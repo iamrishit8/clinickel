@@ -21,6 +21,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - It first builds `apps/web`, which the hub then serves, as in a clinic. The component gallery is at `/#/gallery`.
 - Offline reload through the service worker runs in Chromium only; Playwright cannot do it in WebKit. The WebKit project blocks service workers, because on Linux a page's requests cannot be intercepted once one has taken over.
 - Projects: desktop light, desktop dark, Android light, iPhone dark (WebKit).
+- Most tests are handed a signed-in owner by stubbing `/api/auth/session` (`signInAs`). `auth.spec.ts` turns that off and signs in for real; codes are limited per number, so each project uses its own staff member.
 - Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
 - Offline fault cases arrive in 3.7.
 

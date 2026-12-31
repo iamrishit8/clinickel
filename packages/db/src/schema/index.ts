@@ -1,3 +1,12 @@
+export {
+  devicePeople,
+  devices,
+  otpChallenges,
+  pins,
+  secondFactors,
+  SESSION_METHODS,
+  sessions,
+} from './access.ts';
 export { branches, clinics } from './clinic.ts';
 export { membershipBranches, memberships, users } from './identity.ts';
 export { patients } from './people.ts';

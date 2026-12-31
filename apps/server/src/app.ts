@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@clinickel/core';
+import type { SmsSimulator } from '@clinickel/adapters';
+import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import pkg from '../package.json' with { type: 'json' };
+import { authRoutes } from './auth/routes.ts';
+import type { Auth } from './auth/service.ts';
 import type { ServerConfig } from './config.ts';
 import { toErrorResponse } from './error-response.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
+import { identityRoutes } from './identity/routes.ts';
 import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
 import { describeError } from './redact.ts';
@@ -20,6 +26,10 @@ export interface AppOptions {
   healthTimeoutMs?: number;
   /** The built staff app, served to clinic devices. */
   webDir?: string;
+  /** Sign-in and the API behind it. Absent only in tests of the server itself. */
+  api?: { database: Database; auth: Auth };
+  /** For development with invented people only: shows the messages the simulator holds. */
+  smsInbox?: SmsSimulator;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -40,6 +50,8 @@ export function createApp({
   healthChecks = [],
   healthTimeoutMs = 2000,
   webDir,
+  api,
+  smsInbox,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -102,6 +114,13 @@ export function createApp({
       timeoutMs: healthTimeoutMs,
     }),
   );
+
+  if (api) {
+    app.use('/api/*', bodyLimit({ maxSize: 16 * 1024 }));
+    app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
+    app.route('/api/identity', identityRoutes(api.database, api.auth));
+  }
+  if (smsInbox) app.get('/api/dev/messages', (c) => c.json(smsInbox.sent()));
 
   if (webDir) app.use('*', webFiles(webDir));
 

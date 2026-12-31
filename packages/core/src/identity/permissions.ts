@@ -14,4 +14,8 @@ export const IDENTITY_PERMISSIONS = {
   updateStaff: ownerOnly('staff.update'),
   /** Includes everyone's phone number. */
   listStaff: ownerOnly('staff.list'),
+  listDevices: ownerOnly('device.list'),
+  /** Signs the device out and stops PINs working on it. */
+  revokeDevice: ownerOnly('device.revoke'),
+  resetSecondFactor: ownerOnly('second_factor.reset'),
 } satisfies Record<string, Permission>;

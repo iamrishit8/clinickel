@@ -11,6 +11,7 @@ The target design is PLAN.md section 2. This file records what exists and must b
 | `apps/web`           | Staff app: the shell (navigation, palette, connection) and the component gallery                             |
 | `packages/ui`        | Design system: tokens, themes, typography, fonts, components and charts                                      |
 | `packages/i18n`      | Interface text in English and Hindi, language choice, number and time formats; React provider at `/react`    |
+| `packages/adapters`  | Outside services, each with a simulator: SMS so far                                                          |
 | `packages/contracts` | Shared API types and input schemas                                                                           |
 | `packages/db`        | Schema, migrations, tenant policies, embedded Postgres, seeds, job queue                                     |
 | `scripts/autopilot`  | Build runner: `status` (progress file), `limits` (session outcome), `session` (spawns the CLI), `run` (loop) |
@@ -29,9 +30,15 @@ The target design is PLAN.md section 2. This file records what exists and must b
 
 `users` is a mobile number that signs in, shared by all clinics. A `membership` is that person in one clinic: name, roles, registration number, branches (all, or those in `membership_branches`) and whether active (D037, D038). `Actor.staffId` is the membership ID and `Actor.roles` its roles.
 
-The commands and queries are in `apps/server/src/identity`; rules and permissions in `core/identity`; input schemas and mobile-number normalisation in `contracts`. Changes to a clinic's people and branches lock the clinic row first, so "one owner and one open branch remain" holds under concurrent requests. No route or screen calls them yet (D039).
+The commands and queries are in `apps/server/src/identity`; rules and permissions in `core/identity`; input schemas and mobile-number normalisation in `contracts`. Changes to a clinic's people and branches lock the clinic row first, so "one owner and one open branch remain" holds under concurrent requests. `identity/routes.ts` serves them under `/api/identity`, writes requiring an `Idempotency-Key`; screens for the clinic, branches and staff come in 2.7.
 
 - **Offline:** all of it works on the hub with no internet. For sync (3.2): a user's ID is local to its database, because hub and cloud can each meet a new number while apart. Send the phone number with a membership and let the receiver call `app.user_id_for_phone`.
+
+## Sign-in
+
+`apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.
+
+Tables: `devices`, `device_people`, `sessions`, `pins`, `second_factors` (all per clinic) and `otp_challenges` (per number, read through `withPhone`).
 
 ## Writes, events and jobs
 
@@ -51,7 +58,7 @@ A command is a `Permission`, a Zod input schema and a `run` function that return
 
 ## Data model and sync
 
-Tables: `clinics`, `branches`, `users`, `memberships`, `membership_branches`, `patients`, `seed_runs`, `audit_log`, `outbox_events`, `idempotency_keys`. Later phases extend them. Sync is added in phase 3.
+Tables: `clinics`, `branches`, `users`, `memberships`, `membership_branches`, `patients`, the sign-in tables above, `seed_runs`, `audit_log`, `outbox_events`, `idempotency_keys`. Later phases extend them. Sync is added in phase 3.
 
 - All data access goes through `Database.withTenant(clinicId, work)`. There is no unscoped query handle.
 - IDs are UUIDv7: `newId()` in `core` on devices, `uuidv7()` as the database default.

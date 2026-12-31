@@ -95,6 +95,7 @@ Every word a person reads comes from `packages/i18n`: `useI18n()` gives `t` (the
 
 - Sidebar from the `md` width up; below it a bottom tab bar with four sections and "More".
 - Ctrl/Cmd+K opens the palette, except over another dialog. A screen adds its actions to the palette's list.
+- The account button, top right, holds the PIN, the owner's lock, the clinic's devices, switching person and signing out. While owner actions are locked a line under the header says so.
 - The header always shows the connection; a fault or loss also shows a banner on every screen.
 - Spacing is compact for doctor and pharmacist unless the user chooses.
 

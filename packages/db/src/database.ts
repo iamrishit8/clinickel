@@ -15,6 +15,12 @@ export interface Database {
    * session, never straight from a request.
    */
   withTenant<T>(clinicId: string, work: (tx: TenantTx) => Promise<T>): Promise<T>;
+  /**
+   * For signing in, before there is a clinic: sees the codes of this number and
+   * who it is, and no clinic's data. The number is not proved yet, so nothing
+   * learnt here may be returned until it is.
+   */
+  withPhone<T>(phone: string, work: (tx: TenantTx) => Promise<T>): Promise<T>;
   /** Background work, queued from inside a tenant transaction. */
   jobs: Jobs;
   ping(): Promise<void>;
@@ -22,14 +28,17 @@ export interface Database {
 }
 
 export function tenantDatabase(db: Db, jobs: Jobs, close: () => Promise<void>): Database {
+  /** A transaction that sees the rows the policies give to this one setting. */
+  const scoped = <T>(setting: string, value: string, work: (tx: TenantTx) => Promise<T>) =>
+    db.transaction(async (tx) => {
+      // Local to the transaction, so it cannot leak to the next user of the connection.
+      await tx.execute(sql`select set_config(${setting}, ${value}, true)`);
+      return work(tx);
+    });
   return {
     jobs,
-    withTenant: (clinicId, work) =>
-      db.transaction(async (tx) => {
-        // Local to the transaction, so it cannot leak to the next user of the connection.
-        await tx.execute(sql`select set_config('app.clinic_id', ${clinicId}, true)`);
-        return work(tx);
-      }),
+    withTenant: (clinicId, work) => scoped('app.clinic_id', clinicId, work),
+    withPhone: (phone, work) => scoped('app.sign_in_phone', phone, work),
     ping: async () => {
       await db.execute(sql`select 1`);
     },

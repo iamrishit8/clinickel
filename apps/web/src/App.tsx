@@ -1,9 +1,20 @@
 import { lazy, Suspense } from 'react';
+import { useSession } from './auth/session.ts';
+import { SignIn } from './auth/SignIn.tsx';
 import { AppShell } from './shell/AppShell.tsx';
 import { useHash } from './shell/routes.ts';
 
 // Its own file, so a clinic's screens do not carry it. The service worker still keeps it.
 const Gallery = lazy(() => import('./gallery/Gallery.tsx'));
+
+function Staff() {
+  const { identity, loading, people, reachable, controls } = useSession();
+  if (identity) {
+    // A fresh shell for each person, so nothing one had open is left for the next.
+    return <AppShell key={identity.staffId} identity={identity} controls={controls} />;
+  }
+  return loading ? null : <SignIn people={people} reachable={reachable} controls={controls} />;
+}
 
 export function App() {
   return useHash() === '#/gallery' ? (
@@ -11,6 +22,6 @@ export function App() {
       <Gallery />
     </Suspense>
   ) : (
-    <AppShell />
+    <Staff />
   );
 }

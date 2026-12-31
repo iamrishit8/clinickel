@@ -47,5 +47,6 @@ export const StaffIcon = icon(
 );
 export const ReportIcon = icon('M3 13.5V8M8 13.5V3M13 13.5V6');
 export const SettingsIcon = icon('M3 4.5h6M12 4.5h1M3 11.5h1M7 11.5h6M10.5 3v3M5.5 10v3');
+export const PersonIcon = icon('M8 8a3 3 0 100-6 3 3 0 000 6zM2.5 14a5.5 5.5 0 0111 0');
 export const MoreIcon = icon('M3.5 8h.01M8 8h.01M12.5 8h.01');
 export const SearchIcon = icon('M7 11.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM10.5 10.5l3 3');

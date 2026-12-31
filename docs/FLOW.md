@@ -2,6 +2,24 @@
 
 Journeys and state diagrams are added by the phase that builds them.
 
+## Signing in
+
+```mermaid
+flowchart TD
+  A[Sign-in screen] -->|mobile number| B[Code by text]
+  B -->|more than one clinic| C[Choose clinic] --> D
+  B -->|correct| D[Signed in, device remembered]
+  A -->|used this device before| E[Own PIN] --> D
+  E -->|5 wrong tries| B
+  D -->|owner| F{Authenticator entered?}
+  F -->|no| G[Other roles only] -->|code from app| H[Owner actions unlocked]
+  F -->|yes| H
+  D -->|switch person| A
+  D -->|idle 12 h, signed out remotely or deactivated| A
+```
+
+With the hub out of reach the app goes on showing who was signed in, and signing out takes effect at once and is sent when the hub returns. With the internet down but the hub up, PINs and authenticator codes work; a new code by text does not.
+
 ## Build loop
 
 ```mermaid

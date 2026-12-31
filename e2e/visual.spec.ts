@@ -69,7 +69,7 @@ test.describe('in Hindi', () => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect.soft(page).toHaveScreenshot('shell-hi.png');
 
-    await page.getByRole('button', { name: 'दिखावट और भूमिका' }).click();
+    await page.getByRole('button', { name: 'दिखावट' }).click();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect.soft(page).toHaveScreenshot('preferences-hi.png');
   });

@@ -1,14 +1,6 @@
-import { STAFF_ROLES } from '@clinickel/core';
 import { isLocale, localeInfo, locales } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
-import {
-  Button,
-  Dialog,
-  RadioGroup,
-  SelectField,
-  SettingsIcon,
-  themePreferences,
-} from '@clinickel/ui';
+import { Button, Dialog, RadioGroup, SettingsIcon, themePreferences } from '@clinickel/ui';
 import { densityPreferences, type Preferences } from './preferences.ts';
 
 /** How this device shows the app. */
@@ -31,16 +23,6 @@ export function PreferencesDialog({ preferences }: { preferences: Preferences })
         onChange={(value) => {
           if (isLocale(value)) setLocale(value);
         }}
-      />
-      <SelectField
-        label={words.viewAs}
-        hint={words.viewAsHint}
-        value={preferences.role}
-        onChange={(event) => {
-          const role = STAFF_ROLES.find((value) => value === event.target.value);
-          if (role) preferences.chooseRole(role);
-        }}
-        options={STAFF_ROLES.map((value) => ({ value, label: t.roles[value] }))}
       />
       <RadioGroup
         legend={words.theme}

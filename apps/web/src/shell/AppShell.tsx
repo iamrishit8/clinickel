@@ -1,8 +1,11 @@
+import type { Identity } from '@clinickel/contracts';
 import { sectionsFor, type Section } from '@clinickel/core';
 import { localeInfo, locales, messages } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, CommandPalette, EmptyState, SearchIcon, type Command } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
+import { AccountDialog } from '../auth/AccountDialog.tsx';
+import type { SessionControls } from '../auth/session.ts';
 import { useConnection } from './connection.ts';
 import { ConnectionBanner, ConnectionIndicator } from './ConnectionIndicator.tsx';
 import { Sidebar, TabBar } from './Navigation.tsx';
@@ -50,17 +53,26 @@ function Screen({ section }: { section: Section }) {
   );
 }
 
-export function AppShell() {
+export function AppShell({
+  identity,
+  controls,
+}: {
+  identity: Identity;
+  controls: SessionControls;
+}) {
   const { locale, t, setLocale } = useI18n();
   const words = t.shell;
-  const preferences = usePreferences();
+  const preferences = usePreferences(identity.staffId, identity.roles);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const locked = identity.secondFactor !== 'done' && identity.secondFactor !== 'not_needed';
   const { connection, checkedAt, check } = useConnection();
   const hash = useHash();
   const [paletteOpen, setPaletteOpen] = useState(false);
   usePaletteShortcut(setPaletteOpen);
   const heading = useHeadingFocus(hash);
 
-  const sections = sectionsFor(preferences.role);
+  // What is shown, not what is allowed: the server refuses owner actions until unlocked.
+  const sections = sectionsFor(identity.roles);
   const asked = sectionFromHash(hash);
   const current = asked && sections.includes(asked) ? asked : undefined;
   const title = current ? t.sections[current].label : asked ? words.notForRole : words.notFound;
@@ -126,10 +138,12 @@ export function AppShell() {
 
       <div className="min-w-0">
         <div className="sticky top-0 z-30 bg-surface pt-[env(safe-area-inset-top)] print:hidden">
-          <header className="flex items-center gap-1 border-b border-border px-2 py-2 sm:gap-2 sm:px-4">
-            <p className="mr-auto min-w-0 truncate px-2 text-muted">
+          <header className="flex items-center border-b border-border px-2 py-2 sm:gap-2 sm:px-4">
+            <p className="mr-auto min-w-0 truncate text-muted sm:px-2">
               <span className="text-heading text-ink md:hidden">Clinickel</span>
-              <span className="hidden md:inline">{words.viewingAs(t.roles[preferences.role])}</span>
+              <span className="hidden md:inline">
+                {identity.fullName} · {identity.roles.map((role) => t.roles[role]).join(', ')}
+              </span>
             </p>
             <Button
               variant="quiet"
@@ -148,8 +162,22 @@ export function AppShell() {
               onCheck={() => void check()}
             />
             <PreferencesDialog preferences={preferences} />
+            <AccountDialog
+              identity={identity}
+              controls={controls}
+              open={accountOpen}
+              onOpenChange={setAccountOpen}
+            />
           </header>
           <ConnectionBanner connection={connection} />
+          {locked && (
+            <p className="flex items-center justify-between gap-3 border-b border-border px-4 py-1 text-muted">
+              {words.ownerLocked}
+              <Button variant="quiet" onClick={() => setAccountOpen(true)}>
+                {words.unlockOwner}
+              </Button>
+            </p>
+          )}
         </div>
 
         <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4 pb-24 sm:px-8 sm:pt-8 md:pb-8">
