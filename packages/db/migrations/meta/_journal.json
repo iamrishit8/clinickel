@@ -134,6 +134,13 @@
       "when": 1798682437423,
       "tag": "0018_protect-and-record-sync",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798683276535,
+      "tag": "0019_audit-origins",
+      "breakpoints": true
     }
   ]
 }

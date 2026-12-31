@@ -1,5 +1,5 @@
 /** Reading the audit log. All run inside a tenant transaction. */
-import { and, count, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import { auditLog, patients } from './schema/index.ts';
 
@@ -14,21 +14,29 @@ export interface AuditSearch {
   /** Days as `YYYY-MM-DD` in India, both included. */
   from?: string | undefined;
   to?: string | undefined;
-  before?: number | undefined;
+  /** The ID of an entry: only those before it in this order. */
+  before?: string | undefined;
 }
 
 /** The moment a day begins in India, `later` days on. */
 const dayStart = (day: string, later = 0) =>
   sql`((${day}::date + ${later}::int)::timestamp at time zone 'Asia/Kolkata')`;
 
-/** Newest first. */
+/**
+ * Newest first, by when it happened on the server that wrote it, since entries received by sync
+ * arrive later than they were made.
+ */
 export function searchAudit(tx: TenantTx, search: AuditSearch, limit: number): Promise<AuditRow[]> {
   const { actorId, entityType, entityId, verbs, from, to, before } = search;
   const wanted: (SQL | undefined)[] = [
     actorId ? eq(auditLog.actorId, actorId) : undefined,
     entityType ? eq(auditLog.entityType, entityType) : undefined,
     entityId ? eq(auditLog.entityId, entityId) : undefined,
-    before ? lt(auditLog.seq, before) : undefined,
+    // Compared in the database, which keeps microseconds.
+    before
+      ? sql`(${auditLog.occurredAt}, ${auditLog.position}) <
+            (select occurred_at, position from audit_log where id = ${before}::uuid)`
+      : undefined,
     from ? sql`${auditLog.occurredAt} >= ${dayStart(from)}` : undefined,
     to ? sql`${auditLog.occurredAt} < ${dayStart(to, 1)}` : undefined,
   ];
@@ -42,7 +50,7 @@ export function searchAudit(tx: TenantTx, search: AuditSearch, limit: number): P
     .select()
     .from(auditLog)
     .where(and(...wanted))
-    .orderBy(desc(auditLog.seq))
+    .orderBy(desc(auditLog.occurredAt), desc(auditLog.position))
     .limit(limit);
 }
 

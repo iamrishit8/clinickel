@@ -29,7 +29,8 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - Row-level security holds each request to the key's clinic. Only the listed tables are accepted, and nothing is removed except branch links and opening hours.
 - A hub is trusted for its own clinic: what it sends is taken as that clinic's data, staff and roles included. A stolen key or hub computer can therefore add an owner. Revoke the key at once.
 - HTTPS only (plain HTTP is accepted for a cloud on the same computer, for tests). Redirects are refused, so the key is not sent elsewhere.
-- Copying by a hub is not written to the audit log as viewing. Changes made by sync are not yet in the receiving side's log (3.2b).
+- Copying by a hub is not written to the audit log as viewing. Changes made by sync appear in the receiving side's log as the entries their origin wrote (D052); applying them adds none.
+- A hub cannot add to the cloud's own chain. It is otherwise trusted for what it reports: a stolen hub key could send false entries, as it could false records, until revoked.
 
 ## Roles and permissions
 

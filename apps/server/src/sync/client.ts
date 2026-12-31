@@ -1,5 +1,11 @@
 /** The hub's line to the cloud over HTTPS. */
-import { syncPullOutput, syncPushOutput, type ErrorResponse } from '@clinickel/contracts';
+import {
+  syncPullLogOutput,
+  syncPullOutput,
+  syncPushLogOutput,
+  syncPushOutput,
+  type ErrorResponse,
+} from '@clinickel/contracts';
 import { SCHEMA_VERSION } from '@clinickel/db';
 import type { CloudLink } from './exchange.ts';
 
@@ -49,5 +55,9 @@ export function httpCloudLink({
     pull: async (after) => syncPullOutput.parse(await post('/api/sync/pull', { after })),
     push: async (changes, more) =>
       syncPushOutput.parse(await post('/api/sync/push', { changes, more })),
+    pullLog: async (after) => syncPullLogOutput.parse(await post('/api/sync/pull-log', { after })),
+    pushLog: async (entries) => {
+      syncPushLogOutput.parse(await post('/api/sync/push-log', { entries }));
+    },
   };
 }

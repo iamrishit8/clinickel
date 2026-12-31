@@ -31,6 +31,7 @@ async function look(page: Page, info: TestInfo, name: string) {
 }
 
 const entry = {
+  id: '019b76da-a800-7000-8000-0000000000e1',
   seq: 1,
   occurredAt: '2026-12-31T05:00:00.000Z',
   actorKind: 'staff',

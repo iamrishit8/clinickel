@@ -13,12 +13,14 @@ export const auditFilterInput = z.strictObject({
   /** Days in India, both included. */
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
-  /** Only entries older than this number: the next page. */
-  before: z.coerce.number().int().positive().optional(),
+  /** The ID of an entry. Only those older than it: the next page. */
+  before: z.uuid().optional(),
 });
 export type AuditFilter = z.input<typeof auditFilterInput>;
 
 export interface AuditEntry {
+  id: string;
+  /** Its number in the chain of the server that wrote it. Two servers can use the same one. */
   seq: number;
   occurredAt: string;
   actorKind: 'staff' | 'system';
@@ -36,7 +38,7 @@ export interface AuditEntry {
 export interface AuditPage {
   entries: AuditEntry[];
   /** `before` for the next page, or null at the oldest entry. */
-  next: number | null;
+  next: string | null;
   /** Everyone who can be filtered by. */
   people: { id: string; name: string }[];
   /** Names for the IDs of branches, people and devices that appear among the values. */
@@ -46,6 +48,6 @@ export interface AuditPage {
 export interface AuditCheck {
   checkedAt: string;
   entries: number;
-  /** Numbers of altered entries and of those beside a missing one. */
+  /** Numbers, within their chains, of altered entries and of those beside a missing one. */
   broken: number[];
 }

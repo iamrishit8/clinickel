@@ -5,7 +5,7 @@ import { auditLog, idempotencyKeys, outboxEvents } from './schema/index.ts';
 
 export type NewAuditEntry = Omit<
   typeof auditLog.$inferInsert,
-  'id' | 'seq' | 'prevHash' | 'hash' | 'occurredAt'
+  'id' | 'origin' | 'local' | 'position' | 'seq' | 'prevHash' | 'hash' | 'occurredAt'
 >;
 
 export async function appendAudit(tx: TenantTx, entries: NewAuditEntry[]): Promise<void> {
@@ -14,19 +14,19 @@ export async function appendAudit(tx: TenantTx, entries: NewAuditEntry[]): Promi
 }
 
 /**
- * Numbers of the clinic's audit entries that were altered, or whose neighbour
- * was altered or removed. Empty when the chain is whole. Removal of the newest
+ * Numbers of the clinic's audit entries that were altered, or whose neighbour was altered or
+ * removed, in any server's chain. Empty when every chain is whole. Removal of a chain's newest
  * entries cannot be seen from the chain alone.
  */
 export async function findBrokenAuditEntries(tx: TenantTx): Promise<number[]> {
   const result = (await tx.execute(sql`
-    select seq::int as seq from (
+    select distinct seq::int as seq from (
       select seq,
              hash <> app.audit_hash(a) as altered,
              seq <> coalesce(lag(seq) over w, 0) + 1 as gap,
              prev_hash <> coalesce(lag(hash) over w, '') as unlinked
       from audit_log a
-      window w as (order by seq)
+      window w as (partition by origin order by seq, position)
     ) checked
     where altered or gap or unlinked
     order by seq

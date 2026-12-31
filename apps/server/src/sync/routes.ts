@@ -2,11 +2,13 @@
  * The cloud's side of sync, called by hubs. No person is signed in: the hub's key names the clinic,
  * and row-level security keeps everything it sends or asks for inside that clinic.
  */
-import { syncPullInput, syncPushInput } from '@clinickel/contracts';
+import { syncPullInput, syncPushInput, syncPushLogInput } from '@clinickel/contracts';
 import { AppError } from '@clinickel/core';
 import {
   applyChanges,
+  auditEntriesAfter,
   changesAfter,
+  receiveAuditEntries,
   SCHEMA_VERSION,
   SYNCED_TABLE_NAMES,
   useSyncHubKey,
@@ -65,5 +67,25 @@ export function syncRoutes(database: Database) {
         applyChanges(tx, clinicId, changes, { retryHeld: !more }),
       );
       return c.json({ held });
+    })
+    .post('/pull-log', async (c) => {
+      const clinicId = await clinicOfHub(c, database);
+      const { schema, after } = parseInput(syncPullInput, await jsonBody(c));
+      checkSchema(schema);
+      return c.json(await database.withTenant(clinicId, (tx) => auditEntriesAfter(tx, { after })));
+    })
+    .post('/push-log', async (c) => {
+      const clinicId = await clinicOfHub(c, database);
+      const { schema, entries } = parseInput(syncPushLogInput, await jsonBody(c));
+      checkSchema(schema);
+      const written = await database.withTenant(clinicId, async (tx) => {
+        // A hub only sends what it wrote, so it cannot add to the cloud's own chain.
+        const result = await receiveAuditEntries(tx, entries, { refuseOwn: true });
+        if (result.refused > 0) {
+          throw new AppError('validation_failed', 'A hub cannot send the cloud its own entries.');
+        }
+        return result.written;
+      });
+      return c.json({ written });
     });
 }

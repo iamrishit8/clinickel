@@ -117,7 +117,7 @@ describe('the audit log', () => {
       })),
     );
     const first = await read({ entityId });
-    const second = await read({ entityId, before: String(first.next) });
+    const second = await read({ entityId, before: first.next ?? '' });
     const numbers = [...first.entries, ...second.entries].map((entry) => entry.seq);
     expect(numbers).toHaveLength(AUDIT_PAGE_SIZE + 3);
     expect(numbers).toEqual([...new Set(numbers)].sort((a, b) => b - a));

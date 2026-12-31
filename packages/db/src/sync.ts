@@ -361,13 +361,13 @@ export async function applyChanges(
 
 export async function readSyncState(tx: TenantTx) {
   const [state] = await tx.select().from(syncState);
-  return state ?? { pushedSeq: 0, pulledSeq: 0, lastSyncedAt: null };
+  return state ?? { pushedSeq: 0, pulledSeq: 0, pushedLog: 0, pulledLog: 0, lastSyncedAt: null };
 }
 
 export async function saveSyncState(
   tx: TenantTx,
   clinicId: string,
-  change: { pushedSeq?: number; pulledSeq?: number; lastSyncedAt?: Date },
+  change: Partial<Omit<typeof syncState.$inferInsert, 'clinicId'>>,
 ) {
   await tx
     .insert(syncState)

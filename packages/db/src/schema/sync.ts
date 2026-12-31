@@ -63,6 +63,9 @@ export const syncState = pgTable('sync_state', {
   pushedSeq: bigint('pushed_seq', { mode: 'number' }).notNull().default(0),
   /** Last of the cloud's changes applied here. */
   pulledSeq: bigint('pulled_seq', { mode: 'number' }).notNull().default(0),
+  /** The same two cursors for the audit log, which counts positions of its own. */
+  pushedLog: bigint('pushed_log', { mode: 'number' }).notNull().default(0),
+  pulledLog: bigint('pulled_log', { mode: 'number' }).notNull().default(0),
   lastSyncedAt: when('last_synced_at'),
 });
 

@@ -8,6 +8,7 @@ export {
 } from './database.ts';
 export * from './access.ts';
 export * from './audit.ts';
+export * from './audit-sync.ts';
 export {
   startLocalDatabase,
   LocalDatabaseError,

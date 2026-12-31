@@ -69,7 +69,7 @@ export const readAudit = defineQuery({
     const viewed = new Map<string, { entityType: string; entityId: string }>();
     for (const entityId of referred) viewed.set(entityId, { entityType: 'patient', entityId });
     const entries = rows.map((row) => {
-      const { seq, actorKind, actorId, action, entityType, entityId } = row;
+      const { id, seq, actorKind, actorId, action, entityType, entityId } = row;
       const visible = canSeeAuditDetails(actor, entityType);
       const recorded = row.before !== null || row.after !== null;
       const entityName = subjects.get(entityId) ?? null;
@@ -78,6 +78,7 @@ export const readAudit = defineQuery({
         viewed.set(entityId, { entityType, entityId });
       }
       return {
+        id,
         seq,
         occurredAt: row.occurredAt.toISOString(),
         actorKind,
@@ -92,7 +93,7 @@ export const readAudit = defineQuery({
       };
     });
 
-    const next = found.length > AUDIT_PAGE_SIZE ? (rows.at(-1)?.seq ?? null) : null;
+    const next = found.length > AUDIT_PAGE_SIZE ? (rows.at(-1)?.id ?? null) : null;
     const result: AuditPage = { entries, next, people, names };
     return { result, viewed: [...viewed.values()] };
   },

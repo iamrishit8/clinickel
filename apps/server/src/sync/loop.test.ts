@@ -1,6 +1,7 @@
 import type { Database } from '@clinickel/db';
 import { describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../logger.ts';
+import type { CloudLink } from './exchange.ts';
 import { startSync } from './loop.ts';
 
 describe('the sync loop', () => {
@@ -19,7 +20,8 @@ describe('the sync loop', () => {
       const loop = startSync({
         database,
         clinicId: 'clinic',
-        cloud: { pull: () => Promise.reject(new Error()), push: () => Promise.reject(new Error()) },
+        // Never reached.
+        cloud: {} as CloudLink,
         logger: createLogger('info', (line) => lines.push(line)),
         intervalMs: 1000,
       });

@@ -29,6 +29,25 @@ export const syncPushInput = z.strictObject({
 
 export const syncPushOutput = z.object({ held: z.int().nonnegative() });
 
+/**
+ * Audit entries travel as the database's own JSON text, never parsed on the way, so that each
+ * still matches the hash its origin gave it.
+ */
+const logEntries = z.array(z.string()).max(200);
+
+export const syncPullLogOutput = z.object({
+  entries: logEntries,
+  next: z.int().nonnegative(),
+  more: z.boolean(),
+});
+
+export const syncPushLogInput = z.strictObject({
+  schema: z.int().nonnegative(),
+  entries: logEntries,
+});
+
+export const syncPushLogOutput = z.object({ written: z.int().nonnegative() });
+
 /** The device makes the secret and sends only its SHA-256, so the cloud never holds the key. */
 export const addHubInput = z.strictObject({
   name: z.string().trim().min(1).max(80),

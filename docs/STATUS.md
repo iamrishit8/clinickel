@@ -37,7 +37,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 - [x] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
 - [x] 3.2 Change log and two-way sync, resumable
-- [ ] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
+- [x] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
 - [ ] 3.3 Conflict rules from 2.2
 - [ ] 3.4 Device outbox and recent-record cache
 - [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
@@ -209,6 +209,8 @@ None.
 
 Newest first, a few lines per package.
 
+- **3.2b:** the audit log syncs both ways, one chain per server (D052; `db/src/audit-sync.ts`). Tested between two databases over the cloud's routes; no screen change, and the log does not say which computer an entry came from. Device names are not synced, so another server's device shows as an ID in entry details.
+  - 3.5: restore must give the database a new server ID (RUNBOOK). 3.6: hub health could show unsent entries (`sync_state.pushed_log`). 3.7: ordering follows each origin's clock; test a restored hub and a restored cloud (cursors).
 - **3.2:** Hub to cloud sync is in (D051; ARCHITECTURE "Sync between hub and cloud"; RUNBOOK). Tested: two databases over the cloud's real routes (cut line, lost answer, concurrent edits, held changes) and two real server processes filling an empty hub. Not run over a real network; no screen.
   - **3.2b:** the audit log stays on the server where it was written, so changes received by sync are not in the receiving side's activity log. `audit_log` numbers and chains entries in a trigger per database; keep each origin's chain apart.
   - 3.3: the whole record that changed later wins (`applyOne`, `db/src/sync.ts`); field-level rules need per-field times from the trigger. Also open: rows in `sync_held` (same number hired twice); opening hours merge day by day rather than a week as a whole; consent is a ledger so both decisions arrive, but check "withdrawal wins"; merges made apart can loop; "one owner remains" can be broken by two sides. Nothing guards against a badly wrong clock (3.7).

@@ -14,7 +14,7 @@ interface State {
   problem: 'unreachable' | 'refused' | 'failed' | undefined;
 }
 
-const addressOf = (filter: Filter, before?: number) => {
+const addressOf = (filter: Filter, before?: string) => {
   const query = new URLSearchParams(
     Object.entries({ ...filter, before })
       .filter(([, value]) => value !== undefined && value !== '')
@@ -29,7 +29,7 @@ export function useAuditLog(filter: Filter) {
   const latest = useRef(0);
 
   const load = useCallback(
-    async (earlier?: AuditEntry[], before?: number) => {
+    async (earlier?: AuditEntry[], before?: string) => {
       const asked = ++latest.current;
       setState((now) => ({ ...now, loading: true, problem: undefined }));
       try {

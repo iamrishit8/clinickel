@@ -1,10 +1,18 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
 import { createSmsSimulator } from '@clinickel/adapters';
 import { newId, type Actor } from '@clinickel/core';
-import { DEMO_CLINIC_ID, SCHEMA_VERSION, seedDemoClinic, SYNCED_TABLE_NAMES } from '@clinickel/db';
+import {
+  DEMO_CLINIC_ID,
+  findBrokenAuditEntries,
+  SCHEMA_VERSION,
+  searchAudit,
+  seedDemoClinic,
+  SYNCED_TABLE_NAMES,
+} from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.ts';
+import { readAudit } from '../audit/queries.ts';
 import { createAuth } from '../auth/service.ts';
 import { loadConfig } from '../config.ts';
 import { recordConsent } from '../consent/commands.ts';
@@ -12,7 +20,7 @@ import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
 import { createLogger } from '../logger.ts';
 import { registerPatient, updatePatient } from '../patients/commands.ts';
-import { execute } from '../pipeline/command.ts';
+import { execute, query } from '../pipeline/command.ts';
 import { httpCloudLink } from './client.ts';
 import { syncOnce, type CloudLink } from './exchange.ts';
 import { addHub, revokeHub } from './hubs.ts';
@@ -138,6 +146,8 @@ describe('sync between a hub and the cloud', () => {
           return link.pull(after);
         },
         push: (changes, more) => link.push(changes, more),
+        pullLog: (after) => link.pullLog(after),
+        pushLog: (entries) => link.pushLog(entries),
       };
       await expect(syncOnce(hub.database, clinicId, failing)).rejects.toThrow('line cut');
       const [state] = await hub.asOwner<{ pulled_seq: string }>(
@@ -154,7 +164,8 @@ describe('sync between a hub and the cloud', () => {
   );
 
   it('has nothing to do a second time', async () => {
-    expect(await sync()).toEqual({ received: 0, sent: 0, held: 0 });
+    const nothing = { received: 0, sent: 0, held: 0, logReceived: 0, logSent: 0 };
+    expect(await sync()).toEqual(nothing);
   });
 
   it(
@@ -220,6 +231,7 @@ describe('sync between a hub and the cloud', () => {
     const id = await register(hub, 'Sent Twice', '+915550003005');
     let lost = true;
     const forgetful: CloudLink = {
+      ...link,
       pull: (after) => link.pull(after),
       push: async (changes, more) => {
         const answer = await link.push(changes, more);
@@ -289,6 +301,119 @@ describe('sync between a hub and the cloud', () => {
       [staffId],
     );
     expect(session?.ended).toBe(true);
+  });
+});
+
+describe('the audit log across sync', () => {
+  /** Every entry, without the order it arrived in here. */
+  const entries = async (at: TestDatabase) =>
+    (
+      await at.asOwner<{ entry: string }>(
+        `select (to_jsonb(a) - 'position' - 'local')::text as entry from audit_log a order by id`,
+      )
+    ).map((row) => row.entry);
+  const broken = (at: TestDatabase) => at.database.withTenant(clinicId, findBrokenAuditEntries);
+  const history = async (at: TestDatabase, patientId: string) => {
+    const input = { entityId: patientId, kind: 'changes' };
+    return (await query(at.database, readAudit, { actor: owner, input })).entries;
+  };
+
+  it(
+    'shows on both sides who changed what, with each origin’s chain whole',
+    async () => {
+      const id = await register(hub, 'Logged At Hub', '+915550003007');
+      await sync();
+      await rename(cloud, id, 'Renamed At Cloud');
+      await sync();
+
+      for (const at of [hub, cloud]) {
+        expect(await history(at, id)).toMatchObject([
+          { action: 'patient.update', after: { fullName: 'Renamed At Cloud' } },
+          { action: 'patient.register', after: { fullName: 'Logged At Hub' } },
+        ]);
+        expect(await broken(at)).toEqual([]);
+      }
+      // Reading the history above was itself recorded, on each side.
+      await sync();
+      expect(await entries(hub)).toEqual(await entries(cloud));
+      const [chains] = await hub.asOwner<{ origins: number }>(
+        'select count(distinct origin)::int as origins from audit_log',
+      );
+      expect(chains?.origins).toBe(2);
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps entries once when the answer is lost, and pages through them by time',
+    async () => {
+      await register(hub, 'Logged Once', '+915550003008');
+      const forgetful: CloudLink = {
+        ...link,
+        pushLog: async (sent) => {
+          await link.pushLog(sent);
+          throw new Error('answer lost');
+        },
+      };
+      await expect(syncOnce(hub.database, clinicId, forgetful)).rejects.toThrow('answer lost');
+      expect((await sync()).logSent).toBeGreaterThan(0);
+      expect(await entries(hub)).toEqual(await entries(cloud));
+
+      const all = await entries(cloud);
+      const seen: string[] = [];
+      for (let before: string | undefined; ;) {
+        const page = await cloud.database.withTenant(clinicId, (tx) =>
+          searchAudit(tx, { before }, 2),
+        );
+        if (page.length === 0) break;
+        seen.push(...page.map((row) => row.id));
+        before = page.at(-1)?.id;
+      }
+      expect(seen).toHaveLength(all.length);
+      expect(new Set(seen).size).toBe(all.length);
+    },
+    SLOW,
+  );
+
+  it('still sends what it wrote under an earlier server ID, as after a restore', async () => {
+    await register(hub, 'Before Restore', '+915550003009');
+    await hub.asOwner(
+      `create or replace function app.server_id() returns uuid language sql stable
+       as $$ select '${newId()}'::uuid $$`,
+    );
+    await register(hub, 'After Restore', '+915550003010');
+    await sync();
+    await sync();
+    expect(await entries(hub)).toEqual(await entries(cloud));
+    expect(await broken(cloud)).toEqual([]);
+  });
+
+  it('finds tampering with an entry received from elsewhere', async () => {
+    const [theirs] = await cloud.asOwner<{ id: string; seq: number }>(
+      `select id, seq::int as seq from audit_log where origin <> app.server_id()
+       order by position limit 1`,
+    );
+    await cloud.asOwner(`update audit_log set action = 'clinic.read' where id = $1`, [theirs?.id]);
+    expect(await broken(cloud)).toContain(theirs?.seq);
+    expect(await broken(hub)).toEqual([]);
+  });
+
+  it('refuses entries from a hub in the cloud’s own chain, or for another clinic', async () => {
+    const [own] = await cloud.asOwner<{ entry: Record<string, unknown> }>(
+      `select to_jsonb(a) - 'position' - 'local' as entry from audit_log a
+       where origin = app.server_id() order by position limit 1`,
+    );
+    const push = (entry: object) =>
+      app.request('/api/sync/push-log', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ schema: SCHEMA_VERSION, entries: [JSON.stringify(entry)] }),
+      });
+    const before = await entries(cloud);
+    expect((await push({ ...own?.entry, id: newId() })).status).toBe(422);
+    const elsewhere = { ...own?.entry, id: newId(), origin: newId(), clinic_id: newId() };
+    expect((await push(elsewhere)).status).toBe(500);
+    expect(await entries(cloud)).toEqual(before);
   });
 });
 

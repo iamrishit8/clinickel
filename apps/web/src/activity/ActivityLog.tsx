@@ -141,12 +141,7 @@ export function ActivityLog() {
           <>
             <ol aria-label={words.entries} className="flex flex-col gap-2">
               {entries.map((entry) => (
-                <Entry
-                  key={entry.seq}
-                  entry={entry}
-                  names={page?.names ?? {}}
-                  onHistory={history}
-                />
+                <Entry key={entry.id} entry={entry} names={page?.names ?? {}} onHistory={history} />
               ))}
             </ol>
             {page?.next && (

@@ -239,4 +239,13 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Hub key:** `<clinic ID>.<256 random bits>`, made where the owner is; the cloud is sent only the hash, so the secret is never in its database or its saved results. Rejected: a key returned by the cloud, which the idempotency store would keep.
 - **Versions:** hub and cloud exchange records only with the same migration count, so no column is silently dropped. The hub carries on alone until updated.
 - **Where:** storage in `packages/db/src/sync.ts`, the exchange in `apps/server/src/sync`. No `packages/sync` yet: there is nothing to share with the browser until 3.4.
-- **Audit log:** not synced yet (3.2b), because each database chains its own entries.
+- **Audit log:** synced separately (D052), because each database chains its own entries.
+
+## D052 Each server's audit entries keep their own chain (2026-12-31)
+
+- **Chains:** every database has an ID (`app.server_id()`, chosen by the migration). An entry carries it as `origin`, and is numbered and hashed after the previous entry of the same origin. Rejected: re-chaining received entries locally, which would replace the origin's evidence with the receiver's say-so.
+- **Copying:** entries travel as the database's JSON text and are stored unchanged, matched by ID, so each still matches its hash and a repeat adds nothing. The hub trusts the cloud's whole log; the cloud takes nothing from a hub in the cloud's own chain.
+- **Conflicting numbers** (a restored database writing again under its old ID) are both kept, and the tamper check reports them: losing an entry is worse than a warning. So `(origin, seq)` is not unique.
+- **Order:** the viewer sorts by when each thing happened by its origin's clock, so entries synced late appear where they belong. A page is continued from an entry's ID.
+- **Order of a round:** records first, then the log, in separate transactions, so that the log's lock is never taken before the change log's. A round cut between them leaves a record without its entry until the next.
+- **Not covered:** the tamper check does not compare one server's copy with another's (15.6).
