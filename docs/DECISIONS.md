@@ -249,3 +249,14 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Order:** the viewer sorts by when each thing happened by its origin's clock, so entries synced late appear where they belong. A page is continued from an entry's ID.
 - **Order of a round:** records first, then the log, in separate transactions, so that the log's lock is never taken before the change log's. A round cut between them leaves a record without its entry until the next.
 - **Not covered:** the tamper check does not compare one server's copy with another's (15.6).
+
+## D053 Conflict rules between hub and cloud (2026-12-31)
+
+- **Patient fields:** a trigger stamps each changed field's time into `patients.field_times`, in microseconds, always later than the value it replaced. Sync takes each field from the later side, so the row's own change time no longer decides. Rejected: working it out from the audit log, which arrives after the records; a table of field times, which would need syncing itself.
+- **Consent:** an agreement lists the withdrawals known where it was recorded, and a withdrawal stands until one lists it. Order by clock cannot tell "agreed again" from "had not heard of the withdrawal". Agreements recorded before this have no list and answer what came before them by time. So merging two records now asks again where either had withdrawn and no agreement had seen it.
+- **Repairs:** merge rings and overlapping hours are each valid on their own side, so they are repaired after the last page, the same way from either side.
+- **Hours:** period by period, not a week as a whole: keeping a week together needs sync to treat many rows as one record, for a rare case the owner can see and correct.
+- **Last owner:** the clinic is never left without one, even though that overrules an owner's removal.
+- **One number hired twice:** not decided by software. The two records may be different people, or hold different roles; both stay held until a number is changed. 3.6 shows this to the owner.
+- **Stale forms:** an update carries the record as the person saw it. Only their changes are written; the same field changed by someone else is refused rather than overwritten.
+- **Later:** rules for allergies, tokens, bills, stock and signed documents are for the packages that make those records.

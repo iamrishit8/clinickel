@@ -49,7 +49,7 @@ The owner's Settings screen walks through clinic and branches, opening hours, do
 - `letterheads`: one per clinic: tagline, foot and a PNG or JPEG logo kept in the row, so it prints and syncs with no file store. Names, addresses and registration numbers are not copied into it. `apps/web/src/setup/Letterhead.tsx` draws it; 5.7 prints it.
 - Which steps are done is worked out from the records (`setupProgress`), never stored.
 - `GET /api/identity/setup` is for all staff and holds no phone numbers.
-- **Offline:** read from and written to the hub, so it works with no internet. A device that cannot reach the hub saves nothing and says so, keeping what was typed; the same save sent again is made once. Nothing is kept on the device. For 3.3: the latest save wins, for a week of hours, a profile and the letterhead each as a whole.
+- **Offline:** read from and written to the hub, so it works with no internet. A device that cannot reach the hub saves nothing and says so, keeping what was typed; the same save sent again is made once. Nothing is kept on the device. Between hub and cloud, the later save of a profile or the letterhead wins as a whole; hours follow the rules below.
 
 ## Roles and permissions
 
@@ -61,11 +61,11 @@ A `Permission` is one action and the roles that may do it; `execute` and `query`
 
 `apps/server/src/patients` serves `/api/patients`; matching and ages are in `core/patients`, the screens in `apps/web/src/patients` (`#/patients` and `#/patients/<id>`). Family means the records sharing a number. A merge only sets `merged_into_id` (D045): **anything that stores a `patient_id` keeps it, and reads a person's records across `patientGroup`**, resolving a given ID with `currentPatients`. Changes lock the clinic row, so two desks cannot register one person twice.
 
-- **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key (`auth/useRepeatablePost.ts`, which every write of a patient, consent or setup uses; keep the dialog open to retry). What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; merges made apart on hub and cloud need a rule in 3.3.
+- **Offline:** all of it works on the hub with no internet. A device that cannot reach the hub saves nothing: the form keeps what was typed and says so, and resending the same details carries the same idempotency key (`auth/useRepeatablePost.ts`, which every write of a patient, consent or setup uses; keep the dialog open to retry). What was already loaded stays on screen, marked as earlier. Queueing on the device comes in 3.4; for changes made apart on hub and cloud see "Conflict rules".
 
 ## Consent
 
-`apps/server/src/consent` serves `/api/consent`; rules and the versioned wording are in `core/consent`, and the section on a patient's page in `apps/web/src/patients/Consent*.tsx`. `consent_events` is a ledger: the application may only insert and read. What stands is derived on each read from every record in the patient's group (latest decision per purpose): `not_recorded`, `given`, `withdrawn` or `renew`. **Before sending or sharing anything, ask `consentOf` and go ahead only on `given`.** Released wording is never edited; add a version (a test holds the old one).
+`apps/server/src/consent` serves `/api/consent`; rules and the versioned wording are in `core/consent`, and the section on a patient's page in `apps/web/src/patients/Consent*.tsx`. `consent_events` is a ledger: the application may only insert and read. What stands is derived on each read from every record in the patient's group (a withdrawal stands until an agreement recorded knowing of it, listed in its `answers`): `not_recorded`, `given`, `withdrawn` or `renew`. **Before sending or sharing anything, ask `consentOf` and go ahead only on `given`.** Released wording is never edited; add a version (a test holds the old one).
 
 - **Offline:** works on the hub with no internet. A device that cannot reach the hub records nothing and says so, and resending carries the same idempotency key. Nothing is stored on the device. Decisions made apart on hub and cloud need a rule in 3.3.
 
@@ -93,10 +93,28 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
-- **Applying:** later change wins; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
+- **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
 - **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Offline:** the hub works as before and the log keeps what changed; rounds fail quietly (one log line) and resume by themselves.
+
+### Conflict rules
+
+What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules are in `core/sync/merge.ts`; `db/src/sync.ts` applies them, and `sync-rules.ts` repairs, after the last page, what is only wrong together.
+
+| Data                           | Rule                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient                        | Each field's later change wins (`field_times`, stamped by a trigger). Date of birth and its estimate go together, as do the two merge columns. Both values are in the audit log |
+| Consent                        | Both decisions are kept; a withdrawal stands unless an agreement was made knowing of it                                                                                         |
+| Merges forming a ring          | The earliest merge in the ring is undone                                                                                                                                        |
+| Opening periods                | Both sides' periods stay; of two that overlap, the one set later                                                                                                                |
+| Last owner                     | A change that would leave no active owner is not taken; the owner stays, on both sides                                                                                          |
+| One number hired on both sides | Held until a person changes one of the numbers                                                                                                                                  |
+| Everything else                | The later change of the whole record wins                                                                                                                                       |
+
+A repair is logged as made by the system. Within one server, saving a patient writes only the fields the person changed (`seen` in the request), and refuses a field someone else changed meanwhile.
+
+For records that do not exist yet: allergies are never removed by sync, and a disagreement keeps both and asks the doctor (5.x); the hub issues tokens and online bookings draw from the cloud's own quota (4.x); each issuing point numbers its own bills (7.x); stock and money are ledger rows (`appendOnly`), summed, with an alert on overselling (7.x, 10.x); signed documents are immutable versions (5.7).
 
 A new clinic-owned table either syncs or says why not. To sync it: add it to `TABLES` in `db/src/sync.ts` (parents first), and in a migration add the `sync_log` trigger with the same key columns (see `0018`). A table two servers can both create a row of for one thing is keyed by that thing, not by `id`. A later migration that changes rows of a synced table fires the trigger: set `app.clinic_id` or ease the log's protection, as `0018` does.
 

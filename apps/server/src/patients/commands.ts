@@ -8,6 +8,7 @@ import {
 } from '@clinickel/contracts';
 import {
   AppError,
+  applyEdit,
   isPlausibleDateOfBirth,
   newId,
   PATIENT_PERMISSIONS as may,
@@ -84,10 +85,12 @@ export const updatePatient = defineCommand({
   permission: may.update,
   input: updatePatientInput,
   async run({ tx, input }) {
-    const { patientId, ...details } = input;
-    checkDateOfBirth(details);
+    const { patientId, seen, ...sent } = input;
+    checkDateOfBirth(sent);
     await holdPatients(tx);
     const before = detailsOf(await mustBeCurrent(tx, patientId));
+    const details = applyEdit<PatientDetails>(seen, sent, before);
+    if (!details) throw new AppError('conflict', 'Someone else changed this. Open it again.');
     await updatePatientRow(tx, patientId, details);
     return {
       result: null,

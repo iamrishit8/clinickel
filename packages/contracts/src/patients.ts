@@ -46,7 +46,12 @@ export const registerPatientInput = z.strictObject({
   notDuplicates: z.array(z.uuid()).max(50).default([]),
 });
 
-export const updatePatientInput = z.strictObject({ patientId: z.uuid(), ...details });
+export const updatePatientInput = z.strictObject({
+  patientId: z.uuid(),
+  ...details,
+  /** The details as the person saw them before editing, so that only their changes are saved. */
+  seen: patientDetailsInput,
+});
 
 export const findPatientsInput = z.strictObject({ search: z.string().trim().min(2).max(120) });
 

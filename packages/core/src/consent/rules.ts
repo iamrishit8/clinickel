@@ -64,14 +64,23 @@ export interface PastDecision {
   decision: ConsentDecision;
   byGuardian: boolean;
   recordedAt: Date;
+  /** For an agreement: the withdrawals known where it was recorded. */
+  answers?: readonly string[] | null;
 }
 
 const inOrder = (a: PastDecision, b: PastDecision) =>
   a.recordedAt.getTime() - b.recordedAt.getTime() || (a.id < b.id ? -1 : 1);
 
+/** An agreement recorded before answers were kept answers whatever came before it. */
+const answered = (withdrawal: PastDecision, agreement: PastDecision) =>
+  agreement.answers
+    ? agreement.answers.includes(withdrawal.id)
+    : inOrder(withdrawal, agreement) < 0;
+
 /**
- * Where one purpose stands, from every decision on every record of the person. The latest wins.
- * Only `given` permits anything.
+ * Where one purpose stands, from every decision on every record of the person. A withdrawal
+ * stands until an agreement made knowing of it: one recorded elsewhere without having seen it
+ * does not undo it, whatever the two clocks say. Only `given` permits anything.
  */
 export function consentState(
   decisions: readonly PastDecision[],
@@ -79,12 +88,14 @@ export function consentState(
   dateOfBirth: string | null,
   today: string,
 ): ConsentState {
-  const latest = decisions
-    .filter((one) => one.purpose === purpose)
-    .sort(inOrder)
-    .at(-1);
+  const all = decisions.filter((one) => one.purpose === purpose).sort(inOrder);
+  const agreements = all.filter((one) => one.decision === 'given');
+  const stands = all.some(
+    (one) => one.decision === 'withdrawn' && !agreements.some((given) => answered(one, given)),
+  );
+  if (stands) return 'withdrawn';
+  const latest = agreements.at(-1);
   if (!latest) return 'not_recorded';
-  if (latest.decision === 'withdrawn') return 'withdrawn';
   const now = ageGroup(dateOfBirth, today);
   // A child now, but agreed by themselves: the date of birth has since been corrected.
   if (now === 'minor' && !latest.byGuardian) return 'renew';

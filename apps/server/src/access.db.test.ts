@@ -415,7 +415,7 @@ describe('another clinic', () => {
       ],
       ['POST /api/identity/revoke-device', { deviceId }],
       ['POST /api/identity/reset-second-factor', { staffId }],
-      ['POST /api/patients/update', { patientId, ...person }],
+      ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],
       ['POST /api/patients/unmerge', { patientId }],
       [

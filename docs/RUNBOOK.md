@@ -34,7 +34,7 @@ There is no screen for this yet (3.6). The hub needs `CLINICKEL_CLOUD_URL` (the 
 
 - The log says `synced with the cloud`, or `sync with the cloud failed` with a code: `unauthenticated` (key wrong or revoked), `conflict` (hub and cloud on different versions: update the older), anything else is usually no internet. It retries by itself.
 - The activity log is copied both ways with the records. A database restored from a backup, or copied to a second machine, must get a new server ID before use, as its owner: `CREATE OR REPLACE FUNCTION app.server_id() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT '<new UUID>'::uuid $$;`. Otherwise the tamper check reports its new entries.
-- `changes held back from sync` means some records could not be applied and the two do not match. They are in `sync_held`, with the Postgres error code.
+- `changes held back from sync` means some records could not be applied and the two do not match. They are in `sync_held`, with the Postgres error code. Usually one mobile number was added as staff on both sides (`23505`): change the number on one of the two records (Staff screen), and both arrive at the next round. Then switch off the one not wanted.
 
 ## Signing in
 

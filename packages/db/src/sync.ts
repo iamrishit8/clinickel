@@ -3,6 +3,13 @@
  * row-level security keeps whatever arrives within the one clinic.
  */
 import {
+  checkOwnerRemains,
+  IDENTITY_PERMISSIONS,
+  mergeFields,
+  sameValue,
+  type StaffRole,
+} from '@clinickel/core';
+import {
   and,
   asc,
   eq,
@@ -15,6 +22,8 @@ import {
 } from 'drizzle-orm';
 import { endSessions, forgetMemberEverywhere } from './access.ts';
 import type { TenantTx } from './database.ts';
+import { appendAudit, type NewAuditEntry } from './records.ts';
+import { settle, type Relog } from './sync-rules.ts';
 import { userIdForPhone } from './identity.ts';
 import {
   branches,
@@ -39,6 +48,11 @@ interface SyncedTable {
   appendOnly?: boolean;
   /** Elsewhere records are closed, never removed, so a received removal is refused. */
   deletable?: boolean;
+  /**
+   * Merged field by field, by the times in `field_times`, instead of the later record winning.
+   * Lists the columns that must be taken from one side together.
+   */
+  together?: readonly (readonly string[])[];
 }
 
 /** In an order in which each table refers only to those before it, or to itself. */
@@ -51,7 +65,14 @@ const TABLES: readonly SyncedTable[] = [
     key: ['clinic_id', 'membership_id', 'branch_id'],
     deletable: true,
   },
-  { table: patients, key: ['id'] },
+  {
+    table: patients,
+    key: ['id'],
+    together: [
+      ['date_of_birth', 'date_of_birth_estimated'],
+      ['merged_into_id', 'merged_at'],
+    ],
+  },
   { table: consentEvents, key: ['id'], appendOnly: true },
   { table: openingPeriods, key: ['clinic_id', 'branch_id', 'day', 'opens'], deletable: true },
   { table: doctorProfiles, key: ['clinic_id', 'membership_id'] },
@@ -213,7 +234,55 @@ async function upsertMembership(tx: TenantTx, spec: SyncedTable, data: Record<st
   }
 }
 
-/** Writes one change unless what is here is as new. Returns the key it is logged under. */
+/** Would leave the clinic with no owner: two sides each removed a different one. */
+class LastOwner extends Error {
+  readonly audit: NewAuditEntry;
+  constructor(audit: NewAuditEntry) {
+    super('The clinic would have no owner');
+    this.audit = audit;
+  }
+}
+
+async function keepAnOwner(tx: TenantTx, data: Record<string, unknown>) {
+  const all = await tx.select().from(memberships);
+  const before = all.find((one) => one.id === data['id']);
+  if (!before) return;
+  const after = {
+    roles: data['roles'] as StaffRole[],
+    registrationNumber: null,
+    active: data['active'] === true,
+  };
+  const others = all.filter(
+    (one) => one.id !== before.id && one.active && one.roles.includes('owner'),
+  );
+  try {
+    checkOwnerRemains(before, after, others.length);
+  } catch {
+    throw new LastOwner({
+      clinicId: before.clinicId,
+      actorKind: 'system',
+      action: IDENTITY_PERMISSIONS.updateStaff.action,
+      entityType: 'staff',
+      entityId: before.id,
+      before: { roles: after.roles, active: after.active },
+      after: { roles: before.roles, active: before.active },
+    });
+  }
+}
+
+/** The record as this server writes it, so that two of them can be compared. */
+async function asStored(tx: TenantTx, { table }: SyncedTable, data: Record<string, unknown>) {
+  const [found] = await rows<{ data: Record<string, unknown> }>(
+    tx,
+    sql`select to_jsonb(r) as data from ${record(table, data)} r`,
+  );
+  return found?.data ?? data;
+}
+
+/**
+ * Writes one change unless what is here is as new. Returns the key it is logged under, and
+ * whether what is now here has something the sender lacks and must be sent back.
+ */
 async function applyOne(tx: TenantTx, change: SyncChange) {
   const spec = specFor(change.table);
   const { data } = change;
@@ -221,6 +290,7 @@ async function applyOne(tx: TenantTx, change: SyncChange) {
   const key = data
     ? (Object.fromEntries(spec.key.map((column) => [column, data[column]])) as SyncChange['key'])
     : change.key;
+  const result = (written: boolean, local = false) => ({ key, written, local });
   // Locked first, so that a change being made here now is finished and logged before we compare.
   if (!spec.appendOnly) {
     await tx.execute(
@@ -228,12 +298,29 @@ async function applyOne(tx: TenantTx, change: SyncChange) {
           where ${matches(spec)} for update of t`,
     );
   }
-  const [here] = await rows<{ as_new: boolean }>(
+  const [here] = await rows<{ as_new: boolean; changed_at: string }>(
     tx,
-    sql`select changed_at >= ${change.changedAt}::timestamptz as as_new from sync_changes
+    sql`select changed_at >= ${change.changedAt}::timestamptz as as_new,
+          to_jsonb(changed_at) #>> '{}' as changed_at
+        from sync_changes
         where table_name = ${change.table} and row_key = ${JSON.stringify(key)}::jsonb`,
   );
-  if (here?.as_new) return { key, written: false };
+  // Even a record changed earlier as a whole may hold a later change to one of its fields.
+  if (spec.together && data) {
+    const mine = await readRecord(tx, spec, key);
+    if (mine) {
+      const theirs = await asStored(tx, spec, data);
+      const merged = mergeFields(
+        { data: mine, changedAt: here?.changed_at ?? change.changedAt },
+        { data: theirs, changedAt: change.changedAt },
+        spec.together,
+      );
+      if (sameValue(merged, mine)) return result(false);
+      await upsert(tx, spec, merged);
+      return result(true, !sameValue(merged, theirs));
+    }
+  }
+  if (here?.as_new) return result(false);
 
   if (data === null) {
     if (!spec.deletable) throw new Error('These records are never removed');
@@ -241,11 +328,12 @@ async function applyOne(tx: TenantTx, change: SyncChange) {
       sql`delete from ${spec.table} t using ${record(spec.table, key)} k where ${matches(spec)}`,
     );
   } else if (spec.table === memberships) {
+    await keepAnOwner(tx, data);
     await upsertMembership(tx, spec, data);
   } else {
     await upsert(tx, spec, data);
   }
-  return { key, written: true };
+  return result(true);
 }
 
 /** The Postgres code, if this is a broken constraint: something a later change may put right. */
@@ -273,9 +361,10 @@ export interface Applied {
 }
 
 /**
- * Applies another server's changes. Safe to repeat: a change already here is left alone. One that
- * breaks a constraint is set aside, not allowed to stop the rest. With `retryHeld`, those set aside
- * before are tried again: ask for it on the last page, when what they wait for may have arrived.
+ * Applies another server's changes by the conflict rules. Safe to repeat: a change already here is
+ * left alone. One that breaks a constraint is set aside, not allowed to stop the rest. With
+ * `retryHeld`, those set aside before are tried again and what the two sides broke between them is
+ * put right: ask for it on the last page, when what they wait for may have arrived.
  */
 export async function applyChanges(
   tx: TenantTx,
@@ -295,8 +384,10 @@ export async function applyChanges(
   for (const change of incoming) waiting.set(identity(change), change);
 
   let pending = [...waiting.values()].sort((a, b) => rank(a) - rank(b));
-  const done: { change: SyncChange; key: SyncChange['key']; written: boolean }[] = [];
+  const done: { change: SyncChange; key: SyncChange['key']; written: boolean; local: boolean }[] =
+    [];
   const failed = new Map<SyncChange, string>();
+  const ownerless = new Map<SyncChange, NewAuditEntry>();
   // Again for as long as something succeeds: a record may refer to one that comes later.
   for (let progress = true; progress && pending.length > 0;) {
     progress = false;
@@ -308,7 +399,8 @@ export async function applyChanges(
         done.push({ change, ...result });
         progress = true;
       } catch (error) {
-        const code = constraintCode(error);
+        const code = error instanceof LastOwner ? 'owner' : constraintCode(error);
+        if (error instanceof LastOwner) ownerless.set(change, error.audit);
         if (!code) throw error;
         failed.set(change, code);
         left.push(change);
@@ -317,7 +409,21 @@ export async function applyChanges(
     pending = left;
   }
 
+  const notes: NewAuditEntry[] = [];
+  const relogs: Relog[] = [];
   for (const change of pending) {
+    const note = ownerless.get(change);
+    // Nothing that arrived gave the clinic another owner: the one here stays, and says so.
+    if (retryHeld && note) {
+      notes.push(note);
+      relogs.push({
+        table: change.table,
+        key: change.key,
+        deleted: false,
+        after: change.changedAt,
+      });
+      continue;
+    }
     const row = {
       clinicId,
       tableName: change.table,
@@ -333,7 +439,8 @@ export async function applyChanges(
         set: { change, errorCode: row.errorCode },
       });
   }
-  for (const { change } of done) {
+  const settled = [...done.map(({ change }) => change), ...(retryHeld ? ownerless.keys() : [])];
+  for (const change of settled) {
     if (!held.has(identity(change))) continue;
     await tx
       .delete(syncHeld)
@@ -344,13 +451,29 @@ export async function applyChanges(
         ),
       );
   }
+  if (retryHeld) {
+    const repairs = await settle(tx, clinicId);
+    notes.push(...repairs.audit);
+    relogs.push(...repairs.relogs);
+  }
+  // Before the change log, whose lock other writers take after the audit log's.
+  await appendAudit(tx, notes);
   // Logged last: this takes the log's lock, which writers take only as they commit.
-  for (const { change, key, written } of done) {
-    if (!written) continue;
-    await tx.execute(
-      sql`select app.record_sync_change(${clinicId}::uuid, ${change.table},
-            ${JSON.stringify(key)}::jsonb, ${change.deleted}, ${change.changedAt}::timestamptz, false)`,
+  const log = (table: string, key: SyncChange['key'], deleted: boolean, at: SQL, local: boolean) =>
+    tx.execute(
+      sql`select app.record_sync_change(${clinicId}::uuid, ${table},
+            ${JSON.stringify(key)}::jsonb, ${deleted}, ${at}, ${local})`,
     );
+  for (const { change, key, written, local } of done) {
+    if (!written) continue;
+    await log(change.table, key, change.deleted, sql`${change.changedAt}::timestamptz`, local);
+  }
+  // Made here, and later than what they overrule, so that the other side takes them.
+  for (const { table, key, deleted, after } of relogs) {
+    const at = after
+      ? sql`${after}::timestamptz + interval '1 microsecond'`
+      : sql`clock_timestamp()`;
+    await log(table, key, deleted, at, true);
   }
   const [count] = await rows<{ held: number }>(
     tx,

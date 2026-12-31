@@ -1,6 +1,6 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
 import { createSmsSimulator } from '@clinickel/adapters';
-import { newId, type Actor } from '@clinickel/core';
+import { newId, type Actor, type StaffRole } from '@clinickel/core';
 import {
   DEMO_CLINIC_ID,
   findBrokenAuditEntries,
@@ -15,11 +15,12 @@ import { createApp } from '../app.ts';
 import { readAudit } from '../audit/queries.ts';
 import { createAuth } from '../auth/service.ts';
 import { loadConfig } from '../config.ts';
-import { recordConsent } from '../consent/commands.ts';
+import { recordConsent, withdrawConsent } from '../consent/commands.ts';
+import { readConsent } from '../consent/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
 import { createLogger } from '../logger.ts';
-import { registerPatient, updatePatient } from '../patients/commands.ts';
+import { mergePatients, registerPatient, updatePatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { httpCloudLink } from './client.ts';
 import { syncOnce, type CloudLink } from './exchange.ts';
@@ -57,19 +58,23 @@ async function register(at: TestDatabase, fullName: string, phone: string) {
   return (await execute(at.database, registerPatient, { actor: owner, input })).patientId;
 }
 
-const rename = (at: TestDatabase, patientId: string, fullName: string) =>
-  execute(at.database, updatePatient, {
+/** Changes some details, from a form opened on what is there now. */
+async function edit(at: TestDatabase, patientId: string, changes: Record<string, string>) {
+  const [seen] = await at.asOwner<Record<string, unknown>>(
+    `select full_name as "fullName", phone, sex, date_of_birth::text as "dateOfBirth",
+       date_of_birth_estimated as "dateOfBirthEstimated",
+       preferred_language as "preferredLanguage"
+     from patients where id = $1`,
+    [patientId],
+  );
+  await execute(at.database, updatePatient, {
     actor: owner,
-    input: {
-      patientId,
-      fullName,
-      phone: '+915550003000',
-      sex: 'female',
-      dateOfBirth: '1984-03-12',
-      dateOfBirthEstimated: false,
-      preferredLanguage: 'en',
-    },
+    input: { patientId, ...seen, ...changes, seen },
   });
+}
+
+const rename = (at: TestDatabase, patientId: string, fullName: string) =>
+  edit(at, patientId, { fullName });
 
 const nameOf = async (at: TestDatabase, patientId: string) =>
   (
@@ -266,6 +271,19 @@ describe('sync between a hub and the cloud', () => {
       expect((await sync()).held).toBe(2);
       expect(await nameOf(cloud, id)).toBe('Still Arrives');
       expect((await sync()).held).toBe(2);
+
+      // Only a person can say which is right: changing one number lets both through.
+      const [made] = await hub.asOwner<{ id: string }>(
+        `select m.id from memberships m join users u on u.id = m.user_id where u.phone = $1`,
+        [person.phone],
+      );
+      await execute(hub.database, updateStaff, {
+        actor: owner,
+        input: { ...person, phone: '+915550003109', staffId: made?.id ?? '', active: true },
+      });
+      await sync();
+      expect((await sync()).held).toBe(0);
+      await expectSame();
     },
     SLOW,
   );
@@ -301,6 +319,169 @@ describe('sync between a hub and the cloud', () => {
       [staffId],
     );
     expect(session?.ended).toBe(true);
+  });
+});
+
+describe('changes made on both sides while apart', () => {
+  const apart = async () => expect((await sync()).held).toBe(0);
+  const settle = async () => {
+    await apart();
+    await apart();
+    await expectSame();
+  };
+  const patient = async (at: TestDatabase, id: string) =>
+    (
+      await at.asOwner<{ full_name: string; phone: string; merged_into_id: string | null }>(
+        'select full_name, phone, merged_into_id from patients where id = $1',
+        [id],
+      )
+    )[0];
+  const merge = (at: TestDatabase, keepId: string, duplicateId: string) =>
+    execute(at.database, mergePatients, { actor: owner, input: { keepId, duplicateId } });
+  const systemEntries = async (entityId: string) =>
+    (
+      await cloud.asOwner<{ action: string }>(
+        `select action from audit_log where actor_kind = 'system' and entity_id = $1`,
+        [entityId],
+      )
+    ).map((entry) => entry.action);
+
+  it('keeps each field’s later change, and both values in the log', async () => {
+    const id = await register(hub, 'Field By Field', '+915550004001');
+    await sync();
+    await edit(hub, id, { fullName: 'Name From Hub' });
+    await edit(cloud, id, { phone: '+915550004002', preferredLanguage: 'hi' });
+    await edit(hub, id, { preferredLanguage: 'mr' });
+    await settle();
+    for (const at of [hub, cloud]) {
+      expect(await patient(at, id)).toMatchObject({
+        full_name: 'Name From Hub',
+        phone: '+915550004002',
+      });
+      const logged = await at.asOwner<{ after: unknown }>(
+        `select after_data from audit_log where action = 'patient.update' and entity_id = $1`,
+        [id],
+      );
+      expect(JSON.stringify(logged)).toContain('"hi"');
+      expect(JSON.stringify(logged)).toContain('"mr"');
+    }
+  });
+
+  it('counts a change as later than the value it was made over, whatever the clock', async () => {
+    const id = await register(hub, 'Fast Clock', '+915550004003');
+    await edit(hub, id, { fullName: 'From The Future' });
+    await hub.asOwner(
+      `update patients set field_times = '{"full_name": 9000000000000000}' where id = $1`,
+      [id],
+    );
+    await sync();
+    await edit(cloud, id, { fullName: 'Corrected Since' });
+    await settle();
+    expect((await patient(hub, id))?.full_name).toBe('Corrected Since');
+  });
+
+  it('lets a withdrawal stand over an agreement that had not seen it', async () => {
+    const id = await register(hub, 'Two Minds', '+915550004004');
+    const agree = (at: TestDatabase) =>
+      execute(at.database, recordConsent, {
+        actor: owner,
+        input: {
+          patientId: id,
+          purpose: 'care',
+          language: 'en',
+          method: 'verbal',
+          guardian: null,
+          noticeLanguage: 'en',
+          noticeVersion: 1,
+        },
+      });
+    const stateAt = async (at: TestDatabase) =>
+      (
+        await query(at.database, readConsent, { actor: owner, input: { patientId: id } })
+      ).purposes.find((one) => one.purpose === 'care')?.state;
+
+    await agree(hub);
+    await sync();
+    await execute(hub.database, withdrawConsent, {
+      actor: owner,
+      input: { patientId: id, purpose: 'care', language: 'en', method: 'verbal', guardian: null },
+    });
+    // Later by the clock, but taken where the withdrawal was not yet known.
+    await agree(cloud);
+    await settle();
+    expect(await stateAt(hub)).toBe('withdrawn');
+    expect(await stateAt(cloud)).toBe('withdrawn');
+
+    // Agreed again knowing of it.
+    await agree(cloud);
+    await settle();
+    expect(await stateAt(hub)).toBe('given');
+  });
+
+  it('keeps only the later of two merges that point at each other', async () => {
+    const one = await register(hub, 'Loop One', '+915550004005');
+    const two = await register(hub, 'Loop Two', '+915550004006');
+    await sync();
+    await merge(hub, one, two);
+    await merge(cloud, two, one);
+    await settle();
+    for (const at of [hub, cloud]) {
+      expect((await patient(at, one))?.merged_into_id).toBe(two);
+      expect((await patient(at, two))?.merged_into_id).toBeNull();
+    }
+    expect(await systemEntries(two)).toContain('patient.unmerge');
+  });
+
+  it('keeps the later of two opening periods that overlap', async () => {
+    const [branch] = await hub.asOwner<{ id: string }>('select id from branches limit 1');
+    const branchId = branch?.id ?? '';
+    const hours = (at: TestDatabase, opens: string, closes: string) =>
+      execute(at.database, setOpeningHours, {
+        actor: owner,
+        input: { branchId, periods: [{ day: 3, opens, closes }] },
+      });
+    await hours(hub, '08:00', '12:00');
+    await hours(cloud, '09:00', '13:00');
+    await settle();
+    const found = await hub.asOwner('select opens, closes from opening_periods where day = 3');
+    expect(found).toEqual([{ opens: '09:00', closes: '13:00' }]);
+    expect(await systemEntries(branchId)).not.toEqual([]);
+  });
+
+  it('never leaves the clinic without an owner', async () => {
+    const make = (fullName: string, phone: string) =>
+      execute(cloud.database, addStaff, {
+        actor: owner,
+        input: { fullName, phone, roles: ['owner'], branches: 'all' },
+      });
+    const owners = async (at: TestDatabase) =>
+      at.asOwner<{ id: string }>(
+        `select id from memberships where active and 'owner' = any(roles) order by id`,
+      );
+    await make('Owner A', '+915550004101');
+    await make('Owner B', '+915550004102');
+    await sync();
+    const [first, second, ...others] = await owners(cloud);
+    const remove = async (at: TestDatabase, staffId: string) => {
+      const [row] = await at.asOwner<{ fullName: string; phone: string; roles: StaffRole[] }>(
+        `select m.full_name as "fullName", u.phone, m.roles,
+           m.registration_number as "registrationNumber" from memberships m
+         join users u on u.id = m.user_id where m.id = $1`,
+        [staffId],
+      );
+      if (!row) throw new Error('No such owner');
+      const input = { ...row, staffId, branches: 'all', active: false };
+      await execute(at.database, updateStaff, { actor: owner, input });
+    };
+    // The demo clinic's own owners go first, leaving exactly two.
+    for (const { id } of others) await remove(cloud, id);
+    await sync();
+    await remove(hub, second?.id ?? '');
+    await remove(cloud, first?.id ?? '');
+    await settle();
+    expect(await owners(hub)).toEqual([{ id: first?.id }]);
+    expect(await owners(cloud)).toEqual([{ id: first?.id }]);
+    expect(await systemEntries(first?.id ?? '')).toContain('staff.update');
   });
 });
 

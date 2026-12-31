@@ -172,11 +172,29 @@ describe('searching', () => {
 });
 
 describe('changing details', () => {
+  it('does not undo a change made since the form was opened', async () => {
+    const opened = details({ fullName: 'Stale Form', phone: '+915550002810' });
+    const id = await register(opened);
+    const save = (changes: Partial<typeof opened>) =>
+      execute(test.database, updatePatient, {
+        actor: doctor,
+        input: { patientId: id, ...opened, ...changes, seen: opened },
+      });
+    await save({ phone: '+915550002811' });
+    await save({ fullName: 'Renamed Form' });
+    expect((await profile(id)).patient).toMatchObject({
+      fullName: 'Renamed Form',
+      phone: '+915550002811',
+    });
+    await expect(save({ phone: '+915550002812' })).rejects.toMatchObject({ code: 'conflict' });
+  });
+
   it('keeps before and after', async () => {
     const id = await register({ fullName: 'Deepa Nair', phone: '+915550002800' });
     const input = {
       patientId: id,
       ...details({ fullName: 'Deepa Menon', phone: '+915550002801' }),
+      seen: details({ fullName: 'Deepa Nair', phone: '+915550002800' }),
     };
     await execute(test.database, updatePatient, { actor: doctor, input });
     expect((await profile(id)).patient.fullName).toBe('Deepa Menon');
@@ -262,7 +280,7 @@ describe('merging', () => {
     await merge(one, two);
     await expect(merge(two, one)).rejects.toMatchObject({ code: 'conflict' });
     await expect(merge(one, two)).rejects.toMatchObject({ code: 'conflict' });
-    const input = { patientId: two, ...details() };
+    const input = { patientId: two, ...details(), seen: details() };
     await expect(
       execute(test.database, updatePatient, { actor: doctor, input }),
     ).rejects.toMatchObject({ code: 'conflict' });

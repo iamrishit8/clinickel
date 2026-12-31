@@ -21,6 +21,23 @@ export interface Typed {
 
 export type Wrong = 'fullName' | 'phone' | 'sex' | 'age' | 'dateOfBirth';
 
+/** The editable part of a record. */
+export const detailsOf = ({
+  fullName,
+  phone,
+  sex,
+  dateOfBirth,
+  dateOfBirthEstimated,
+  preferredLanguage,
+}: PatientSummary): PatientDetails => ({
+  fullName,
+  phone,
+  sex,
+  dateOfBirth,
+  dateOfBirthEstimated,
+  preferredLanguage,
+});
+
 export function typedFrom(
   patient: PatientSummary | undefined,
   start: { phone?: string; fullName?: string; preferredLanguage: string },

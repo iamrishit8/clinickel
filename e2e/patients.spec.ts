@@ -137,6 +137,14 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await page.getByRole('button', { name: 'Separate records' }).click();
   await expect(duplicates).toBeVisible();
 
+  // Only what was changed is saved, so the form sends the record as it opened.
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  const form = page.getByRole('dialog', { name: 'Edit details' });
+  await form.getByLabel('Language for messages').selectOption('hi');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  await expect(form).toBeHidden();
+
   // Back to the search, which still holds the number. A record once loaded stays with the hub gone.
   await page.getByRole('link', { name: 'Back to search' }).click();
   const results = page.getByRole('list', { name: 'Patients found' });

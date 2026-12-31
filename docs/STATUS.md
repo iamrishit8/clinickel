@@ -38,7 +38,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
 - [x] 3.2 Change log and two-way sync, resumable
 - [x] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
-- [ ] 3.3 Conflict rules from 2.2
+- [x] 3.3 Conflict rules from 2.2
 - [ ] 3.4 Device outbox and recent-record cache
 - [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
 - [ ] 3.6 Pairing a device by QR; hub health in the owner's screen
@@ -208,6 +208,10 @@ None.
 ## Handoff notes
 
 Newest first, a few lines per package.
+
+- **3.3:** Conflict rules are in (D053; ARCHITECTURE "Conflict rules"). Each is tested between two databases over the cloud's routes; `pnpm check` and the browser tests pass on macOS. Not run over a real network; CI has not run it. Migrations 0020-0021: hub and cloud must both update before syncing again.
+  - 3.4: a queued patient edit must keep its `seen` values, and needs somewhere to show a refusal. 3.6: show held changes (one number hired twice) to the owner. 3.7: clocks: a field's time only has to beat the value it replaced, so a fast clock still wins over changes made apart from it; test that, and repairs across several pages.
+  - 4.x, 5.x, 7.x, 10.x: the rules for allergies, tokens, bills and stock are yours to build (ARCHITECTURE "Conflict rules").
 
 - **3.2b:** the audit log syncs both ways, one chain per server (D052; `db/src/audit-sync.ts`). Tested between two databases over the cloud's routes; no screen change, and the log does not say which computer an entry came from. Device names are not synced, so another server's device shows as an ID in entry details.
   - 3.5: restore must give the database a new server ID (RUNBOOK). 3.6: hub health could show unsent entries (`sync_state.pushed_log`). 3.7: ordering follows each origin's clock; test a restored hub and a restored cloud (cursors).

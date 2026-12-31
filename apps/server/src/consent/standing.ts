@@ -20,6 +20,7 @@ export async function consentOf(tx: TenantTx, patient: PatientRow, now = new Dat
     decision: event.decision,
     byGuardian: event.guardianName !== null,
     recordedAt: event.createdAt,
+    answers: event.answers,
   }));
   return {
     age: ageGroup(patient.dateOfBirth, today),

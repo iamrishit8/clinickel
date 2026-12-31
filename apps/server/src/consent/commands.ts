@@ -38,7 +38,7 @@ async function decide(
   const patient = await mustBeCurrent(tx, patientId);
   // Taken under the lock, so that decisions are in the order they were saved.
   const recordedAt = new Date();
-  const { age, purposes } = await consentOf(tx, patient, recordedAt);
+  const { age, purposes, events } = await consentOf(tx, patient, recordedAt);
   const refusal = refusesDecider(age, decision, guardian?.relation ?? null);
   if (refusal) throw new AppError('validation_failed', REFUSALS[refusal]);
   const state = purposes.find((one) => one.purpose === purpose)?.state;
@@ -61,6 +61,13 @@ async function decide(
     clinicId: actor.clinicId,
     patientId,
     recordedBy: actor.kind === 'staff' ? actor.staffId : null,
+    // What this agreement was made knowing of, so that only those withdrawals are undone.
+    answers:
+      decision === 'given'
+        ? events
+            .filter((event) => event.purpose === purpose && event.decision === 'withdrawn')
+            .map((event) => event.id)
+        : null,
     createdAt: recordedAt,
   });
   return {

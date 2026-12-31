@@ -6,6 +6,7 @@ import {
   date,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -33,6 +34,8 @@ export const patients = pgTable(
      */
     mergedIntoId: uuid('merged_into_id'),
     mergedAt: timestamp('merged_at', { withTimezone: true }),
+    /** When each field was last changed, in microseconds. Written by a trigger, read by sync. */
+    fieldTimes: jsonb('field_times').$type<Record<string, number>>().notNull().default({}),
   },
   (table) => [
     unique('patients_clinic_id_id').on(table.clinicId, table.id),

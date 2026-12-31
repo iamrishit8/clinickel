@@ -17,7 +17,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, post } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { patientHref } from '../shell/routes.ts';
-import { readForm, typedFrom, type Typed, type Wrong } from './details.ts';
+import { detailsOf, readForm, typedFrom, type Typed, type Wrong } from './details.ts';
 import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
 
@@ -40,8 +40,10 @@ export function PatientForm({
   const words = t.patients;
   const toast = useToast();
   const today = todayInIndia(new Date());
+  // The record as the form opened, even if the page behind reads it again.
+  const [seen] = useState(patient);
   const [typed, setTyped] = useState<Typed>(() =>
-    typedFrom(patient, { ...start, preferredLanguage: locale }, today),
+    typedFrom(seen, { ...start, preferredLanguage: locale }, today),
   );
   const [wrong, setWrong] = useState<Wrong[]>([]);
   const [pending, setPending] = useState(false);
@@ -63,14 +65,18 @@ export function PatientForm({
   };
 
   async function save(separateFrom: string[]) {
-    const read = readForm(typed, today, patient);
+    const read = readForm(typed, today, seen);
     if ('wrong' in read) return setWrong(read.wrong);
     const { details } = read;
     setPending(true);
     setError(undefined);
     try {
-      if (patient) {
-        await send('/api/patients/update', { patientId: patient.id, ...details });
+      if (seen) {
+        await send('/api/patients/update', {
+          patientId: seen.id,
+          ...details,
+          seen: detailsOf(seen),
+        });
         toast.show({ tone: 'success', title: words.saved });
         onDone();
         return;

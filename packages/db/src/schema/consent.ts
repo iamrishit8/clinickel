@@ -5,7 +5,7 @@ import {
   GUARDIAN_RELATIONS,
 } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { tenantColumns } from './clinic.ts';
 import { patients } from './people.ts';
 import { oneOf } from './sql.ts';
@@ -25,6 +25,8 @@ export const consentEvents = pgTable(
     guardianName: text('guardian_name'),
     guardianRelation: text('guardian_relation', { enum: GUARDIAN_RELATIONS }),
     recordedBy: uuid('recorded_by'),
+    /** For an agreement: the IDs of the withdrawals it was made knowing of. */
+    answers: jsonb('answers').$type<string[]>(),
   },
   (table) => [
     foreignKey({
