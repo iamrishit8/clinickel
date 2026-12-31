@@ -31,7 +31,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 2.5 Patient registration by phone number, family under one number, duplicate detection and merging
 - [x] 2.6 Consent records: purpose, language, withdrawal, guardians for minors
 - [x] 2.7 Clinic setup wizard: hours, doctors, fees, letterhead
-- [ ] 2.R Phase 2 review and exit test
+- [x] 2.R Phase 2 review and exit test
 
 ## Phase 3: Offline core
 
@@ -207,6 +207,14 @@ None.
 
 Newest first, a few lines per package.
 
+- **2.R:** Exit test, run 2026-12-31:
+  - One clinic cannot read another's data: **pass.** Every table is checked for forced row-level security (`isolation.db.test.ts`), and a second clinic's owner, given the demo clinic's record IDs, is shown nothing by any read route and changes nothing by any write that names a record (`access.db.test.ts`, added in this review).
+  - Each role sees only what it should: **pass.** Every route is called as each of the six roles and by a locked owner, and the permission matrix is tested against SECURITY.md.
+  - All tests: **pass** on macOS (412 unit and database, 227 browser, 13 skipped).
+  - **Not checked:** Linux (Docker was not running) and GitHub CI for Phase 2 (not pushed yet; CI for Phase 1 passed).
+  - Fixed: the app's own 30-second check kept sessions alive, so the 12-hour idle limit never applied (D049); duplicate detection missed the number of a record merged two levels down; a failed choice of clinic at sign-in showed nothing; a merge, separation or device sign-out resent after a lost answer now repeats safely.
+  - Next session: check `gh run list` and fix CI first if it failed.
+  - Not fixed: 3.3, editing a patient saves the whole record, so a stale form overwrites a newer change without warning (both stay in the log). 15.2, the web bundle is over Vite's 500 kB warning. The open points under 2.6 and 2.7 (no real clinic can be created, consent wording needs review, Hindi needs a native speaker) stand. The review read the server, database, rules and screens; it did not reread the translation strings or the schema files line by line.
 - **2.7:** Setup is in (D048; ARCHITECTURE "Clinic setup"; `apps/web/src/setup`, `server/src/identity/setup.ts`). Settings is the wizard, Staff manages people and resets authenticators; devices stay in the account dialog. 3.5/16.1: **there is still no way to create a real clinic**; only the demo seed does. 4.1: build on `opening_periods`; holidays and doctor hours are not done. 5.7: print with `Letterhead.tsx` (no print layout yet). 7.1: consultation fees are in `doctor_profiles`. 2.R: the web bundle is over Vite's 500 kB warning (not checked whether it was before); server errors show one sentence per error code; Hindi words need native review.
 - **2.6:** Consent is in (D047; ARCHITECTURE "Consent", SECURITY "Consent"). 8.x, 11.x, 13.6, 14.2: call `consentOf` (`server/src/consent/standing.ts`) and act only on `given`; 3.3 needs "withdrawal wins". 2.R: the clinic cannot yet edit the wording or print a paper form, and the name in the notice is "this clinic". Wording (English and Hindi) is a draft needing legal and native review; guardians are not verified. The demo clinic has no consent records. Browser tests cannot sign one person in from two specs (30 s gap, 5 codes an hour): `e2e/consent.ts` runs inside the patients test.
 - **2.5:** Patients are in (D045, D046; ARCHITECTURE "Patients"). Anything that stores a `patient_id` must read across `patientGroup` and resolve with `currentPatients`, never move rows on merge. 2.6: guardians and consent hang off a record, so read them across the group too; minors are `ageOn(...) < 18`, and an age-only patient has an estimated date. `apps/server/src/api.ts` now makes a module's routes. 2.R: the duplicate check reads all candidates per request and name search is a plain `ILIKE`; measure at size in 15.2. Still not done: a link from a patient's page to their activity history, and Hindi words need native review.
