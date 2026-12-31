@@ -23,6 +23,14 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - Secret scan on every commit (`scripts/secret-scan.mjs`).
 - Unattended sessions run without MCP servers. A pre-push hook refuses to rewrite or delete published history; it guards against mistakes, since `--no-verify` skips it.
 
+## Sync
+
+- A hub is let in by a key an owner registers (`hub.add`, after the second factor) and can revoke. The cloud keeps only its SHA-256. The key is a secret: it reads and writes the whole clinic.
+- Row-level security holds each request to the key's clinic. Only the listed tables are accepted, and nothing is removed except branch links and opening hours.
+- A hub is trusted for its own clinic: what it sends is taken as that clinic's data, staff and roles included. A stolen key or hub computer can therefore add an owner. Revoke the key at once.
+- HTTPS only (plain HTTP is accepted for a cloud on the same computer, for tests). Redirects are refused, so the key is not sent elsewhere.
+- Copying by a hub is not written to the audit log as viewing. Changes made by sync are not yet in the receiving side's log (3.2b).
+
 ## Roles and permissions
 
 Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in `core` lists them, and a test holds this table to it. `system` is the server with nobody signed in. A person may do what any of their roles may (D038, D043).
@@ -55,6 +63,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
+| `hub.add`             | yes   |        |              |            |     |            |        |
+| `hub.list`            | yes   |        |              |            |     |            |        |
+| `hub.revoke`          | yes   |        |              |            |     |            |        |
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).

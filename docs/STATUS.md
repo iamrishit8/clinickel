@@ -36,7 +36,8 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 ## Phase 3: Offline core
 
 - [x] 3.1 Prove the riskiest parts first: hub on the clinic network, trusted local certificate, install and camera access on Android, iOS, Windows
-- [ ] 3.2 Change log and two-way sync, resumable
+- [x] 3.2 Change log and two-way sync, resumable
+- [ ] 3.2b Sync the audit log: each entry keeps its origin's chain, so both sides show who changed what, including changes received by sync
 - [ ] 3.3 Conflict rules from 2.2
 - [ ] 3.4 Device outbox and recent-record cache
 - [ ] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
@@ -207,6 +208,11 @@ None.
 ## Handoff notes
 
 Newest first, a few lines per package.
+
+- **3.2:** Hub to cloud sync is in (D051; ARCHITECTURE "Sync between hub and cloud"; RUNBOOK). Tested: two databases over the cloud's real routes (cut line, lost answer, concurrent edits, held changes) and two real server processes filling an empty hub. Not run over a real network; no screen.
+  - **3.2b:** the audit log stays on the server where it was written, so changes received by sync are not in the receiving side's activity log. `audit_log` numbers and chains entries in a trigger per database; keep each origin's chain apart.
+  - 3.3: the whole record that changed later wins (`applyOne`, `db/src/sync.ts`); field-level rules need per-field times from the trigger. Also open: rows in `sync_held` (same number hired twice); opening hours merge day by day rather than a week as a whole; consent is a ledger so both decisions arrive, but check "withdrawal wins"; merges made apart can loop; "one owner remains" can be broken by two sides. Nothing guards against a badly wrong clock (3.7).
+  - 3.5: `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` must be set by the installer; a cloud and hub on different migration counts stop syncing until both update. 3.6: show `sync_state`, held count and hubs to the owner; make the key in the browser and send only its hash (`/api/hubs`). 3.7: restoring the cloud from a backup leaves hub cursors ahead of it.
 
 - **3.1:** Hub HTTPS and `#/connect` are in (D050; ARCHITECTURE "Hub on the clinic network"; RUNBOOK "Setting up clinic devices").
   - **Proven on this Mac:** HTTPS on the LAN address and `.local` name; plain HTTP from the LAN address gets no API; Apple's `security verify-cert` accepts the certificate and rejects a public name signed by the same authority; in Chromium (trusting only the hub's key) the offline copy, installability and a fake camera work.

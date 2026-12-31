@@ -10,6 +10,7 @@ const SAFE_FIELDS = new Set([
   'durationMs',
   'errorCode',
   'errorName',
+  'held',
   'host',
   'httpsPort',
   'job',

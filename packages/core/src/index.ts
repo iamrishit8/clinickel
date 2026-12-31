@@ -41,3 +41,4 @@ export * from './sections.ts';
 export * from './patients/age.ts';
 export * from './patients/matching.ts';
 export * from './patients/permissions.ts';
+export * from './sync/permissions.ts';

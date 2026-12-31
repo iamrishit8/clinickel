@@ -227,3 +227,16 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Name:** the computer's own `<name>.local`, which Windows and macOS announce themselves. Rejected for now: an mDNS responder of our own.
 - **Where:** `apps/server/src/hub`, not `apps/hub`, because the running server needs it. Certificates are made with `@peculiar/x509`, since a clinic's Windows PC has no OpenSSL.
 - **Offline:** all of it is made and served by the hub. The setup screen is part of the app, so its checks work from the offline copy; only the addresses and fingerprint need the hub.
+
+## D051 The change log holds which records changed, not what they held (2026-12-31)
+
+- **Log:** one row per record in `sync_changes`, written by database triggers, with a number, the time of the change and whether it was made here. The record is read when sent. So no write can forget to log, a long outage costs no more space than the data, and sending twice is harmless. Rejected: a log of every change with its contents (grows without limit, and the history is already the audit log); finding changes by `updated_at` (misses removals, and depends on clocks).
+- **Order:** numbered under a per-clinic lock taken as the transaction commits, so a reader never passes a number that commits later.
+- **Direction:** the hub does everything: it pulls, then pushes what was made there. The cloud only answers, so a hub needs no open port on the internet.
+- **Two changes to one record:** the later one wins, whole record, until 3.3. A local edit is always later than the version it was made over, even if the clocks disagree.
+- **A change that breaks a constraint** (one number hired on both sides) is set aside in `sync_held`, tried again later and counted; it never stops the rest. 3.3 decides these.
+- **Not synced:** devices, sessions, PINs, authenticator secrets, outbox, idempotency keys. Secrets stay on the server where they were made, so an owner adds an authenticator on the hub and on the cloud separately. Received changes raise no outbox events.
+- **Hub key:** `<clinic ID>.<256 random bits>`, made where the owner is; the cloud is sent only the hash, so the secret is never in its database or its saved results. Rejected: a key returned by the cloud, which the idempotency store would keep.
+- **Versions:** hub and cloud exchange records only with the same migration count, so no column is silently dropped. The hub carries on alone until updated.
+- **Where:** storage in `packages/db/src/sync.ts`, the exchange in `apps/server/src/sync`. No `packages/sync` yet: there is nothing to share with the browser until 3.4.
+- **Audit log:** not synced yet (3.2b), because each database chains its own entries.

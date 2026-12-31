@@ -28,6 +28,13 @@ A hub's data directory holds the database, its passwords and `postgres.log`; cop
 
 Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standard output. Quote the `requestId` from an error to find its log line.
 
+## Syncing a hub with the cloud
+
+There is no screen for this yet (3.6). The hub needs `CLINICKEL_CLOUD_URL` (the cloud's HTTPS address) and `CLINICKEL_SYNC_KEY`, never committed to a file in the repository. The key is `<clinic ID>.<43 random characters>` (`newHubKey` in `apps/server/src/sync/key.ts`); the owner registers its SHA-256 with `POST /api/hubs/add` (`name`, `keyHash`). Demo data must be off.
+
+- The log says `synced with the cloud`, or `sync with the cloud failed` with a code: `unauthenticated` (key wrong or revoked), `conflict` (hub and cloud on different versions: update the older), anything else is usually no internet. It retries by itself.
+- `changes held back from sync` means some records could not be applied and the two do not match. They are in `sync_held`, with the Postgres error code.
+
 ## Signing in
 
 With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner and doctor) to `5550000107`. No message is sent: read the code from `curl localhost:3000/api/dev/messages`. With `pnpm dev:web`, start the hub beside it.

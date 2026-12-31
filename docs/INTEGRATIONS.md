@@ -18,6 +18,10 @@ Every outside service has a simulator first. Each adapter records here: simulato
 
 No account or key: each hub is its own authority (D050). Not replaced by a simulator, but **real devices are stood in for** by browsers on the build computer; see 16.1b in STATUS.md.
 
+## Cloud (hub to cloud sync)
+
+Our own server, so no outside account. Tests run the cloud in the same process or on this computer; **no hosted cloud exists** (16.1), and sync has not run over a real internet link.
+
 ## SMS
 
 `Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.

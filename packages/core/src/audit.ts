@@ -4,6 +4,7 @@ import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import { isAllowed, type Actor, type Permission } from './permissions.ts';
+import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 
 export const AUDIT_PERMISSIONS = {
   read: { action: 'audit.read', roles: ['owner'] },
@@ -27,6 +28,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   opening_hours: IDENTITY_PERMISSIONS.readClinic,
   doctor_profile: IDENTITY_PERMISSIONS.readClinic,
   letterhead: IDENTITY_PERMISSIONS.readClinic,
+  hub: SYNC_PERMISSIONS.listHubs,
   session: AUDIT_PERMISSIONS.read,
   patient: PATIENT_PERMISSIONS.read,
   consent: CONSENT_PERMISSIONS.read,
@@ -48,6 +50,7 @@ const NOT_ABOUT_PATIENTS = new Set([
   'opening_hours',
   'doctor_profile',
   'letterhead',
+  'hub',
 ]);
 
 export const isPatientRecord = (entityType: string) => !NOT_ABOUT_PATIENTS.has(entityType);

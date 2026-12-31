@@ -11,6 +11,7 @@ describe('loadConfig', () => {
       database: { kind: 'embedded', dataDir: '.data', port: 54329 },
       seedDemo: false,
       tls: { port: 3443, dataDir: '.data' },
+      sync: undefined,
     });
   });
 
@@ -32,6 +33,29 @@ describe('loadConfig', () => {
         CLINICKEL_SEED_DEMO: 'true',
       });
     expect(load).toThrow('CLINICKEL_SEED_DEMO');
+  });
+
+  it('syncs a hub only with both settings, over an encrypted line', () => {
+    const clinicId = '019b76da-a800-7000-8000-000000000001';
+    const key = `${clinicId}.${'a'.repeat(43)}`;
+    const load = (changes: Record<string, string>) =>
+      loadConfig({ CLINICKEL_MODE: 'hub', ...changes });
+    const url = 'https://cloud.example';
+    expect(load({ CLINICKEL_CLOUD_URL: url, CLINICKEL_SYNC_KEY: key }).sync).toEqual({
+      url,
+      key,
+      clinicId,
+    });
+    expect(() => load({ CLINICKEL_CLOUD_URL: url })).toThrow('CLINICKEL_SYNC_KEY');
+    expect(() => load({ CLINICKEL_SYNC_KEY: key })).toThrow('CLINICKEL_CLOUD_URL');
+    const plain = { CLINICKEL_CLOUD_URL: 'http://cloud.example', CLINICKEL_SYNC_KEY: key };
+    expect(() => load(plain)).toThrow('CLINICKEL_CLOUD_URL');
+    const demo = {
+      CLINICKEL_CLOUD_URL: url,
+      CLINICKEL_SYNC_KEY: key,
+      CLINICKEL_SEED_DEMO: 'true',
+    };
+    expect(() => load(demo)).toThrow('CLINICKEL_SEED_DEMO');
   });
 
   it('requires a mode', () => {

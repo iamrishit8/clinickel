@@ -31,7 +31,8 @@ export type { Jobs, OutboxJob } from './jobs.ts';
 export * from './consent.ts';
 export * from './patients.ts';
 export * from './setup.ts';
-export { migrateDatabase } from './migrate.ts';
+export * from './sync.ts';
+export { migrateDatabase, SCHEMA_VERSION } from './migrate.ts';
 export {
   appendAudit,
   claimIdempotencyKey,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HUB_KEY_PATTERN } from './sync/key.ts';
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
@@ -14,6 +15,9 @@ const envSchema = z.object({
   CLINICKEL_DATABASE_ADMIN_URL: postgresUrl.optional(),
   CLINICKEL_DATA_DIR: z.string().default('.data'),
   CLINICKEL_DATABASE_PORT: z.coerce.number().int().min(1).max(65535).default(54329),
+  // Hub only, both or neither: where to sync and the key the owner registered in the cloud.
+  CLINICKEL_CLOUD_URL: z.url({ protocol: /^https?$/ }).optional(),
+  CLINICKEL_SYNC_KEY: z.string().regex(HUB_KEY_PATTERN).optional(),
   CLINICKEL_SEED_DEMO: z.enum(['true', 'false']).default('false'),
 });
 
@@ -32,6 +36,8 @@ export interface ServerConfig {
   logLevel: z.infer<typeof envSchema>['CLINICKEL_LOG_LEVEL'];
   database: DatabaseConfig;
   seedDemo: boolean;
+  /** Absent in the cloud, and on a hub that syncs nowhere. */
+  sync: { url: string; key: string; clinicId: string } | undefined;
 }
 
 /** Names the bad variables but never their values, which may be secrets. */
@@ -61,6 +67,20 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   // Invented patients must never appear among real ones.
   if (cloud && seedDemo) throw new ConfigError(['CLINICKEL_SEED_DEMO']);
 
+  const cloudUrl = values.CLINICKEL_CLOUD_URL;
+  const key = values.CLINICKEL_SYNC_KEY;
+  if (Boolean(cloudUrl) !== Boolean(key)) {
+    throw new ConfigError([cloudUrl ? 'CLINICKEL_SYNC_KEY' : 'CLINICKEL_CLOUD_URL']);
+  }
+  if (cloudUrl) {
+    const { protocol, hostname } = new URL(cloudUrl);
+    // Patient records and the key travel on this line: unencrypted only to this same computer.
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+    if (cloud || (protocol !== 'https:' && !local)) throw new ConfigError(['CLINICKEL_CLOUD_URL']);
+    // Invented patients must not reach the cloud either.
+    if (seedDemo) throw new ConfigError(['CLINICKEL_SEED_DEMO']);
+  }
+
   return {
     mode: values.CLINICKEL_MODE,
     host: values.CLINICKEL_HOST,
@@ -77,5 +97,9 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
           port: values.CLINICKEL_DATABASE_PORT,
         },
     seedDemo,
+    sync:
+      cloudUrl && key
+        ? { url: cloudUrl, key, clinicId: HUB_KEY_PATTERN.exec(key)?.[1] ?? '' }
+        : undefined,
   };
 }

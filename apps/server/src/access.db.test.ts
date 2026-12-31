@@ -22,6 +22,7 @@ import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
+import * as hubs from './sync/hubs.ts';
 import { createLogger } from './logger.ts';
 import { execute } from './pipeline/command.ts';
 import * as patientCommands from './patients/commands.ts';
@@ -61,6 +62,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/consent/withdraw': desk,
   'GET /api/audit/entries': ownerOnly,
   'GET /api/audit/check': ownerOnly,
+  'GET /api/hubs/list': ownerOnly,
+  'POST /api/hubs/add': ownerOnly,
+  'POST /api/hubs/revoke': ownerOnly,
 };
 
 let test: TestDatabase;
@@ -170,6 +174,7 @@ describe('routes', () => {
       readPatient: patientQueries.readPatient,
       readAudit: auditQueries.readAudit,
       readConsent: consentQueries.readConsent,
+      readHubs: hubs.readHubs,
     };
     const writes = {
       ...commands,
@@ -177,6 +182,8 @@ describe('routes', () => {
       setDoctorProfile: setup.setDoctorProfile,
       setLetterhead: setup.setLetterhead,
       ...consentCommands,
+      addHub: hubs.addHub,
+      revokeHub: hubs.revokeHub,
       registerPatient: patientCommands.registerPatient,
       updatePatient: patientCommands.updatePatient,
       mergePatients: patientCommands.mergePatients,
@@ -241,7 +248,14 @@ describe('a change of roles', () => {
 describe('another clinic', () => {
   const phone = '5550000300';
   /** IDs of the demo clinic, known to the outsider as if leaked. */
-  const theirs = { patientId: '', otherPatientId: '', branchId: '', staffId: '', deviceId: '' };
+  const theirs = {
+    patientId: '',
+    otherPatientId: '',
+    branchId: '',
+    staffId: '',
+    deviceId: '',
+    hubId: '',
+  };
   const secrets: string[] = [];
   let outsider: Person;
 
@@ -275,9 +289,22 @@ describe('another clinic', () => {
       'GET /api/identity/clinic',
     );
     theirs.branchId = clinic.branches[0]?.id ?? '';
+    theirs.hubId = (
+      await body<{ result: { hubId: string } }>(owner, 'POST /api/hubs/add', {
+        name: 'Front desk computer',
+        keyHash: 'a'.repeat(64),
+      })
+    ).result.hubId;
     theirs.staffId = as('doctor').identity.staffId;
     theirs.deviceId = as('doctor').identity.deviceId;
-    secrets.push(clinic.name, patient.fullName, 'Perizad', '5550002400', ...Object.values(theirs));
+    secrets.push(
+      clinic.name,
+      patient.fullName,
+      'Front desk computer',
+      'Perizad',
+      '5550002400',
+      ...Object.values(theirs),
+    );
 
     await execute(test.database, commands.createClinic, {
       actor: { kind: 'system', clinicId: newId() },
@@ -321,9 +348,13 @@ describe('another clinic', () => {
       [`GET /api/audit/entries?entityId=${patientId}`],
       ['GET /api/audit/entries'],
       ['GET /api/audit/check'],
+      ['GET /api/hubs/list'],
     ];
     const listed = Object.keys(ROUTES).filter(
-      (route) => !/set-|add-|update|rename|revoke|reset|register|merge|record|withdraw/.test(route),
+      (route) =>
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw/.test(
+          route,
+        ),
     );
     expect(listed.filter((route) => !reads.some(([read]) => read === route))).toEqual([]);
 
@@ -341,7 +372,7 @@ describe('another clinic', () => {
   });
 
   it('can change nothing in this one', async () => {
-    const { patientId, otherPatientId, branchId, staffId, deviceId } = theirs;
+    const { patientId, otherPatientId, branchId, staffId, deviceId, hubId } = theirs;
     const person = {
       fullName: 'Changed',
       phone: '+915550002499',
@@ -392,6 +423,7 @@ describe('another clinic', () => {
         { ...decision, noticeLanguage: 'en', noticeVersion: NOTICE_VERSION },
       ],
       ['POST /api/consent/withdraw', decision],
+      ['POST /api/hubs/revoke', { hubId }],
     ];
     for (const [route, input] of writes) {
       expect((await outsider.send(route, input)).status, route).toBe(404);

@@ -11,6 +11,8 @@ import { createSecureListener } from './hub/listen.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { workOutbox } from './pipeline/outbox.ts';
 import { describeError } from './redact.ts';
+import { httpCloudLink } from './sync/client.ts';
+import { startSync } from './sync/loop.ts';
 
 const SHUTDOWN_LIMIT_MS = 10_000;
 /** Where `pnpm --filter @clinickel/web build` puts the staff app. */
@@ -72,11 +74,22 @@ async function start(): Promise<void> {
     }),
   );
 
+  const stopSync = new AbortController();
+  const sync =
+    config.sync &&
+    startSync({
+      database,
+      clinicId: config.sync.clinicId,
+      cloud: httpCloudLink({ ...config.sync, signal: stopSync.signal }),
+      logger,
+    });
+
   const stop = (signal: string) => {
     logger.info('server stopping', { signal });
     setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
     const stopped = new Promise((resolve) => server.close(resolve));
-    Promise.all([stopped, secure?.close()]).then(() => {
+    stopSync.abort();
+    Promise.all([stopped, secure?.close(), sync?.stop()]).then(() => {
       database.close().then(
         () => process.exit(0),
         (error: unknown) => {

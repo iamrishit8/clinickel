@@ -120,6 +120,20 @@
       "when": 1798680346898,
       "tag": "0016_protect-clinic-setup",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798682436791,
+      "tag": "0017_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798682437423,
+      "tag": "0018_protect-and-record-sync",
+      "breakpoints": true
     }
   ]
 }

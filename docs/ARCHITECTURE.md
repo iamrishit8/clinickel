@@ -77,7 +77,7 @@ Tables: `devices`, `device_people`, `sessions`, `pins`, `second_factors` (all pe
 
 ## Writes, events and jobs
 
-All changes to clinic data go through `execute` (`apps/server/src/pipeline/command.ts`); reads that show patient records go through `query`. Seeds are the only other writer.
+All changes to clinic data go through `execute` (`apps/server/src/pipeline/command.ts`); reads that show patient records go through `query`. The only other writers are seeds, sign-in, and sync applying another server's changes.
 
 A command is a `Permission`, a Zod input schema and a `run` function that returns its result, at least one audited record and any events. In one transaction the pipeline: claims the idempotency key, runs the command, saves each event to `outbox_events` with a job for it, and appends the audit entries. The clinic comes from the `Actor`, never from input. Results are stored for replay, so they must be plain JSON.
 
@@ -87,6 +87,18 @@ A command is a `Permission`, a Zod input schema and a `run` function that return
 - **Reading the log:** `apps/server/src/audit` and `apps/web/src/activity` (D044). Record the changed record itself as `entityType` and `entityId`, with `before` and `after` as flat objects, so the screen can compare them field by field; add the kind's words to `activity.records` and each new action to `activity.actions` in `packages/i18n`.
 - **Offline:** all of this is inside the local Postgres, so a hub does it with no internet. Unfinished jobs survive a restart and wait up to a year.
 
+## Sync between hub and cloud
+
+A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 seconds (`apps/server/src/sync`, D051): pull the cloud's changes, then push its own. The cloud serves `/api/sync/pull` and `/api/sync/push` to hubs, and `/api/hubs` to the owner who registers or revokes them.
+
+- **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
+- **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
+- **Applying:** later change wins; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads. Not the audit log yet (3.2b).
+- **Offline:** the hub works as before and the log keeps what changed; rounds fail quietly (one log line) and resume by themselves.
+
+A new clinic-owned table either syncs or says why not. To sync it: add it to `TABLES` in `db/src/sync.ts` (parents first), and in a migration add the `sync_log` trigger with the same key columns (see `0018`). A table two servers can both create a row of for one thing is keyed by that thing, not by `id`. A later migration that changes rows of a synced table fires the trigger: set `app.clinic_id` or ease the log's protection, as `0018` does.
+
 ## Boundaries (enforced by lint)
 
 - Packages are imported only through their public entry.
@@ -94,7 +106,7 @@ A command is a `Permission`, a Zod input schema and a `run` function that return
 
 ## Data model and sync
 
-Tables: `clinics`, `branches`, `users`, `memberships`, `membership_branches`, `patients`, the sign-in tables above, `seed_runs`, `audit_log`, `outbox_events`, `idempotency_keys`. Later phases extend them. Sync is added in phase 3.
+Tables: `clinics`, `branches`, `users`, `memberships`, `membership_branches`, `patients`, the sign-in tables above, `seed_runs`, `audit_log`, `outbox_events`, `idempotency_keys`, and for sync `sync_changes`, `sync_held`, `sync_state`, `sync_hubs`. Later phases extend them.
 
 - All data access goes through `Database.withTenant(clinicId, work)`. There is no unscoped query handle.
 - IDs are UUIDv7: `newId()` in `core` on devices, `uuidv7()` as the database default.

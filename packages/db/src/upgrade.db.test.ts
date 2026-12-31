@@ -53,4 +53,13 @@ it('turns staff members into users and memberships, keeping their IDs', async ()
       phone: '+915550000001',
     },
   ]);
+
+  // What was there before there was a change log is in it, so that it syncs.
+  const logged = await client.query(
+    `select table_name, seq::int as seq, local from sync_changes order by seq`,
+  );
+  expect(logged.rows).toEqual([
+    { table_name: 'clinics', seq: 1, local: true },
+    { table_name: 'memberships', seq: 2, local: true },
+  ]);
 });

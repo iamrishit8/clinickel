@@ -327,6 +327,9 @@ export const hi: Messages = {
       'consent.record': 'सहमति दर्ज की',
       'consent.withdraw': 'सहमति वापस ली',
       'audit.read': 'गतिविधि लॉग में रिकॉर्ड देखा',
+      'hub.add': 'क्लिनिक के कंप्यूटर को सिंक की अनुमति दी',
+      'hub.list': 'सिंक करने वाले कंप्यूटर देखे',
+      'hub.revoke': 'क्लिनिक के कंप्यूटर का सिंक बंद किया',
     },
     records: {
       opening_hours: 'खुलने का समय',
@@ -339,6 +342,7 @@ export const hi: Messages = {
       session: 'साइन इन',
       patient: 'मरीज़',
       consent: 'सहमति',
+      hub: 'क्लिनिक का कंप्यूटर',
     },
     fields: {
       periods: 'खुलने का समय',

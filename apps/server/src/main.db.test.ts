@@ -6,9 +6,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { startLocalDatabase } from '@clinickel/db';
+import {
+  connectDatabase,
+  DEMO_CLINIC_ID,
+  findClinic,
+  insertSyncHub,
+  listMemberships,
+  seedDemoClinic,
+  startLocalDatabase,
+} from '@clinickel/db';
 import { freePort } from '@clinickel/db/testing';
 import { describe, expect, it } from 'vitest';
+import { newHubKey } from './sync/key.ts';
 
 const MAIN = fileURLToPath(new URL('./main.ts', import.meta.url));
 const SLOW = 90_000;
@@ -18,6 +27,17 @@ function run(env: Record<string, string>) {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const nextLog = async () => JSON.parse((await lines.next()).value ?? '{}');
   return { child, nextLog };
+}
+
+/** Reads a server's log until this line, failing on the first sign of trouble. */
+async function waitFor({ nextLog }: ReturnType<typeof run>, event: string): Promise<void> {
+  for (;;) {
+    const line = await nextLog();
+    if (line.event === event) return;
+    if (!line.event || line.level === 'error' || line.event === 'sync with the cloud failed') {
+      throw new Error(`Waiting for "${event}", got ${JSON.stringify(line)}`);
+    }
+  }
 }
 
 async function withDataDir(work: (dataDir: string) => Promise<void>): Promise<void> {
@@ -106,6 +126,73 @@ describe('server process', () => {
           await local.stop();
         }
       }),
+    SLOW,
+  );
+
+  it(
+    'fills a hub from the cloud, between two real servers',
+    () =>
+      withDataDir((cloudDir) =>
+        withDataDir(async (hubDir) => {
+          const cloud = await startLocalDatabase({ dataDir: cloudDir, port: await freePort() });
+          const hubPort = await freePort();
+          const { key, keyHash } = newHubKey(DEMO_CLINIC_ID);
+          try {
+            const database = await connectDatabase(cloud.url, { onError: () => {} });
+            await seedDemoClinic(database);
+            await database.withTenant(DEMO_CLINIC_ID, (tx) =>
+              insertSyncHub(tx, { clinicId: DEMO_CLINIC_ID, name: 'Test', keyHash }),
+            );
+            await database.close();
+
+            const port = await freePort();
+            const local = { CLINICKEL_HOST: '127.0.0.1', CLINICKEL_HTTPS_PORT: '0' };
+            const cloudServer = run({
+              ...local,
+              CLINICKEL_PORT: String(port),
+              CLINICKEL_MODE: 'cloud',
+              CLINICKEL_DATABASE_URL: cloud.url,
+            });
+            const servers = [cloudServer];
+            try {
+              await waitFor(cloudServer, 'server started');
+              const hubServer = run({
+                ...local,
+                CLINICKEL_PORT: '0',
+                CLINICKEL_MODE: 'hub',
+                CLINICKEL_DATA_DIR: hubDir,
+                CLINICKEL_DATABASE_PORT: String(hubPort),
+                CLINICKEL_CLOUD_URL: `http://127.0.0.1:${port}`,
+                CLINICKEL_SYNC_KEY: key,
+              });
+              servers.push(hubServer);
+              await waitFor(hubServer, 'synced with the cloud');
+            } finally {
+              for (const { child } of servers.reverse()) {
+                const exited = once(child, 'exit');
+                child.kill('SIGTERM');
+                await exited;
+              }
+            }
+
+            const hub = await startLocalDatabase({ dataDir: hubDir, port: hubPort });
+            const copy = await connectDatabase(hub.url, { onError: () => {} });
+            try {
+              const state = await copy.withTenant(DEMO_CLINIC_ID, async (tx) => ({
+                clinic: (await findClinic(tx))?.id,
+                staff: (await listMemberships(tx)).length,
+              }));
+              expect(state.clinic).toBe(DEMO_CLINIC_ID);
+              expect(state.staff).toBeGreaterThan(5);
+            } finally {
+              await copy.close();
+              await hub.stop();
+            }
+          } finally {
+            await cloud.stop();
+          }
+        }),
+      ),
     SLOW,
   );
 

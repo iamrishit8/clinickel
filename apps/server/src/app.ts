@@ -18,6 +18,8 @@ import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
+import { hubRoutes } from './sync/hub-routes.ts';
+import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
 import { describeError } from './redact.ts';
@@ -132,9 +134,14 @@ export function createApp({
     // Every write is small but one: a letterhead carries its logo.
     const small = bodyLimit({ maxSize: 16 * 1024 });
     const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
-    app.use('/api/*', (c, next) =>
-      (c.req.path === '/api/identity/set-letterhead' ? withLogo : small)(c, next),
-    );
+    const ofSync = bodyLimit({ maxSize: MAX_SYNC_BODY });
+    app.use('/api/*', (c, next) => {
+      if (c.req.path === '/api/identity/set-letterhead') return withLogo(c, next);
+      return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
+    });
+    // Only the cloud is synced to.
+    if (config.mode === 'cloud') app.route('/api/sync', syncRoutes(api.database));
+    app.route('/api/hubs', hubRoutes(api.database, api.auth));
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

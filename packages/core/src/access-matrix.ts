@@ -4,6 +4,7 @@ import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import type { Permission } from './permissions.ts';
+import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 
 /**
  * Every permission there is. A module adds its set here, and the matrix in docs/SECURITY.md
@@ -15,4 +16,5 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   CONSENT_PERMISSIONS,
   CLINICAL_PERMISSIONS,
   AUDIT_PERMISSIONS,
+  SYNC_PERMISSIONS,
 ].flatMap((set) => Object.values(set));

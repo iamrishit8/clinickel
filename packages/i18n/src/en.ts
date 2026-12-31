@@ -408,6 +408,9 @@ export const en = {
       'consent.record': 'Recorded consent',
       'consent.withdraw': 'Withdrew consent',
       'audit.read': 'Saw a record in the activity log',
+      'hub.add': 'Allowed a clinic computer to sync',
+      'hub.list': 'Looked at the clinic computers that sync',
+      'hub.revoke': 'Stopped a clinic computer syncing',
     },
     records: {
       opening_hours: 'Opening hours',
@@ -420,6 +423,7 @@ export const en = {
       session: 'Sign-in',
       patient: 'Patient',
       consent: 'Consent',
+      hub: 'Clinic computer',
     },
     fields: {
       periods: 'Opening hours',
