@@ -17,6 +17,7 @@ import { toErrorResponse } from './error-response.ts';
 import { connectRoutes, encryptedOrLocal, type LocalTls } from './hub/access.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
+import { clinicalRoutes } from './encounters/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
 import { appointmentRoutes } from './appointments/routes.ts';
@@ -160,6 +161,7 @@ export function createApp({
     app.route('/api/hubs', hubRoutes(api.database, api.auth, hubMachine));
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
+    app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
     app.route('/api/schedule', scheduleRoutes(api.database, api.auth));

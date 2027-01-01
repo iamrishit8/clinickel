@@ -1,5 +1,10 @@
 import { PATIENT_LANGUAGES, type PatientProfile, type PatientSummary } from '@clinickel/contracts';
-import { CONSENT_PERMISSIONS, PATIENT_PERMISSIONS as may, type StaffRole } from '@clinickel/core';
+import {
+  CLINICAL_PERMISSIONS,
+  CONSENT_PERMISSIONS,
+  PATIENT_PERMISSIONS as may,
+  type StaffRole,
+} from '@clinickel/core';
 import { formatDate, formatDateTime } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, DataView, Dialog, useToast, type DataState } from '@clinickel/ui';
@@ -14,6 +19,7 @@ import { hrefFor } from '../shell/routes.ts';
 import { allows } from './allows.ts';
 import { summaryLine } from './describe.ts';
 import { ConsentSection } from './ConsentSection.tsx';
+import { ClinicalSummary } from './ClinicalSummary.tsx';
 import { CompareDialog, MergeOtherDialog } from './MergeDialog.tsx';
 import { PatientForm } from './PatientForm.tsx';
 import { PatientList } from './PatientList.tsx';
@@ -125,6 +131,18 @@ function Profile({
           <FormDialog title={words.edit} label={words.edit} patient={patient} onSaved={refresh} />
         )}
       </div>
+
+      {copy && allows(roles, CLINICAL_PERMISSIONS.readNotes) && (
+        <p className="text-warning">{t.device.summaryUnchecked}</p>
+      )}
+      {!copy && allows(roles, CLINICAL_PERMISSIONS.readNotes) && (
+        // Asked again when the records making up this person change.
+        <ClinicalSummary
+          key={`${patient.id} ${String(merged.length)}`}
+          patient={patient}
+          roles={roles}
+        />
+      )}
 
       {duplicates.length > 0 && (
         <section className="flex flex-col gap-2">

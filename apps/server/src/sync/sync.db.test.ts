@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
+import { addClinicalEntry, endClinicalEntry } from '../encounters/commands.ts';
+import { readClinicalSummary } from '../encounters/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
 import { bookAppointment, cancelAppointment, markAppointment } from '../appointments/commands.ts';
@@ -128,6 +130,42 @@ describe('sync between a hub and the cloud', () => {
       await hours([{ day: 2, opens: '10:00', closes: '14:00' }]);
       expect((await sync()).held).toBe(0);
       await expectSame();
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps every clinical entry of both sides, so that no allergy is lost',
+    async () => {
+      const patientId = await register(hub, 'Allergic Twice', '+915550003090');
+      const add = (at: TestDatabase, name: string) =>
+        execute(at.database, addClinicalEntry, {
+          actor: owner,
+          input: { patientId, kind: 'allergy', name },
+        });
+      const { id: first } = await add(hub, 'Penicillin');
+      await sync();
+      // Apart: one side takes it off, the other records it again and another beside it.
+      await execute(hub.database, endClinicalEntry, {
+        actor: owner,
+        input: { entryId: first, reason: 'mistake' },
+      });
+      await execute(cloud.database, endClinicalEntry, {
+        actor: owner,
+        input: { entryId: first, reason: 'stopped' },
+      });
+      await add(cloud, 'Penicillin');
+      await add(cloud, 'Sulfa');
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      for (const at of [hub, cloud]) {
+        const { allergies, ended } = await query(at.database, readClinicalSummary, {
+          actor: owner,
+          input: { patientId },
+        });
+        expect(allergies.entries.map((one) => one.name).sort()).toEqual(['Penicillin', 'Sulfa']);
+        expect(ended).toHaveLength(1);
+      }
     },
     SLOW,
   );

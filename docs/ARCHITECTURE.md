@@ -139,6 +139,16 @@ A `Permission` is one action and the roles that may do it; `execute` and `query`
 
 - **Offline:** works on the hub with no internet. A device that cannot reach the hub records nothing and says so, and resending carries the same idempotency key. Nothing is stored on the device. Decisions made apart on hub and cloud need a rule in 3.3.
 
+## Patient summary
+
+Rules in `core/encounters/summary.ts`, commands in `apps/server/src/encounters` (`/api/clinical`), screen `apps/web/src/patients/ClinicalSummary.tsx`, at the top of the patient's page for doctors (D072).
+
+- `clinical_entries` is a ledger of allergies, conditions, medicines and "no known allergies". Taking an entry off adds a row naming it (`ends_id`, `stopped` or `mistake`); `clinicalStanding` works out what stands.
+- Allergies are `listed`, `none_known` or `not_recorded`. A listed allergy outweighs "none known", which lapses once an allergy is added or taken off after it.
+- Entries of merged records show together and part again when separated. A new entry goes on the record in use.
+- The last visit is the latest token marked done. Notes (5.2) and prescriptions (5.4) are not in the summary yet, and the screen says so.
+- **Offline:** read and written on the hub, with no internet. Nothing is kept on the device: a summary already on screen stays, marked as earlier; one not loaded, or the device's copy of a patient, says "Not checked". A save that cannot reach the hub saves nothing and keeps what was typed.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.
@@ -164,7 +174,7 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
-- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries. The audit log too, as below.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries, clinical entries. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
 - **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.
@@ -177,6 +187,7 @@ What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules a
 | Data                           | Rule                                                                                                                                                                            |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Patient                        | Each field's later change wins (`field_times`, stamped by a trigger). Date of birth and its estimate go together, as do the two merge columns. Both values are in the audit log |
+| Clinical entries               | Every entry from both sides is kept. Both may have added the same name; the doctor takes one off                                                                                |
 | Consent                        | Both decisions are kept; a withdrawal stands unless an agreement was made knowing of it                                                                                         |
 | Merges forming a ring          | The earliest merge in the ring is undone                                                                                                                                        |
 | Opening periods                | Both sides' periods stay; of two that overlap, the one set later                                                                                                                |
@@ -188,7 +199,7 @@ A repair is logged as made by the system. Within one server, saving a patient wr
 
 Tokens are given and moved only on the hub, so the cloud only receives them.
 
-For records that do not exist yet: allergies are never removed by sync, and a disagreement keeps both and asks the doctor (5.x); online bookings draw from the cloud's own quota (4.6); each issuing point numbers its own bills (7.x); stock and money are ledger rows (`appendOnly`), summed, with an alert on overselling (7.x, 10.x); signed documents are immutable versions (5.7).
+Clinical entries are a ledger, so both sides' entries are kept: sync removes no allergy, and one added again on the other side stays listed. For records that do not exist yet: online bookings draw from the cloud's own quota (4.6); each issuing point numbers its own bills (7.x); stock and money are ledger rows (`appendOnly`), summed, with an alert on overselling (7.x, 10.x); signed documents are immutable versions (5.7).
 
 A new clinic-owned table either syncs or says why not. To sync it: add it to `TABLES` in `db/src/sync.ts` (parents first), and in a migration add the `sync_log` trigger with the same key columns (see `0018`). A table two servers can both create a row of for one thing is keyed by that thing, not by `id`. A later migration that changes rows of a synced table fires the trigger: set `app.clinic_id` or ease the log's protection, as `0018` does.
 

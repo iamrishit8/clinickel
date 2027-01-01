@@ -421,3 +421,12 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 ## D071 Phase 4's exit test runs at the hub's routes (2027-01-01)
 
 The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives the hub's HTTP routes with two desks and repeats the outbox's rules itself: same key, oldest first. Rejected: 80 arrivals through real browsers, which is slow and would add little to the outbox's own tests and the screen tests. So it does not prove the browser, a real network or a real hub computer; those wait for go live (16.1).
+
+## D072 The patient summary is the doctor's own ledger of free text (2027-01-01)
+
+- **Who:** doctors only, under the existing `clinical_note` permissions. Rejected: letting the desk see or enter allergies, which would widen who reads clinical facts; vitals and intake entry can revisit it (5.8).
+- **Ledger:** entries are added and ended, never edited or removed, and both sides of a sync are kept. A correction is taking one off and adding it again.
+- **Allergies:** "Not recorded" until a doctor lists one or says none are known. That statement lapses when an allergy is later added or taken off.
+- **Free text:** the medicine catalogue is 5.3, so names are typed. 5.6 must treat a typed name it cannot match as "Not checked".
+- **Place:** the top of the patient's page, which the queue's names already open. The Consultations screen waits for visit notes (5.2).
+- **Offline:** nothing clinical is stored on devices. The hub is on the clinic's network, so internet loss changes nothing; with the hub out of reach the screen says "Not checked". Rejected: caching summaries on devices, which puts allergy and medicine lists on phones and can show a stale list as current.

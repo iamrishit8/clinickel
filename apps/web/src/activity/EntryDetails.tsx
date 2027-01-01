@@ -19,6 +19,13 @@ function show(t: Messages, names: Record<string, string>, field: string, value: 
   if (field === 'sex') return wordFor(t.patients.sexes, text);
   if (field === 'preferredLanguage') return wordFor(PATIENT_LANGUAGES, text);
   if (field === 'purpose') return wordFor(t.consent.purposes, text);
+  if (field === 'kind' && text !== 'no_known_allergies') {
+    return Object.hasOwn(t.clinical.kinds, text)
+      ? t.clinical.kinds[text as keyof typeof t.clinical.kinds].title
+      : text;
+  }
+  if (field === 'kind') return t.clinical.noneKnown;
+  if (field === 'endedReason') return text === 'mistake' ? t.clinical.mistake : words.stopped;
   if (field === 'decision') return wordFor(t.consent.decisions, text);
   if (field === 'agreedHow') return wordFor(t.consent.methods, text);
   if (field === 'guardianRelation') return wordFor(t.consent.relations, text);

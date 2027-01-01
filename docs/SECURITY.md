@@ -104,6 +104,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
+- The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.

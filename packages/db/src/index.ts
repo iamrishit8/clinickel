@@ -30,6 +30,7 @@ export {
   type NewMembership,
 } from './identity.ts';
 export type { Jobs, OutboxJob, SendJob } from './jobs.ts';
+export * from './clinical.ts';
 export * from './consent.ts';
 export * from './patients.ts';
 export * from './appointments.ts';

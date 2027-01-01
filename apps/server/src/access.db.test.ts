@@ -20,6 +20,8 @@ import { createAuth } from './auth/service.ts';
 import { totpCode, totpStep } from './auth/totp.ts';
 import { loadConfig } from './config.ts';
 import * as auditQueries from './audit/queries.ts';
+import * as clinicalCommands from './encounters/commands.ts';
+import * as clinicalQueries from './encounters/queries.ts';
 import * as consentCommands from './consent/commands.ts';
 import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
@@ -92,6 +94,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/patients/merge': ['owner', 'doctor'],
   'POST /api/patients/unmerge': ['owner', 'doctor'],
   'POST /api/patients/viewed': lookUp,
+  'POST /api/clinical/summary': ['doctor'],
+  'POST /api/clinical/add': ['doctor'],
+  'POST /api/clinical/end': ['doctor'],
   'POST /api/consent/overview': lookUp,
   'POST /api/consent/record': desk,
   'POST /api/consent/withdraw': desk,
@@ -222,6 +227,7 @@ describe('routes', () => {
       readPatient: patientQueries.readPatient,
       readAudit: auditQueries.readAudit,
       readConsent: consentQueries.readConsent,
+      ...clinicalQueries,
       readHubs: hubs.readHubs,
       ...visitQueries,
       readHealth: hubHealth.readHealth(undefined),
@@ -242,6 +248,7 @@ describe('routes', () => {
       addScreen: screens.addScreen,
       removeScreen: screens.removeScreen,
       ...consentCommands,
+      ...clinicalCommands,
       ...visit,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -473,6 +480,7 @@ describe('another clinic', () => {
       ['POST /api/patients/search', { search: '5550002400' }],
       ['POST /api/patients/existing', person],
       ['POST /api/patients/profile', { patientId }],
+      ['POST /api/clinical/summary', { patientId }],
       ['POST /api/consent/overview', { patientId }],
       [`GET /api/audit/entries?entityId=${patientId}`],
       ['GET /api/audit/entries'],
@@ -483,7 +491,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -492,7 +500,7 @@ describe('another clinic', () => {
     for (const [route, input] of reads) {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
-      const missing = /profile|overview|appointments\/patient/.test(route);
+      const missing = /profile|overview|summary|appointments\/patient/.test(route);
       expect(response.status, route).toBe(missing ? 404 : 200);
       // What was asked about may be echoed in the log of the asking, so look for the rest.
       const text = await response.text();
@@ -585,6 +593,8 @@ describe('another clinic', () => {
         { ...decision, noticeLanguage: 'en', noticeVersion: NOTICE_VERSION },
       ],
       ['POST /api/consent/withdraw', decision],
+      ['POST /api/clinical/add', { patientId, kind: 'allergy', name: 'Penicillin' }],
+      ['POST /api/clinical/end', { entryId: patientId, reason: 'mistake' }],
       ['POST /api/hubs/revoke', { hubId }],
     ];
     for (const [route, input] of writes) {

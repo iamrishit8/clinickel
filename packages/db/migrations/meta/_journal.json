@@ -239,6 +239,20 @@
       "when": 1798798812682,
       "tag": "0033_protect-delay-alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798821177674,
+      "tag": "0034_clinical-entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798821178397,
+      "tag": "0035_protect-and-record-clinical",
+      "breakpoints": true
     }
   ]
 }

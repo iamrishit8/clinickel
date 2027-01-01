@@ -8,6 +8,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { bookingForACaller } from './booking.ts';
 import { consentForAChild } from './consent.ts';
 import { expect, test } from './fixtures.ts';
+import { patientSummary } from './summary.ts';
 import { throughAnOutage } from './offline.ts';
 import { walkIn } from './walk-in.ts';
 
@@ -183,6 +184,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await page.goto('/#/patients');
   const { child, childPhone } = project;
   await consentForAChild(page, info, look, { child, phone: childPhone });
+  await patientSummary(page, info);
   const { away, awayPhone } = project;
   await page.keyboard.press('Escape');
   await throughAnOutage(page, info, look, { family: away, phone: awayPhone });

@@ -27,6 +27,7 @@ import { settle, type Relog } from './sync-rules.ts';
 import { userIdForPhone } from './identity.ts';
 import {
   branches,
+  clinicalEntries,
   clinics,
   consentEvents,
   doctorProfiles,
@@ -85,6 +86,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: holidays, key: ['id'] },
   { table: appointments, key: ['id'] },
   { table: queueEntries, key: ['id'] },
+  { table: clinicalEntries, key: ['id'], appendOnly: true },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

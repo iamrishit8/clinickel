@@ -28,6 +28,7 @@ export * from './consent/notices.ts';
 export * from './consent/permissions.ts';
 export * from './consent/rules.ts';
 export * from './encounters/permissions.ts';
+export * from './encounters/summary.ts';
 export * from './errors.ts';
 export * from './identity/permissions.ts';
 export * from './identity/access.ts';

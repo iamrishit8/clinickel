@@ -67,6 +67,7 @@ export const queueEntries = pgTable(
       foreignColumns: [appointments.clinicId, appointments.id],
     }),
     index('queue_entries_day').on(table.clinicId, table.branchId, table.date),
+    index('queue_entries_patient_id').on(table.clinicId, table.patientId),
     check('queue_entries_status', sql`${table.status} in (${oneOf(QUEUE_STATUSES)})`),
     check('queue_entries_priority', sql`${table.priority} in (${oneOf(PRIORITIES)})`),
     // An emergency is always someone's judgement, and says why.
