@@ -58,7 +58,8 @@ export function PatientForm({
   // The same ID for the same details, so that a repeat is the same request.
   const newIds = useRepeatableKey();
   const outbox = useOutbox();
-  const [kept, setKept] = useState<PatientSummary[]>([]);
+  // Unset until the device's own copies have been read.
+  const [kept, setKept] = useState<PatientSummary[]>();
 
   const number = mobileNumber.safeParse(typed.phone);
   const family = useAnswer<{ patients: PatientSummary[] }>(
@@ -72,8 +73,11 @@ export function PatientForm({
     void device
       .recent(owner)
       .then((records) => setKept(records.map((record) => record.summary)))
-      .catch(() => undefined);
+      .catch(() => setKept([]));
   }, [away, owner]);
+  // Who is on the number is listed above the button, so a press waits until the list is in place:
+  // one that arrived during a tap would move the button and lose it.
+  const looking = !patient && number.success && !family.answer && (away ? !kept : !family.problem);
 
   const set = (changes: Partial<Typed>) => {
     setTyped((now) => ({ ...now, ...changes }));
@@ -166,7 +170,7 @@ export function PatientForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!pending) void save([]);
+    if (!pending && !looking) void save([]);
   }
 
   const choose = onPicked
@@ -182,7 +186,9 @@ export function PatientForm({
   const problem = (field: Wrong, text: string) => (wrong.includes(field) ? text : undefined);
   const onNumber =
     family.answer?.patients ??
-    (away && !patient && number.success ? kept.filter((one) => one.phone === number.data) : []);
+    (away && !patient && number.success
+      ? (kept?.filter((one) => one.phone === number.data) ?? [])
+      : []);
 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
@@ -266,7 +272,7 @@ export function PatientForm({
           </Button>
         </section>
       ) : (
-        <Button type="submit" variant="primary" disabled={pending}>
+        <Button type="submit" variant="primary" pending={pending || looking}>
           {patient ? words.save : words.register}
         </Button>
       )}

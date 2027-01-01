@@ -123,9 +123,22 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await expect(familyList.getByRole('link', { name: mother })).toBeVisible();
 
   // The same person again is asked about, then registered anyway.
+  // The list of who is on the number moves the button, so it cannot be pressed before it is there.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/patients/search', async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Add family member' }).click();
   await fillForm(page, mother, 'female', '41');
-  await dialog.getByRole('button', { name: 'Register patient' }).click();
+  const register = dialog.getByRole('button', { name: 'Register patient' });
+  await expect(register).toBeDisabled();
+  answer();
+  await expect(register).toBeEnabled();
+  await expect(dialog.getByRole('link', { name: mother })).toBeVisible();
+  await page.unroute('**/api/patients/search');
+  await register.click();
   await expect(dialog.getByText('This patient may already be registered')).toBeVisible();
   await look(page, info, 'may-exist');
   await dialog.getByRole('button', { name: 'This is a different person: register' }).click();
