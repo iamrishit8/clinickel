@@ -460,3 +460,13 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Who:** doctors only. The desk and pharmacy get signed prescriptions later (5.7, 10.x).
 - **Not yet "current medicines":** an unsigned draft is not fed into the patient summary.
 - **Offline:** unsent prescriptions wait on the device, as notes do (D073), through the same code. With the hub away a medicine can be typed by name.
+
+## D076 One tap adds to the prescription, and habits never dose a child (2027-01-01)
+
+- **Favourites are worked out, not starred:** the medicines a doctor has written on two prescriptions or more, most often first, with the way they most often write each. Rejected: a list to keep by hand, which stays empty in a busy clinic.
+- **Usual doses:** learnt only from, and filled only for, adults (18 and over) of known age. A child's dose goes by weight and age, so the boxes stay empty. A filled line opens to be read and says it was filled; Enter accepts it.
+- **Templates:** each doctor's own, 30 at most, saved from today's prescription. A name in use is refused rather than written over.
+- **Repeat last:** the latest earlier prescription with medicines, whoever wrote it, with its date and doctor beside the button. Rejected: only the asking doctor's own, which misses a colleague's ongoing treatment.
+- **Adding only:** templates and repeats never change or remove a line, skip a medicine already there, and can be undone until something else changes. Doses are copied as written, for children too, with a notice to check them.
+- **Offline:** what was loaded is kept on the device; it names no patient and goes when someone else signs in.
+- **Not done:** a medicine taken off the catalogue can still be among the favourites if it was prescribed before.

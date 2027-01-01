@@ -327,3 +327,17 @@ describe('records kept here', () => {
     expect(searchKept(all, 'gokh vid').map((one) => one.id)).toEqual(['a']);
   });
 });
+
+describe('templates and usual medicines kept here', () => {
+  it('are kept for their doctor alone, and go when someone else signs in', async () => {
+    const store = fresh();
+    const habits = { templates: [], medicines: [] };
+    await store.holdFor(ravi);
+    await store.rememberHabits(ravi, habits);
+    expect(await store.keptHabits(ravi)).toEqual(habits);
+    expect(await store.keptHabits(asha)).toBeUndefined();
+    await store.holdFor(asha);
+    await store.holdFor(ravi);
+    expect(await store.keptHabits(ravi)).toBeUndefined();
+  });
+});

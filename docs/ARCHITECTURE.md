@@ -177,6 +177,13 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 - The screen says safety checks are "Not checked" until 5.6 exists.
 - **Offline:** as for visit notes. Both use `device/drafts.ts` and `patients/useDraft.ts`: written to the device first, sent when the hub answers. Medicines cannot be searched without the hub, but a name can be typed. A line still being filled in is not kept.
 
+**Quick add** (D076): rules in `core/prescribing/habits.ts`, server in `prescribing/templates.ts` (`/api/prescriptions/habits`, `/templates/save`, `/templates/remove`), screen `QuickAdd.tsx` and `Templates.tsx`.
+
+- `prescription_templates` holds a doctor's named templates, taken off with `removed_at`, never deleted.
+- Usual medicines are not stored: they are worked out from the doctor's latest 500 prescriptions, and doses only from those for adults.
+- A template or the last prescription is laid over today's with `addToPrescription`: nothing written is changed, and a medicine already there is not repeated.
+- **Offline:** templates and usual medicines as last loaded are kept on the device (`habits` table) and work with a tap. Repeating needs the earlier prescription, so the hub, unless it is already on screen. Saving and removing templates need the hub and say so.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

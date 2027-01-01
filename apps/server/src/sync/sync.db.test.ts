@@ -16,6 +16,7 @@ import { readConsent } from '../consent/queries.ts';
 import { medicineOperations } from '../prescribing/medicines.ts';
 import { referenceFor } from '../prescribing/reference.ts';
 import { readPrescriptions, savePrescription } from '../prescribing/prescriptions.ts';
+import { readHabits, removeTemplate, saveTemplate } from '../prescribing/templates.ts';
 import { lineOf } from '../prescribing/sample.ts';
 import { addClinicalEntry, endClinicalEntry, saveVisitNote } from '../encounters/commands.ts';
 import { readClinicalSummary, readVisitNotes } from '../encounters/queries.ts';
@@ -237,6 +238,26 @@ describe('sync between a hub and the cloud', () => {
       });
       // The later one, and never a mixture.
       expect(mine.items.map((line) => line.brand)).toEqual(['Cloudmade']);
+    },
+    SLOW,
+  );
+
+  it(
+    'carries a template to the other side, and its removal back',
+    async () => {
+      const prescription = { items: [{ ...lineOf(newId()), brand: 'Templated' }], advice: '' };
+      const { id } = await execute(hub.database, saveTemplate, {
+        actor: owner,
+        input: { name: 'Synced', prescription },
+      });
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      const at = async (side: TestDatabase) =>
+        (await query(side.database, readHabits, { actor: owner, input: {} })).templates;
+      expect(await at(cloud)).toEqual([{ id, name: 'Synced', prescription }]);
+      await execute(cloud.database, removeTemplate, { actor: owner, input: { templateId: id } });
+      await sync();
+      expect(await at(hub)).toEqual([]);
     },
     SLOW,
   );

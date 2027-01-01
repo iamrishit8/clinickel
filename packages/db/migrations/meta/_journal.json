@@ -295,6 +295,20 @@
       "when": 1798825493408,
       "tag": "0041_protect-prescriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798827104532,
+      "tag": "0042_prescription-templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798827105251,
+      "tag": "0043_protect-prescription-templates",
+      "breakpoints": true
     }
   ]
 }

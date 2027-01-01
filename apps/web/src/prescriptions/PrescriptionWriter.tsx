@@ -5,13 +5,22 @@
 import {
   MAX_ADVICE,
   MAX_LINES,
-  type MedicineMatch,
   type PatientSummary,
   type Prescription,
   type PrescriptionLine,
   type Prescriptions,
 } from '@clinickel/contracts';
-import { emptyPrescription, newId } from '@clinickel/core';
+import {
+  addToPrescription,
+  ageOn,
+  emptyPrescription,
+  medicineKey,
+  newId,
+  samePrescription,
+  todayInIndia,
+  USUAL_DOSE_AGE,
+  type Added,
+} from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, TextArea, ToneBadge } from '@clinickel/ui';
@@ -25,6 +34,9 @@ import { useDraft } from '../patients/useDraft.ts';
 import { medicineName } from './describe.ts';
 import { LineForm } from './LineForm.tsx';
 import { PrescriptionLines } from './PrescriptionLines.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
+import { Templates } from './Templates.tsx';
+import { useHabits } from './useHabits.ts';
 
 const blankLine = (
   medicine: Pick<PrescriptionLine, 'brand' | 'salts' | 'form'>,
@@ -37,6 +49,36 @@ const blankLine = (
   duration: null,
   instructions: '',
 });
+
+/** What one tap put on, and a way back while nothing else has changed since. */
+function JustAdded({
+  added,
+  before,
+  onUndo,
+}: {
+  added: Added;
+  before: Prescription;
+  onUndo: () => void;
+}) {
+  const words = useI18n().t.prescriptions;
+  const changed = !samePrescription(before, added.prescription);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p role="status">
+        {[
+          words.added(added.added),
+          added.alreadyThere > 0 && words.alreadyThere(added.alreadyThere),
+          added.noRoom > 0 && words.noRoom(added.noRoom),
+          added.adviceNoRoom && words.adviceNoRoom,
+          added.added > 0 && words.checkDoses,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </p>
+      {changed && <Button onClick={onUndo}>{words.undo}</Button>}
+    </div>
+  );
+}
 
 /** The saved prescription and the one written here, for the doctor to choose between. */
 function Clash({
@@ -93,7 +135,14 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
     empty: emptyPrescription,
   });
   const { open, answer, problem, refresh, draft, progress, cannotKeep } = script;
+  const { habits, problem: habitsProblem, refresh: readHabits } = useHabits();
+  const adult =
+    patient.dateOfBirth !== null &&
+    ageOn(patient.dateOfBirth, todayInIndia(new Date())) >= USUAL_DOSE_AGE;
   const [editing, setEditing] = useState<PrescriptionLine>();
+  // The new line that was filled from habit, if the one being edited is it.
+  const [filled, setFilled] = useState<string>();
+  const [last, setLast] = useState<{ added: Added; before: Prescription }>();
   // Back to the search box for the next medicine, once a line is done with.
   const [again, setAgain] = useState(false);
   const search = useRef<HTMLDivElement>(null);
@@ -120,8 +169,22 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
     done();
   }
 
-  const pick = ({ brand, salts, form }: MedicineMatch) =>
-    setEditing(blankLine({ brand, salts, form }));
+  function pick({ brand, salts, form }: Pick<PrescriptionLine, 'brand' | 'salts' | 'form'>) {
+    const line = blankLine({ brand, salts, form });
+    const key = medicineKey(line);
+    const usual = adult
+      ? habits?.medicines.find((one) => medicineKey(one) === key)?.usual
+      : undefined;
+    setFilled(usual ? line.id : undefined);
+    setEditing({ ...line, ...usual });
+  }
+
+  function add(source: Prescription) {
+    if (!open) return;
+    const added = addToPrescription(open.value, source, newId);
+    setLast({ added, before: open.value });
+    if (!samePrescription(added.prescription, open.value)) script.change(added.prescription);
+  }
 
   const status = progress === 'saving' ? words.saving : progress === 'saved' ? words.saved : '';
   const items = open?.value.items ?? [];
@@ -174,19 +237,43 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
             <LineForm
               key={editing.id}
               line={editing}
+              filled={filled === editing.id}
               saveLabel={items.some((one) => one.id === editing.id) ? words.update : words.add}
               onSave={save}
               onCancel={done}
             />
-          ) : items.length < MAX_LINES ? (
-            <div ref={search}>
-              <MedicineSearch
-                onPick={pick}
-                onTyped={(name) => setEditing(blankLine({ brand: name, salts: [], form: null }))}
-              />
-            </div>
           ) : (
-            <p className="text-warning">{words.full(MAX_LINES)}</p>
+            <>
+              {items.length < MAX_LINES ? (
+                <div ref={search}>
+                  <MedicineSearch
+                    onPick={pick}
+                    onTyped={(name) => pick({ brand: name, salts: [], form: null })}
+                  />
+                </div>
+              ) : (
+                <p className="text-warning">{words.full(MAX_LINES)}</p>
+              )}
+              {last && samePrescription(open.value, last.added.prescription) && (
+                <JustAdded
+                  {...last}
+                  onUndo={() => {
+                    script.change(last.before);
+                    setLast(undefined);
+                  }}
+                />
+              )}
+              <QuickAdd
+                habits={habits}
+                problem={habitsProblem}
+                onRetry={readHabits}
+                earlier={answer?.earlier}
+                adult={adult}
+                room={items.length < MAX_LINES}
+                onAdd={add}
+                onPick={pick}
+              />
+            </>
           )}
           <TextArea
             label={words.advice}
@@ -197,6 +284,7 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
             onChange={(event) => script.change({ ...open.value, advice: event.target.value })}
             onBlur={script.flush}
           />
+          <Templates current={open.value} habits={habits} onChanged={readHabits} />
         </>
       )}
       {cannotKeep && (

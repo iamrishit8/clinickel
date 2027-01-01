@@ -9,7 +9,11 @@ export const describeSalts = (salts: Medicine['salts']) =>
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}.]/gu, '');
 
 /** Equal for two entries that are the same medicine, however they were typed. */
-export const medicineKey = ({ brand, salts, form }: Pick<Medicine, 'brand' | 'salts' | 'form'>) =>
+export const medicineKey = ({
+  brand,
+  salts,
+  form,
+}: Pick<Medicine, 'brand' | 'salts'> & { form: Medicine['form'] | null }) =>
   [
     plain(brand ?? ''),
     form,

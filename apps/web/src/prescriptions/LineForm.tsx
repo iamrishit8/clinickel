@@ -14,11 +14,14 @@ import { durationInWords, durationTyped, medicineName, whenInWords } from './des
 
 export function LineForm({
   line,
+  filled = false,
   saveLabel,
   onSave,
   onCancel,
 }: {
   line: PrescriptionLine;
+  /** Filled from what the doctor usually writes, not from anything said about this patient. */
+  filled?: boolean;
   saveLabel: string;
   onSave: (line: PrescriptionLine) => void;
   onCancel: () => void;
@@ -85,6 +88,7 @@ export function LineForm({
       </p>
       {line.brand && salts && <p className="ck-user-text text-muted">{salts}</p>}
       {line.salts.length === 0 && <p className="text-warning">{words.typedName}</p>}
+      {filled && <p className="text-warning">{words.filled}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         <TextField
           name="dose"
@@ -93,6 +97,8 @@ export function LineForm({
           maxLength={MAX_DOSE}
           autoComplete="off"
           autoFocus
+          // What was filled in is replaced by typing, and kept by Enter.
+          onFocus={(event) => filled && event.target.select()}
           value={dose}
           error={doseProblem && words.problems[doseProblem]}
           onChange={(event) => setDose(event.target.value)}

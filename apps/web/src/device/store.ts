@@ -12,6 +12,7 @@ import type {
   NoteText,
   PatientProfile,
   PatientSummary,
+  PrescribingHabits,
   Prescription,
 } from '@clinickel/contracts';
 import { newId } from '@clinickel/core';
@@ -124,6 +125,8 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     meta: Table<{ name: string; value: string }, string>;
     notes: Table<NoteDraft, string>;
     prescriptions: Table<PrescriptionDraft, string>;
+    /** A doctor's templates and usual medicines, which name no patient. */
+    habits: Table<{ staffId: string; habits: PrescribingHabits }, string>;
   };
   db.version(1).stores({
     outbox: '++seq',
@@ -133,12 +136,13 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
   });
   db.version(2).stores({ notes: 'id' });
   db.version(3).stores({ prescriptions: 'id' });
+  db.version(4).stores({ habits: 'staffId' });
 
   const holds = async (owner: Owner) => (await db.meta.get('holder'))?.value === holderOf(owner);
 
   /** Runs only for the person the records are kept for, so a late answer cannot put one back. */
   const forHolder = <T>(owner: Owner, work: () => Promise<T>, otherwise: T) =>
-    db.transaction('rw', db.records, db.meta, db.views, async () =>
+    db.transaction('rw', db.records, db.meta, db.views, db.habits, async () =>
       (await holds(owner)) ? await work() : otherwise,
     );
 
@@ -156,10 +160,11 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
 
     /** Who is signed in now. Anyone else's records are removed. */
     holdFor(owner: Owner | null) {
-      return db.transaction('rw', db.records, db.meta, async () => {
+      return db.transaction('rw', db.records, db.meta, db.habits, async () => {
         const next = owner ? holderOf(owner) : '';
         if ((await db.meta.get('holder'))?.value === next) return;
         await db.records.clear();
+        await db.habits.clear();
         await db.meta.put({ name: 'holder', value: next });
       });
     },
@@ -206,6 +211,19 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
         async () => void (await db.records.update(summary.id, { summary })),
         undefined,
       );
+    },
+
+    /** What the hub last said of this doctor's templates and usual medicines. */
+    rememberHabits(owner: Owner, habits: PrescribingHabits) {
+      return forHolder(
+        owner,
+        async () => void (await db.habits.put({ staffId: owner.staffId, habits })),
+        undefined,
+      );
+    },
+
+    keptHabits(owner: Owner): Promise<PrescribingHabits | undefined> {
+      return forHolder(owner, async () => (await db.habits.get(owner.staffId))?.habits, undefined);
     },
 
     /** Newest first. */

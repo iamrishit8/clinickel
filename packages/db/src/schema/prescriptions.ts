@@ -1,7 +1,17 @@
 /** Prescriptions not yet signed. Signing will keep versions of these (5.7). */
 import type { PrescriptionLine } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { tenantColumns } from './clinic.ts';
 import { patients } from './people.ts';
 
@@ -21,6 +31,8 @@ export const prescriptions = pgTable(
   },
   (table) => [
     unique('prescriptions_one').on(table.clinicId, table.patientId, table.membershipId, table.date),
+    // A doctor's own, latest first, for what they usually write.
+    index('prescriptions_writer').on(table.clinicId, table.membershipId, table.date),
     foreignKey({
       name: 'prescriptions_patient',
       columns: [table.clinicId, table.patientId],

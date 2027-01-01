@@ -43,6 +43,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
   medicine: MEDICINE_PERMISSIONS.readMedicines,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
+  prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };
 
 export function canSeeAuditDetails(actor: Actor, entityType: string): boolean {
