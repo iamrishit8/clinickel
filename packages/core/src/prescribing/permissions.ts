@@ -11,3 +11,9 @@ export const MEDICINE_PERMISSIONS = {
   addMedicine: prescribers('medicine.add'),
   removeMedicine: prescribers('medicine.remove'),
 } satisfies Record<string, Permission>;
+
+/** Prescriptions are clinical records: until signing (5.7), only doctors see them. */
+export const PRESCRIPTION_PERMISSIONS = {
+  readPrescriptions: { action: 'prescription.read', roles: ['doctor'] },
+  writePrescriptions: { action: 'prescription.write', roles: ['doctor'] },
+} satisfies Record<string, Permission>;

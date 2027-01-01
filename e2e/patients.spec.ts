@@ -10,6 +10,7 @@ import { consentForAChild } from './consent.ts';
 import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
 import { visitNotes } from './notes.ts';
+import { prescriptionWriter } from './prescriptions.ts';
 import { patientSummary } from './summary.ts';
 import { throughAnOutage } from './offline.ts';
 import { walkIn } from './walk-in.ts';
@@ -188,6 +189,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await consentForAChild(page, info, look, { child, phone: childPhone });
   await patientSummary(page, info);
   await visitNotes(page, info);
+  await prescriptionWriter(page, info);
   await medicineCatalogue(page, info);
   await page.goto('/#/patients');
   const { away, awayPhone } = project;

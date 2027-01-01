@@ -1,13 +1,19 @@
 /**
  * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), visit notes
- * typed here and not yet saved on the hub, the patient records recently shown here, and which of
+ * and prescriptions typed here and not yet saved on the hub, the patient records recently shown here, and which of
  * them were shown with the hub out of reach.
  *
- * Records belong to one person with one set of roles, and go when that changes. Waiting entries and notes
- * stay until they are sent or thrown away, and are sent only as the person who made them.
+ * Records belong to one person with one set of roles, and go when that changes. Waiting entries, notes
+ * and prescriptions stay until they are sent or thrown away, and are sent only as the person who made them.
  */
-import type { Identity, NoteText, PatientProfile, PatientSummary } from '@clinickel/contracts';
-import type { ErrorCode } from '@clinickel/contracts';
+import type {
+  ErrorCode,
+  Identity,
+  NoteText,
+  PatientProfile,
+  PatientSummary,
+  Prescription,
+} from '@clinickel/contracts';
 import { newId } from '@clinickel/core';
 import Dexie, { type EntityTable, type Table } from 'dexie';
 
@@ -63,8 +69,8 @@ export const isPatientEntry = (entry: Entry): entry is PatientEntry =>
 
 export type NewEntry = Request & Pick<EntryBase, 'key' | 'clinicId' | 'staffId' | 'staffName'>;
 
-/** One visit note with changes the hub has not confirmed. Removed as soon as it has them. */
-export interface NoteDraft {
+/** What was typed about a visit that the hub has not confirmed. Removed as soon as it has it. */
+export interface Draft<T> {
   /** One for each writer, patient and date. */
   id: string;
   clinicId: string;
@@ -74,17 +80,20 @@ export interface NoteDraft {
   /** To show while it waits. Not sent. */
   patientName: string;
   date: string;
-  /** The note as the hub is believed to have it. */
-  base: NoteText;
-  /** The note as it is on this screen. */
-  text: NoteText;
+  /** As the hub is believed to have it. */
+  base: T;
+  /** As it is on this screen. */
+  text: T;
   /** A request that may have reached the hub, repeated exactly until it answers. */
-  sending?: { key: string; seen: NoteText; note: NoteText } | undefined;
+  sending?: { key: string; seen: T; note: T } | undefined;
   status: 'waiting' | 'refused';
   code?: ErrorCode | undefined;
   /** The last attempt got no answer. */
   unreached?: boolean;
 }
+
+export type NoteDraft = Draft<NoteText>;
+export type PrescriptionDraft = Draft<Prescription>;
 
 export interface Kept {
   patientId: string;
@@ -114,6 +123,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     views: Table<Viewed, [string, string, number]>;
     meta: Table<{ name: string; value: string }, string>;
     notes: Table<NoteDraft, string>;
+    prescriptions: Table<PrescriptionDraft, string>;
   };
   db.version(1).stores({
     outbox: '++seq',
@@ -122,6 +132,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     meta: 'name',
   });
   db.version(2).stores({ notes: 'id' });
+  db.version(3).stores({ prescriptions: 'id' });
 
   const holds = async (owner: Owner) => (await db.meta.get('holder'))?.value === holderOf(owner);
 

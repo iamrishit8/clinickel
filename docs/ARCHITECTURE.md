@@ -146,7 +146,7 @@ Rules in `core/encounters/summary.ts`, commands in `apps/server/src/encounters` 
 - `clinical_entries` is a ledger of allergies, conditions, medicines and "no known allergies". Taking an entry off adds a row naming it (`ends_id`, `stopped` or `mistake`); `clinicalStanding` works out what stands.
 - Allergies are `listed`, `none_known` or `not_recorded`. A listed allergy outweighs "none known", which lapses once an allergy is added or taken off after it.
 - Entries of merged records show together and part again when separated. A new entry goes on the record in use.
-- The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Prescriptions (5.4) are not in it yet, and the screen says so.
+- The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Unsigned prescriptions are not in it, and the screen says so.
 - **Offline:** read and written on the hub, with no internet. Nothing is kept on the device: a summary already on screen stays, marked as earlier; one not loaded, or the device's copy of a patient, says "Not checked". A save that cannot reach the hub saves nothing and keeps what was typed.
 
 ## Visit notes
@@ -166,6 +166,16 @@ Two sources searched as one (D074): the connected drug database (`packages/adapt
 - Search: every word typed must be found, by its beginning. Words of four letters or more may be respelt by one (two from six letters); figures never. A match that needed respelling is marked `exact: false`, ranked after the others, and not picked by Enter alone.
 - `MedicineSearch` is the picker for the prescription writer (`SearchPicker` in `ui`).
 - **Offline:** the hub holds both sources, so search and changes work with no internet. A device that cannot reach the hub says it cannot search or save; nothing of the catalogue is kept on it, and typed input stays. Added medicines sync both ways; the later change wins.
+
+## Prescriptions
+
+Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/prescriptions.ts` (`/api/prescriptions/read`, `/save`), screen `apps/web/src/prescriptions` under the visit note, device side `apps/web/src/device/prescriptions.ts` (D075).
+
+- `prescriptions` holds one row for one doctor, patient and date: the lines (`jsonb`) and the advice. Doctors write their own and read all.
+- `lineProblems` decides whether a line says enough; the screen and the server both use it. `readFrequency` and `readDuration` read what was typed and never guess at figures.
+- A save sends the prescription as it was seen and as it is now, and is refused if the saved one is neither.
+- The screen says safety checks are "Not checked" until 5.6 exists.
+- **Offline:** as for visit notes. Both use `device/drafts.ts` and `patients/useDraft.ts`: written to the device first, sent when the hub answers. Medicines cannot be searched without the hub, but a name can be typed. A line still being filled in is not kept.
 
 ## Sign-in
 
@@ -207,6 +217,7 @@ What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules a
 | Patient                        | Each field's later change wins (`field_times`, stamped by a trigger). Date of birth and its estimate go together, as do the two merge columns. Both values are in the audit log |
 | Clinical entries               | Every entry from both sides is kept. Both may have added the same name; the doctor takes one off                                                                                |
 | Visit notes                    | A row a section, so sections written apart are all kept; of one section changed on both sides, the later. Both texts are in the audit log                                       |
+| Prescriptions                  | The later of the whole prescription; lines are never mixed. Both are in the audit log                                                                                           |
 | Consent                        | Both decisions are kept; a withdrawal stands unless an agreement was made knowing of it                                                                                         |
 | Merges forming a ring          | The earliest merge in the ring is undone                                                                                                                                        |
 | Opening periods                | Both sides' periods stay; of two that overlap, the one set later                                                                                                                |

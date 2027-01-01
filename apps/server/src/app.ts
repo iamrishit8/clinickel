@@ -19,6 +19,7 @@ import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { clinicalRoutes } from './encounters/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
+import { prescriptionRoutes } from './prescribing/prescription-routes.ts';
 import { medicineRoutes } from './prescribing/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
 import { appointmentRoutes } from './appointments/routes.ts';
@@ -167,6 +168,7 @@ export function createApp({
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));
+    app.route('/api/prescriptions', prescriptionRoutes(api.database, api.auth));
     app.route('/api/medicines', medicineRoutes(api.database, api.auth, drugs));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
     app.route('/api/schedule', scheduleRoutes(api.database, api.auth));

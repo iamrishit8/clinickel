@@ -10,6 +10,7 @@ import {
   STAFF_ROLES,
   type StaffRole,
   emptyNote,
+  emptyPrescription,
   todayInIndia,
   weekdayOf,
 } from '@clinickel/core';
@@ -28,6 +29,7 @@ import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import { medicineOperations } from './prescribing/medicines.ts';
+import { readPrescriptions, savePrescription } from './prescribing/prescriptions.ts';
 import { referenceFor } from './prescribing/reference.ts';
 import * as setup from './identity/setup.ts';
 import * as appointments from './appointments/commands.ts';
@@ -102,6 +104,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/end': ['doctor'],
   'POST /api/clinical/notes': ['doctor'],
   'POST /api/clinical/save-note': ['doctor'],
+  'POST /api/prescriptions/read': ['doctor'],
+  'POST /api/prescriptions/save': ['doctor'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -240,6 +244,7 @@ describe('routes', () => {
       readAudit: auditQueries.readAudit,
       readConsent: consentQueries.readConsent,
       ...clinicalQueries,
+      readPrescriptions,
       readHubs: hubs.readHubs,
       ...visitQueries,
       readHealth: hubHealth.readHealth(undefined),
@@ -261,6 +266,7 @@ describe('routes', () => {
       removeScreen: screens.removeScreen,
       ...consentCommands,
       ...clinicalCommands,
+      savePrescription,
       addMedicine: medicines.add,
       removeMedicine: medicines.remove,
       ...visit,
@@ -505,6 +511,7 @@ describe('another clinic', () => {
       ['POST /api/patients/profile', { patientId }],
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
+      ['POST /api/prescriptions/read', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
       ['POST /api/consent/overview', { patientId }],
@@ -517,7 +524,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|prescriptions\/save|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -526,7 +533,9 @@ describe('another clinic', () => {
     for (const [route, input] of reads) {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
-      const missing = /profile|overview|summary|notes|appointments\/patient/.test(route);
+      const missing = /profile|overview|summary|notes|prescriptions|appointments\/patient/.test(
+        route,
+      );
       expect(response.status, route).toBe(missing ? 404 : 200);
       // What was asked about may be echoed in the log of the asking, so look for the rest.
       const text = await response.text();
@@ -624,6 +633,15 @@ describe('another clinic', () => {
       [
         'POST /api/clinical/save-note',
         { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },
+      ],
+      [
+        'POST /api/prescriptions/save',
+        {
+          patientId,
+          date: todayInIndia(new Date()),
+          seen: emptyPrescription(),
+          prescription: emptyPrescription(),
+        },
       ],
       ['POST /api/hubs/revoke', { hubId }],
       ['POST /api/medicines/remove', { medicineId: theirs.medicineId }],

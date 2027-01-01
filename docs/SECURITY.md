@@ -97,6 +97,8 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
+| `prescription.read`   |       | yes    |              |            |     |            |        |
+| `prescription.write`  |       | yes    |              |            |     |            |        |
 | `medicine.read`       | yes   | yes    |              | yes        |     |            |        |
 | `medicine.add`        |       | yes    |              | yes        |     |            |        |
 | `medicine.remove`     |       | yes    |              | yes        |     |            |        |
@@ -107,6 +109,8 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
+- Prescriptions (`prescription.read`, `prescription.write`) are clinical: doctors only until signing (5.7). Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
+- Unsent prescriptions wait on the device in IndexedDB, unencrypted like unsent notes, and are removed once the hub has them (D075).
 - The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
 - Visit notes (D073) use the same permissions; readings and each save are logged against the patient, and the table refuses delete. A note typed on a device stays there until the hub has it.
 - The medicine catalogue names no patient (D074): doctors and pharmacists keep it, the owner reads it. Searches are not logged; additions and removals are. The table refuses delete.

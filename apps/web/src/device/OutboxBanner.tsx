@@ -9,10 +9,20 @@ import { post } from '../auth/api.ts';
 import { showPhone } from '../patients/describe.ts';
 import { detailsOf } from '../patients/details.ts';
 import { PatientList } from '../patients/PatientList.tsx';
+import { PrescriptionLines } from '../prescriptions/PrescriptionLines.tsx';
 import { patientHref } from '../shell/routes.ts';
-import { discardNote, isStuck } from './notes.ts';
+import { prescriptions } from './prescriptions.ts';
+import { isStuck } from './drafts.ts';
+import { notes } from './notes.ts';
 import { useOutbox } from './outbox.ts';
-import { device, isPatientEntry, type Entry, type NoteDraft, type PatientEntry } from './store.ts';
+import {
+  device,
+  isPatientEntry,
+  type Entry,
+  type NoteDraft,
+  type PatientEntry,
+  type PrescriptionDraft,
+} from './store.ts';
 
 /** A registration refused as a duplicate: who the hub means, and the way past for someone else. */
 function Matches({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void }) {
@@ -197,7 +207,44 @@ function NoteItem({ draft, onOpen }: { draft: NoteDraft; onOpen: () => void }) {
           confirmLabel={words.discard}
           destructive
           trigger={<Button variant="quiet">{words.discard}</Button>}
-          onConfirm={() => void discardNote(device, draft.id)}
+          onConfirm={() => void notes.discard(device, draft.id)}
+        />
+      </div>
+    </li>
+  );
+}
+
+/** A prescription the hub does not have. All of it is shown, so that nothing need be lost. */
+function PrescriptionItem({ draft, onOpen }: { draft: PrescriptionDraft; onOpen: () => void }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const reason =
+    draft.code === 'conflict'
+      ? words.reasons.prescriptionClash
+      : draft.code === 'validation_failed'
+        ? words.reasons.prescriptionRefused
+        : draft.code === 'forbidden'
+          ? words.reasons.forbidden
+          : words.reasons.other;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.prescription}: <span className="ck-user-text">{draft.patientName}</span>
+      </p>
+      <p className="text-muted">{formatDate(locale, draft.date)}</p>
+      <PrescriptionLines prescription={draft.text} />
+      {draft.status === 'refused' && <p className="text-danger">{reason}</p>}
+      <div className="flex flex-col items-start gap-2">
+        <a href={patientHref(draft.patientId)} onClick={onOpen} className="underline">
+          {words.openRecord}
+        </a>
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(draft.patientName)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void prescriptions.discard(device, draft.id)}
         />
       </div>
     </li>
@@ -207,12 +254,21 @@ function NoteItem({ draft, onOpen }: { draft: NoteDraft; onOpen: () => void }) {
 export function OutboxBanner() {
   const { t } = useI18n();
   const words = t.device;
-  const { entries, others: otherEntries, notes, otherNotes, send } = useOutbox();
+  const {
+    entries,
+    others: otherEntries,
+    notes: noteDrafts,
+    otherNotes,
+    scripts,
+    otherScripts,
+    send,
+  } = useOutbox();
   const [open, setOpen] = useState(false);
   // A note being typed is on its way; only one that is stuck is spoken of.
-  const stuck = notes.filter(isStuck);
-  const held = [...entries, ...stuck];
-  const others = [...otherEntries, ...otherNotes];
+  const stuck = noteDrafts.filter(isStuck);
+  const stuckScripts = scripts.filter(isStuck);
+  const held = [...entries, ...stuck, ...stuckScripts];
+  const others = [...otherEntries, ...otherNotes, ...otherScripts];
   const refused = held.filter((one) => one.status === 'refused').length;
   const waiting = held.length - refused;
   const names = [...new Set(others.map((entry) => entry.staffName))].join(', ');
@@ -253,6 +309,9 @@ export function OutboxBanner() {
                   )}
                   {stuck.map((draft) => (
                     <NoteItem key={draft.id} draft={draft} onOpen={() => setOpen(false)} />
+                  ))}
+                  {stuckScripts.map((draft) => (
+                    <PrescriptionItem key={draft.id} draft={draft} onOpen={() => setOpen(false)} />
                   ))}
                 </ul>
                 {waiting > 0 && <Button onClick={send}>{words.sendNow}</Button>}

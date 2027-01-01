@@ -49,7 +49,7 @@ export const readAudit = defineQuery({
     );
     // Consent and clinical entries are recorded against the patient, so these name one too.
     const patientRows = rows.filter((row) =>
-      ['patient', 'consent', 'clinical_note'].includes(row.entityType),
+      ['patient', 'consent', 'clinical_note', 'prescription'].includes(row.entityType),
     );
     // A merge names the other record inside what it recorded.
     const referred = patientRows

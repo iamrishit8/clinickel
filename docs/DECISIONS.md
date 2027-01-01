@@ -449,3 +449,14 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **No editing:** a wrong entry is taken off and added again. Doctors and pharmacists add and remove; the owner can read, so the activity log shows them what changed.
 - **Listed in the page:** matches appear under the box, not in a pop-up, which hid the rest of the screen from screen readers.
 - **Offline:** not cached on devices; the hub is on the clinic's network.
+
+## D075 The prescription is one draft, kept whole, and never guesses what was meant (2027-01-01)
+
+- **Shape:** one row a doctor, patient and date, lines in `jsonb`, writable on its date and the next like the note. Versions and signing are 5.7.
+- **Never mixed:** a clash, between screens or between hub and cloud, keeps one whole prescription (the doctor picks on screen; sync takes the later, and both are in the audit log). Rejected: merging by line, which can make a prescription nobody wrote.
+- **Words copied:** brand, salts and form are copied from the catalogue. A typed name has no salts or form and is shown as typed; 5.6 must say "Not checked" for it.
+- **Typing:** "When" takes `1-0-1`, `101`, codes (BD, TDS, SOS) or words; "For how long" takes `5`, `2w`, `1m`, `cont`. What was understood is read back under the box. Rejected: one box parsing the whole line, where a wrong split is easy to miss.
+- **Refused:** figures that are not a pattern; a bare number as the dose of a liquid, drops, injection or typed name; and a dose beside a pattern with counts above 1, which could be read as a multiple. Duration may be left out, and the line says so.
+- **Who:** doctors only. The desk and pharmacy get signed prescriptions later (5.7, 10.x).
+- **Not yet "current medicines":** an unsigned draft is not fed into the patient summary.
+- **Offline:** unsent prescriptions wait on the device, as notes do (D073), through the same code. With the hub away a medicine can be typed by name.

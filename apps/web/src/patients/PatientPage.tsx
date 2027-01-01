@@ -3,6 +3,7 @@ import {
   CLINICAL_PERMISSIONS,
   CONSENT_PERMISSIONS,
   PATIENT_PERMISSIONS as may,
+  PRESCRIPTION_PERMISSIONS,
   type StaffRole,
 } from '@clinickel/core';
 import { formatDate, formatDateTime } from '@clinickel/i18n';
@@ -22,6 +23,7 @@ import { ConsentSection } from './ConsentSection.tsx';
 import { ClinicalSummary } from './ClinicalSummary.tsx';
 import { CompareDialog, MergeOtherDialog } from './MergeDialog.tsx';
 import { PatientForm } from './PatientForm.tsx';
+import { PrescriptionWriter } from '../prescriptions/PrescriptionWriter.tsx';
 import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
 import { VisitNote } from './VisitNote.tsx';
@@ -147,7 +149,11 @@ function Profile({
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         // Also on the device's own copy: what is typed waits here for the hub.
-        <VisitNote key={patient.id} patient={patient} />
+        <VisitNote key={`note ${patient.id}`} patient={patient} />
+      )}
+
+      {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (
+        <PrescriptionWriter key={`prescription ${patient.id}`} patient={patient} />
       )}
 
       {duplicates.length > 0 && (

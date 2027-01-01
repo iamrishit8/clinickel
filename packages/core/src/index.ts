@@ -38,6 +38,7 @@ export * from './identity/hours.ts';
 export * from './identity/setup.ts';
 export * from './ids.ts';
 export * from './people.ts';
+export * from './prescribing/line.ts';
 export * from './prescribing/medicine.ts';
 export * from './prescribing/permissions.ts';
 export * from './prescribing/search.ts';

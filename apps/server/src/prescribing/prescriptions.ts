@@ -1,0 +1,129 @@
+/** Writing and reading prescriptions. Run these through `execute` and `query`. */
+import {
+  patientInput,
+  savePrescriptionInput,
+  type Prescription,
+  type Prescriptions,
+} from '@clinickel/contracts';
+import {
+  AppError,
+  describeLine,
+  emptyPrescription,
+  lineProblems,
+  noteStillOpen,
+  PRESCRIPTION_PERMISSIONS as may,
+  samePrescription,
+  todayInIndia,
+} from '@clinickel/core';
+import {
+  currentPatients,
+  listMemberships,
+  patientGroup,
+  prescriptionsFor,
+  savePrescriptionRow,
+  type PrescriptionRow,
+  type TenantTx,
+} from '@clinickel/db';
+import { holdPatients } from '../patients/commands.ts';
+import { defineCommand, defineQuery } from '../pipeline/command.ts';
+
+/** The record in use, and everything written for it and the records merged into it. */
+async function writtenFor(tx: TenantTx, patientId: string) {
+  const [patient] = await currentPatients(tx, [patientId]);
+  if (!patient) throw new AppError('not_found', 'That patient was not found.');
+  const records = await patientGroup(tx, patient.id);
+  const rows = await prescriptionsFor(
+    tx,
+    records.map((record) => record.id),
+  );
+  return { patient, rows };
+}
+
+const asWritten = (row: PrescriptionRow | undefined): Prescription =>
+  row ? { items: row.items, advice: row.advice } : emptyPrescription();
+
+const logged = (date: string, { items, advice }: Prescription) => ({
+  date,
+  lines: items.map(describeLine),
+  advice,
+});
+
+export const savePrescription = defineCommand({
+  permission: may.writePrescriptions,
+  input: savePrescriptionInput,
+  async run({ tx, actor, input }) {
+    // Nothing but a signed-in doctor is permitted to get here.
+    if (actor.kind !== 'staff') throw new AppError('forbidden', 'You do not have permission.');
+    // Also makes saves of one prescription wait for each other.
+    await holdPatients(tx);
+    const { date, seen, prescription } = input;
+    const { patient, rows } = await writtenFor(tx, input.patientId);
+    // A prescription is written over the same days as the visit's note.
+    if (!noteStillOpen(date, todayInIndia(new Date()))) {
+      throw new AppError(
+        'validation_failed',
+        'That visit is too long ago to write its prescription.',
+      );
+    }
+    if (prescription.items.some((line) => lineProblems(line).length > 0)) {
+      throw new AppError('validation_failed', 'A line of the prescription is not complete.');
+    }
+    const current = asWritten(
+      rows.find(
+        (row) =>
+          row.patientId === patient.id && row.membershipId === actor.staffId && row.date === date,
+      ),
+    );
+    // The same again, as after the other server saved it first, is no clash.
+    if (!samePrescription(current, prescription) && !samePrescription(current, seen)) {
+      throw new AppError('conflict', 'The prescription was changed elsewhere.');
+    }
+    await savePrescriptionRow(tx, {
+      clinicId: actor.clinicId,
+      patientId: patient.id,
+      membershipId: actor.staffId,
+      date,
+      items: prescription.items,
+      advice: prescription.advice,
+    });
+    return {
+      result: null,
+      // Against the patient, so that the log can name them and be narrowed to them.
+      audit: [
+        {
+          entityType: 'prescription',
+          entityId: patient.id,
+          before: logged(date, current),
+          after: logged(date, prescription),
+        },
+      ],
+    };
+  },
+});
+
+/** Today's prescription of the doctor asking, and every other one of the patient. */
+export const readPrescriptions = defineQuery({
+  permission: may.readPrescriptions,
+  input: patientInput,
+  async run({ tx, actor, input }) {
+    const { patient, rows } = await writtenFor(tx, input.patientId);
+    const today = todayInIndia(new Date());
+    const author = actor.kind === 'staff' ? actor.staffId : '';
+    const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
+    const mine = rows.find(
+      (row) => row.patientId === patient.id && row.membershipId === author && row.date === today,
+    );
+    const result: Prescriptions = {
+      today,
+      mine: asWritten(mine),
+      earlier: rows
+        .filter((row) => row !== mine && (row.items.length > 0 || row.advice.trim() !== ''))
+        .map((row) => ({
+          date: row.date,
+          doctor: staff.get(row.membershipId) ?? null,
+          prescription: asWritten(row),
+        })),
+    };
+    return { result, viewed: [{ entityType: 'prescription', entityId: patient.id }] };
+  },
+});

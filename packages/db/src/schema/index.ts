@@ -20,3 +20,4 @@ export { doctorProfiles, letterheads, openingPeriods } from './setup.ts';
 export { syncChanges, syncHeld, syncHubs, syncState } from './sync.ts';
 export { delayMessages, delayNotices } from './delay.ts';
 export { medicines } from './medicines.ts';
+export { prescriptions } from './prescriptions.ts';

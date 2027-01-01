@@ -10,33 +10,16 @@ import {
   type PatientSummary,
   type VisitNotes,
 } from '@clinickel/contracts';
-import { emptyNote, todayInIndia } from '@clinickel/core';
+import { emptyNote } from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, TextArea } from '@clinickel/ui';
-import { useEffect, useRef, useState } from 'react';
-import {
-  discardNote,
-  keepMine,
-  noteId,
-  refreshNote,
-  retryNote,
-  typeNote,
-} from '../device/notes.ts';
+import { notes } from '../device/notes.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { device, type NoteDraft } from '../device/store.ts';
 import { NoteLines } from './NoteLines.tsx';
 import { useAnswer } from './useAnswer.ts';
-
-/** Long enough not to send every word, short enough that little is ever waiting. */
-const PAUSE_MS = 1500;
-
-interface Open {
-  date: string;
-  text: NoteText;
-  /** What the hub has for this note has been seen. */
-  loaded: boolean;
-}
+import { useDraft } from './useDraft.ts';
 
 /** What was typed and what is saved, side by side in meaning, for the doctor to choose. */
 function Clash({ draft, onChosen }: { draft: NoteDraft; onChosen: (text: NoteText) => void }) {
@@ -64,10 +47,12 @@ function Clash({ draft, onChosen }: { draft: NoteDraft; onChosen: (text: NoteTex
             ))}
           </dl>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void keepMine(device, draft.id, saved).then(onChosen)}>
+            <Button onClick={() => void notes.keepMine(device, draft.id, saved).then(onChosen)}>
               {words.noteKeepMine}
             </Button>
-            <Button onClick={() => void discardNote(device, draft.id).then(() => onChosen(saved))}>
+            <Button
+              onClick={() => void notes.discard(device, draft.id).then(() => onChosen(saved))}
+            >
               {words.noteUseSaved}
             </Button>
           </div>
@@ -80,77 +65,23 @@ function Clash({ draft, onChosen }: { draft: NoteDraft; onChosen: (text: NoteTex
 export function VisitNote({ patient }: { patient: PatientSummary }) {
   const { locale, t } = useI18n();
   const words = t.clinical;
-  const { owner, notes, sendNote } = useOutbox();
-  const { answer, problem, refresh } = useAnswer<VisitNotes>('/api/clinical/notes', {
-    patientId: patient.id,
+  const { notes: waiting, sendNote } = useOutbox();
+  const note = useDraft<NoteText, VisitNotes>({
+    patient,
+    path: '/api/clinical/notes',
+    kind: notes,
+    waiting,
+    send: sendNote,
+    empty: emptyNote,
   });
-  const [open, setOpen] = useState<Open>();
-  const [typed, setTyped] = useState(false);
-  const [cannotKeep, setCannotKeep] = useState(false);
-  const date = open?.date;
-  const id = date && noteId(owner, patient.id, date);
-  const draft = notes.find((one) => one.id === id);
-
-  // What is on this device is newer than what the hub has.
-  const unread = !open?.loaded && (answer !== undefined || problem !== undefined);
-  useEffect(() => {
-    if (!unread) return;
-    let stale = false;
-    const day = date ?? answer?.today ?? todayInIndia(new Date());
-    const saved = answer?.today === day ? answer.mine : undefined;
-    void refreshNote(device, noteId(owner, patient.id, day), saved)
-      .catch(() => undefined)
-      .then((kept) => {
-        if (stale) return;
-        const loaded = answer !== undefined;
-        setOpen((now) => ({
-          date: day,
-          text: kept ?? saved ?? now?.text ?? emptyNote(),
-          loaded,
-        }));
-      });
-    return () => void (stale = true);
-  }, [unread, date, answer, owner, patient.id]);
-
-  // Saved after a pause in typing, and on the way out. The outbox's rounds catch the rest.
-  const unsent = draft?.status === 'waiting' ? JSON.stringify(draft.text) : undefined;
-  useEffect(() => {
-    if (!id || unsent === undefined) return;
-    const timer = setTimeout(() => sendNote(id), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [id, unsent, sendNote]);
-  const leaving = useRef<() => void>(undefined);
-  useEffect(() => {
-    leaving.current = id ? () => sendNote(id) : undefined;
-  }, [id, sendNote]);
-  useEffect(() => () => leaving.current?.(), []);
-
-  // The hub has answered since the note was opened without it.
-  const had = useRef(false);
-  const missed = open !== undefined && !open.loaded;
-  useEffect(() => {
-    if (had.current && !draft && missed) refresh();
-    had.current = draft !== undefined;
-  }, [draft, missed, refresh]);
+  const { open, answer, problem, refresh, draft, progress, cannotKeep } = note;
 
   function type(section: NoteSection, value: string) {
-    if (!open) return;
-    const text = { ...open.text, [section]: value };
-    setOpen({ ...open, text });
-    setTyped(true);
-    const about = { patientId: patient.id, patientName: patient.fullName, date: open.date };
-    typeNote(device, owner, about, open.text, text).then(
-      () => setCannotKeep(false),
-      () => setCannotKeep(true),
-    );
+    if (open) note.change({ ...open.value, [section]: value });
   }
 
-  const choose = (text: NoteText) => {
-    setOpen((now) => now && { ...now, text });
-    if (id) sendNote(id);
-  };
-
-  const status = !typed && !draft ? '' : draft ? words.noteSaving : words.noteSaved;
+  const status =
+    progress === 'saving' ? words.noteSaving : progress === 'saved' ? words.noteSaved : '';
 
   return (
     <section aria-label={words.noteTitle} className="flex flex-col gap-2">
@@ -170,9 +101,9 @@ export function VisitNote({ patient }: { patient: PatientSummary }) {
               label={words.sections[section]}
               rows={3}
               maxLength={MAX_NOTE_SECTION}
-              value={open.text[section]}
+              value={open.value[section]}
               onChange={(event) => type(section, event.target.value)}
-              onBlur={() => id && sendNote(id)}
+              onBlur={note.flush}
             />
           ))}
         </>
@@ -187,11 +118,13 @@ export function VisitNote({ patient }: { patient: PatientSummary }) {
       </p>
       {draft?.status === 'refused' &&
         (draft.code === 'conflict' ? (
-          <Clash draft={draft} onChosen={choose} />
+          <Clash draft={draft} onChosen={note.choose} />
         ) : (
           <div role="alert" className="flex flex-col items-start gap-2">
             <p className="text-danger">{words.noteRefused}</p>
-            <Button onClick={() => void retryNote(device, draft.id).then(() => sendNote(draft.id))}>
+            <Button
+              onClick={() => void notes.retry(device, draft.id).then(() => sendNote(draft.id))}
+            >
               {words.noteRetry}
             </Button>
           </div>

@@ -1,5 +1,12 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
-import { emptyNote, newId, todayInIndia, weekdayOf, type StaffRole } from '@clinickel/core';
+import {
+  emptyNote,
+  emptyPrescription,
+  newId,
+  todayInIndia,
+  weekdayOf,
+  type StaffRole,
+} from '@clinickel/core';
 import { findBrokenAuditEntries, SCHEMA_VERSION, searchAudit } from '@clinickel/db';
 import type { TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,6 +15,8 @@ import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
 import { medicineOperations } from '../prescribing/medicines.ts';
 import { referenceFor } from '../prescribing/reference.ts';
+import { readPrescriptions, savePrescription } from '../prescribing/prescriptions.ts';
+import { lineOf } from '../prescribing/sample.ts';
 import { addClinicalEntry, endClinicalEntry, saveVisitNote } from '../encounters/commands.ts';
 import { readClinicalSummary, readVisitNotes } from '../encounters/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
@@ -195,6 +204,39 @@ describe('sync between a hub and the cloud', () => {
         });
         expect(mine).toMatchObject({ complaints: 'Fever', diagnosis: 'Viral', plan: 'Fluids' });
       }
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps one prescription whole when both sides write one',
+    async () => {
+      const patientId = await register(hub, 'Prescribed Twice', '+915550003093');
+      await sync();
+      const date = todayInIndia(new Date());
+      const save = (at: TestDatabase, brand: string) =>
+        execute(at.database, savePrescription, {
+          actor: owner,
+          input: {
+            patientId,
+            date,
+            seen: emptyPrescription(),
+            prescription: {
+              advice: '',
+              items: [{ ...lineOf(newId()), brand }],
+            },
+          },
+        });
+      await save(hub, 'Hubmade');
+      await save(cloud, 'Cloudmade');
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      const { mine } = await query(hub.database, readPrescriptions, {
+        actor: owner,
+        input: { patientId },
+      });
+      // The later one, and never a mixture.
+      expect(mine.items.map((line) => line.brand)).toEqual(['Cloudmade']);
     },
     SLOW,
   );

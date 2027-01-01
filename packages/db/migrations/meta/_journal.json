@@ -281,6 +281,20 @@
       "when": 1798823606564,
       "tag": "0039_protect-medicines",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798825492692,
+      "tag": "0040_prescriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798825493408,
+      "tag": "0041_protect-prescriptions",
+      "breakpoints": true
     }
   ]
 }

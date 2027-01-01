@@ -4,9 +4,16 @@ import { newId } from '@clinickel/core';
 import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { post } from '../auth/api.ts';
-import { sendNote as sendDraft } from './notes.ts';
+import { notes } from './notes.ts';
+import { prescriptions } from './prescriptions.ts';
 import { mine, sendWaiting, type Send } from './send.ts';
-import { device, type Entry, type NewEntry, type NoteDraft } from './store.ts';
+import {
+  device,
+  type Entry,
+  type NewEntry,
+  type NoteDraft,
+  type PrescriptionDraft,
+} from './store.ts';
 
 const TRY_EVERY_MS = 10_000;
 
@@ -22,8 +29,12 @@ export interface Outbox {
   /** The signed-in person's visit notes that the hub does not have yet. */
   notes: NoteDraft[];
   otherNotes: NoteDraft[];
+  /** The same of their prescriptions. */
+  scripts: PrescriptionDraft[];
+  otherScripts: PrescriptionDraft[];
   /** Sends one note now. */
   sendNote(id: string): void;
+  sendScript(id: string): void;
   /** Grows each time entries reach the hub, so screens can read again. */
   sent: number;
   /** Keeps an entry to send. False when this browser cannot keep anything. */
@@ -50,16 +61,29 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
   const [sent, setSent] = useState(0);
   const [drafts, setDrafts] = useState<NoteDraft[]>([]);
 
+  const [written, setWritten] = useState<PrescriptionDraft[]>([]);
+
   useEffect(() => {
-    const watched = liveQuery(() => device.db.notes.toArray()).subscribe({
-      next: setDrafts,
-      error: () => setDrafts([]),
-    });
-    return () => watched.unsubscribe();
+    const watched = [
+      liveQuery(() => device.db.notes.toArray()).subscribe({
+        next: setDrafts,
+        error: () => setDrafts([]),
+      }),
+      liveQuery(() => device.db.prescriptions.toArray()).subscribe({
+        next: setWritten,
+        error: () => setWritten([]),
+      }),
+    ];
+    return () => watched.forEach((one) => one.unsubscribe());
   }, []);
 
   const sendNote = useCallback(
-    (id: string) => void sendDraft(device, owner, id, sendNow, newId).catch(() => undefined),
+    (id: string) => void notes.send(device, owner, id, sendNow, newId).catch(() => undefined),
+    [owner],
+  );
+  const sendScript = useCallback(
+    (id: string) =>
+      void prescriptions.send(device, owner, id, sendNow, newId).catch(() => undefined),
     [owner],
   );
 
@@ -110,11 +134,14 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
       others: all.filter((entry) => !mine(owner)(entry)),
       notes: drafts.filter(mine(owner)),
       otherNotes: drafts.filter((draft) => !mine(owner)(draft)),
+      scripts: written.filter(mine(owner)),
+      otherScripts: written.filter((draft) => !mine(owner)(draft)),
       sendNote,
+      sendScript,
       sent,
       add,
       send,
     }),
-    [owner, all, drafts, sendNote, sent, add, send],
+    [owner, all, drafts, written, sendNote, sendScript, sent, add, send],
   );
 }

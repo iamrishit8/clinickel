@@ -6,11 +6,18 @@ import {
 } from '@clinickel/contracts';
 import { describeSalts } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
-import { SearchPicker, ToneBadge } from '@clinickel/ui';
+import { Button, SearchPicker, ToneBadge } from '@clinickel/ui';
 import { useState } from 'react';
 import { useAnswer } from '../patients/useAnswer.ts';
 
-export function MedicineSearch({ onPick }: { onPick: (medicine: MedicineMatch) => void }) {
+export function MedicineSearch({
+  onPick,
+  onTyped,
+}: {
+  onPick: (medicine: MedicineMatch) => void;
+  /** Where given, what was typed can be taken as it stands, matched or not. */
+  onTyped?: (name: string) => void;
+}) {
   const { t } = useI18n();
   const words = t.medicines;
   const [query, setQuery] = useState('');
@@ -36,7 +43,7 @@ export function MedicineSearch({ onPick }: { onPick: (medicine: MedicineMatch) =
                 ? words.more
                 : words.found(results.length);
 
-  return (
+  const picker = (
     <SearchPicker<MedicineMatch>
       label={words.search}
       hint={words.searchHint}
@@ -71,5 +78,16 @@ export function MedicineSearch({ onPick }: { onPick: (medicine: MedicineMatch) =
         </>
       )}
     />
+  );
+
+  return (
+    <div className="flex flex-col gap-2">
+      {picker}
+      {onTyped && text.length >= 2 && (
+        <Button className="self-start" onClick={() => onTyped(text)}>
+          {words.useTyped(text)}
+        </Button>
+      )}
+    </div>
   );
 }

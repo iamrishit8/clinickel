@@ -1,0 +1,81 @@
+/** A doctor's prescription for one visit: its lines, and what the patient is advised. */
+import { z } from 'zod';
+import { MAX_MEDICINE_NAME, MAX_SALTS, MAX_STRENGTH, MEDICINE_FORMS } from './medicines.ts';
+import type { MedicineForm, Salt } from './medicines.ts';
+
+export const FOOD_TIMINGS = ['before_food', 'after_food', 'with_food', 'empty_stomach'] as const;
+export type FoodTiming = (typeof FOOD_TIMINGS)[number];
+
+export const DURATION_UNITS = ['days', 'weeks', 'months'] as const;
+export type DurationUnit = (typeof DURATION_UNITS)[number];
+
+export const MAX_LINES = 30;
+export const MAX_DOSE = 40;
+export const MAX_FREQUENCY = 60;
+export const MAX_INSTRUCTIONS = 200;
+export const MAX_ADVICE = 1000;
+
+const text = (max: number) => z.string().trim().max(max);
+
+export const prescriptionLine = z.strictObject({
+  /** Made on the device, to tell lines apart while editing. */
+  id: z.uuid(),
+  /** Copied from the catalogue, never a pointer to it. A typed name is a brand with no salts. */
+  brand: text(MAX_MEDICINE_NAME).min(1).nullable(),
+  salts: z
+    .array(z.strictObject({ name: text(MAX_MEDICINE_NAME), strength: text(MAX_STRENGTH) }))
+    .max(MAX_SALTS),
+  /** Null for a typed name, whose form is not known. */
+  form: z.enum(MEDICINE_FORMS).nullable(),
+  /** How much each time. */
+  dose: text(MAX_DOSE),
+  /** `1-0-1`, `BD`, `SOS`, or the doctor's own words. */
+  frequency: text(MAX_FREQUENCY),
+  food: z.enum(FOOD_TIMINGS).nullable(),
+  /** Null where none was given. */
+  duration: z
+    .union([
+      z.literal('continue'),
+      z.strictObject({ count: z.int().min(1).max(365), unit: z.enum(DURATION_UNITS) }),
+    ])
+    .nullable(),
+  instructions: text(MAX_INSTRUCTIONS),
+});
+
+export const prescription = z.strictObject({
+  items: z.array(prescriptionLine).max(MAX_LINES),
+  advice: z.string().max(MAX_ADVICE),
+});
+
+export const savePrescriptionInput = z.strictObject({
+  patientId: z.uuid(),
+  date: z.iso.date(),
+  /** The prescription as the doctor had it before their changes. */
+  seen: prescription,
+  prescription,
+});
+
+export interface PrescriptionLine {
+  id: string;
+  brand: string | null;
+  salts: Salt[];
+  form: MedicineForm | null;
+  dose: string;
+  frequency: string;
+  food: FoodTiming | null;
+  duration: 'continue' | { count: number; unit: DurationUnit } | null;
+  instructions: string;
+}
+
+export interface Prescription {
+  items: PrescriptionLine[];
+  advice: string;
+}
+
+export interface Prescriptions {
+  /** The date in India, which a new prescription is for. */
+  today: string;
+  /** The asking doctor's prescription for today, empty if none. */
+  mine: Prescription;
+  earlier: { date: string; doctor: string | null; prescription: Prescription }[];
+}
