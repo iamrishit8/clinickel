@@ -619,6 +619,15 @@ export const en = {
       next: 'Next in turn',
       rule: 'Emergencies are called first. The elderly may go ahead of their number, but never two in a row while others wait.',
     },
+    wait: {
+      range: (from: number, to: number) => `Expected wait: ${String(from)}–${String(to)} min`,
+      mayChange: 'Waits are estimates from how long recent consultations took, and may change.',
+      none: {
+        not_started: 'No wait estimate yet: nobody has been called today.',
+        paused: 'No wait estimate: nobody has been called or finished for a while.',
+        unknown: 'No wait estimate yet: too few consultations to tell the pace.',
+      },
+    },
     moves: {
       toVitals: 'To vitals',
       vitalsDone: 'Vitals done',

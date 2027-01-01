@@ -1,5 +1,5 @@
 /** Reads and writes of the queue. All run inside a tenant transaction. */
-import { and, asc, eq, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, type SQL } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import { queueEntries } from './schema/index.ts';
 
@@ -20,6 +20,24 @@ export async function findQueueEntry(tx: TenantTx, id: string) {
 /** Everyone who arrived at one branch on one date. */
 export const queueOn = (tx: TenantTx, branchId: string, date: string) =>
   select(tx, eq(queueEntries.branchId, branchId), eq(queueEntries.date, date));
+
+/** One doctor's tokens at one branch from `since` up to, but not on, `before`; latest date first. */
+export const doctorQueueBetween = (
+  tx: TenantTx,
+  where: { branchId: string; membershipId: string; since: string; before: string },
+) =>
+  tx
+    .select()
+    .from(queueEntries)
+    .where(
+      and(
+        eq(queueEntries.branchId, where.branchId),
+        eq(queueEntries.membershipId, where.membershipId),
+        gte(queueEntries.date, where.since),
+        lt(queueEntries.date, where.before),
+      ),
+    )
+    .orderBy(desc(queueEntries.date));
 
 /** One date's tokens at every branch. */
 export const queueOfDay = (tx: TenantTx, date: string) => select(tx, eq(queueEntries.date, date));

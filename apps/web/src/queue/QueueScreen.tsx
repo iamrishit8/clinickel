@@ -37,12 +37,14 @@ function DoctorQueue({
   entries,
   canMove,
   canPrioritise,
+  current,
   changed,
 }: {
   doctor: Doctor;
   entries: QueueEntry[];
   canMove: boolean;
   canPrioritise: boolean;
+  current: boolean;
   changed: () => void;
 }) {
   const words = useI18n().t.tokens;
@@ -50,6 +52,9 @@ function DoctorQueue({
   const open = sorted.filter((one) => isOpen(one.status));
   const closed = sorted.filter((one) => !isOpen(one.status));
   const busy = open.some((one) => one.status === 'consulting');
+  // Why no times are given is the same for everyone waiting for this doctor.
+  const unsure = open.find((one) => one.wait && one.wait.state !== 'expected')?.wait?.state;
+  const estimated = open.some((one) => one.wait?.state === 'expected');
   const row = (entry: QueueEntry) => (
     <TokenRow
       key={entry.id}
@@ -57,6 +62,7 @@ function DoctorQueue({
       canMove={canMove}
       canPrioritise={canPrioritise}
       busy={busy}
+      current={current}
       changed={changed}
     />
   );
@@ -68,6 +74,10 @@ function DoctorQueue({
       </div>
       {open.some((one) => one.priority !== 'none') && (
         <p className="text-muted">{words.priority.rule}</p>
+      )}
+      {current && estimated && <p className="text-muted">{words.wait.mayChange}</p>}
+      {current && unsure && unsure !== 'expected' && (
+        <p className="text-muted">{words.wait.none[unsure]}</p>
       )}
       {open.length > 0 && <ul className="flex flex-col gap-2">{open.map(row)}</ul>}
       {closed.length > 0 && (
@@ -86,6 +96,7 @@ function Today({
   filter,
   roles,
   branchId,
+  current,
   changed,
 }: {
   queue: Queue | undefined;
@@ -93,6 +104,7 @@ function Today({
   filter: string;
   roles: readonly StaffRole[];
   branchId: string;
+  current: boolean;
   changed: () => void;
 }) {
   const { t } = useI18n();
@@ -162,6 +174,7 @@ function Today({
             entries={entries}
             canMove={mayMove}
             canPrioritise={mayPrioritise}
+            current={current}
             changed={changed}
           />
         ) : null;
@@ -283,6 +296,7 @@ export function QueueScreen({ roles, staffId }: { roles: readonly StaffRole[]; s
             filter={filter}
             roles={roles}
             branchId={branchId}
+            current={stale === undefined}
             changed={refresh}
           />
         </div>

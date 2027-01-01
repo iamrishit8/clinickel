@@ -51,7 +51,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
 - [x] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
 - [x] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
-- [ ] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
+- [x] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
 - [ ] 4.6 Public booking page and QR at the door, live token page on the patient's phone
 - [ ] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
 - [ ] 4.8 Doctor-running-late alerts, sent to affected patients
@@ -211,6 +211,9 @@ None.
 - **4.2:** Appointments are in (D062; ARCHITECTURE "Appointments"). Migrations 0025-0026: hub and cloud update together. 4.3: check-in should start from `appointments` (no "attended" status yet). 4.6: `channel: 'online'` and the online quota are counted by `openSlots`, but nothing books online. The iPhone patients browser test, now longer, failed twice (at different offline assertions) in part runs with all four profiles in parallel, and passed four times out of four alone; cause not confirmed. Hindi words need native review.
 
 Newest first, a few lines per package.
+
+- **4.5:** Waits are in (D066; ARCHITECTURE "Walk-in tokens and the queue"). No migration. `pnpm check` and the queue browser tests pass on macOS; the full browser run had one failure, a 5 s check racing the 5 s poll, fixed and rerun in the queue tests only. CI has not run it; the screen was checked with given answers, not a real hub. Hindi words need native review.
+  - 4.6: the patient's token page is read in the cloud, where `wait` is not worked out (a sync behind); decide whether to show one with its age or none. 4.7: use `QueueEntry.wait`. 4.8: `not_started` past a session's start is a sign of a late doctor. 4.R: look at the ranges over the 80-patient day.
 
 - **4.3:** Tokens and the queue are in (D063, D064; ARCHITECTURE "Walk-in tokens and the queue"). Migrations 0027-0028: hub and cloud update together. `pnpm check` and all browser tests pass on macOS; CI has not run it. "Out of reach" was simulated by dropping requests. Hindi words need native review.
   - 4.4: order is `ORDER` then number in `QueueScreen.tsx`; priority goes there. 4.5: `consulting_at` and `done_at` are kept per token. 4.6/4.7: the patient's page and TV need their own reads without phone numbers, and in the cloud will lag the hub by a sync round. 4.9: print from the check-in answer (a queued token has no number to print). 4.R: run the 80-patient day on the hub, including a restore part way.

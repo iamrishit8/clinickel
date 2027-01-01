@@ -180,3 +180,38 @@ describe('priority', () => {
     await expect(mark(entryId, 'none', 'emergency')).rejects.toMatchObject({ code: 'conflict' });
   });
 });
+
+describe('the wait', () => {
+  const at = (date: string, time: string) => vi.setSystemTime(new Date(`${date}T${time}:00+05:30`));
+  const waitOf = async (entryId: string) => (await entryOf(entryId))?.wait;
+
+  it('comes from how long this doctor has been taking, today or on earlier days', async () => {
+    const tokens: string[] = [];
+    at(today, '09:00');
+    for (let n = 0; n < 7; n += 1) tokens.push((await arrive(await patient())).entryId);
+    const last = tokens[6] ?? '';
+    expect(await waitOf(last)).toEqual({ state: 'not_started' });
+
+    // Five consultations of eight minutes, one after another.
+    for (const [index, entryId] of tokens.slice(0, 5).entries()) {
+      at(today, `09:${String(index * 8).padStart(2, '0')}`);
+      await move(entryId, 'waiting', 'consulting');
+      if (index === 4) expect(await waitOf(last)).toEqual({ state: 'unknown' });
+      at(today, `09:${String((index + 1) * 8).padStart(2, '0')}`);
+      await move(entryId, 'consulting', 'done');
+    }
+    await move(tokens[5] ?? '', 'waiting', 'consulting');
+    at(today, '09:42');
+    expect(await waitOf(last)).toEqual({ state: 'expected', from: 5, to: 10 });
+    expect(await waitOf(tokens[5] ?? '')).toBeNull();
+
+    // The next morning there is nothing from today yet, so the days before are used.
+    today = today.replace(/\d\d$/, (date) => String(Number(date) + 1).padStart(2, '0'));
+    day += 1;
+    at(today, '09:00');
+    const first = await arrive(await patient());
+    const second = await arrive(await patient());
+    await move(first.entryId, 'waiting', 'consulting');
+    expect(await waitOf(second.entryId)).toEqual({ state: 'expected', from: 5, to: 10 });
+  });
+});

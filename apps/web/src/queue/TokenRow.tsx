@@ -40,6 +40,7 @@ export function TokenRow({
   canMove,
   canPrioritise,
   busy,
+  current,
   changed,
 }: {
   entry: QueueEntry;
@@ -47,6 +48,8 @@ export function TokenRow({
   canPrioritise: boolean;
   /** Someone else is with this doctor. */
   busy: boolean;
+  /** The queue has just been read. A wait worked out earlier is no longer true. */
+  current: boolean;
   changed: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -100,6 +103,9 @@ export function TokenRow({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {current && entry.wait?.state === 'expected' && (
+          <p>{words.wait.range(entry.wait.from, entry.wait.to)}</p>
+        )}
         {entry.repeated && <p className="text-warning">{words.repeated}</p>}
         {error && (
           <p role="alert" className="text-danger">

@@ -366,3 +366,11 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Every change by hand needs a reason** of 3 to 200 characters, kept on the token and in the audit log. Free text, as a fixed list would need a clinic's own wording.
 - **Not enforced:** the order is shown, and staff may still call anyone. A doctor's judgement and a patient away at vitals must not be blocked by software.
 - **Limits:** an emergency cannot be given with a token request that waits on the device; priority needs the hub. The mark is not recalculated if the date of birth is corrected after check-in, and does not reach a patient already with the doctor. Who may: owner, doctor, receptionist.
+
+## D066 Waits are a range from the doctor's recent consultations, or nothing (2027-01-01)
+
+- **Pace:** the minutes from calling a patient to calling the next one, where the next had already arrived and the gap was 10 minutes or less; otherwise to Done. Under 1 or over 60 minutes is left out. Today's alone once there are 5; until then topped up to at most 30 from the same doctor and branch in the last 30 days. Rejected: the booked slot length (what was planned, not what happens).
+- **Range:** the quarter and three-quarter points of those samples, times the people ahead in the order of calling, plus what is left of the current consultation. Minutes from now, rounded outwards to 5, never a single figure. Rejected: an average with a margin (one long case moves it).
+- **No figure** before the doctor's first call of the day, when nobody has been called or finished for 30 minutes (or one consultation has run over 60), or under 5 samples. The screen says which. Rejected: counting from the session's start time (the software does not know the doctor is in).
+- **Only where tokens are given,** and only on a queue just read: the cloud's copy of a hub clinic and a screen that has lost the hub show no wait.
+- **Limits:** emergencies and the elderly arriving later lengthen it; the range does not allow for that. Patients booked but not arrived are not counted. A doctor who has stepped out is not noticed for 30 minutes.

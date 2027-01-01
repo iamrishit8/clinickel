@@ -43,6 +43,14 @@ export const prioritiseInput = z.strictObject({
 
 export const queueInput = z.strictObject({ branchId: z.uuid() });
 
+/**
+ * Minutes from now until the doctor is likely to call someone, always as a range. Otherwise why
+ * none is given: the doctor has called nobody yet, or nobody for a while, or has seen too few
+ * patients to tell their pace.
+ */
+export type Wait =
+  { state: 'expected'; from: number; to: number } | { state: 'not_started' | 'paused' | 'unknown' };
+
 export interface QueueEntry {
   id: string;
   staffId: string;
@@ -53,6 +61,8 @@ export interface QueueEntry {
   priorityReason: string | null;
   /** Place in the order of calling, from 1. Null once with the doctor, seen or gone. */
   turn: number | null;
+  /** Null once with the doctor, seen or gone, and where tokens are only read. */
+  wait: Wait | null;
   /** When they were booked for, if they were. */
   appointmentTime: string | null;
   checkedInAt: string;

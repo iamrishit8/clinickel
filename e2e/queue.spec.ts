@@ -24,6 +24,12 @@ const person = (number: number, fullName: string) => ({
 
 const token = (number: number, fullName: string, status: string) => ({
   priority: 'none',
+  wait:
+    status === 'ready'
+      ? { state: 'expected', from: 0, to: 10 }
+      : status === 'waiting'
+        ? { state: 'expected', from: 5, to: 20 }
+        : null,
   priorityReason: null as string | null,
   turn: status === 'ready' || status === 'waiting' ? number - 1 : null,
   id: `019b76da-a800-7000-8000-0000000000a${String(number)}`,
@@ -117,6 +123,8 @@ test('each patient is moved along, one at a time with the doctor', async ({ page
   const ready = row(page, 'Token 2 Meena Kulkarni');
   await expect(ready).toContainText('Ready for the doctor · Booked for 10:15');
   await expect(ready.getByRole('button', { name: 'To doctor' })).toBeDisabled();
+  await expect(ready).toContainText('Expected wait: 0–10 min');
+  await expect(page.getByText(/Waits are estimates/)).toBeVisible();
   await look(page, info, 'queue');
 
   await row(page, 'Token 1 Asha Patil').getByRole('button', { name: 'Done' }).click();
@@ -158,6 +166,17 @@ test('an emergency is marked with a reason and goes to the front', async ({ page
   });
 });
 
+test('says why no wait is estimated', async ({ page }) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  const one = token(3, 'Asha Patil', 'waiting');
+  Object.assign(one, { wait: { state: 'not_started' } });
+  state.entries = [one];
+  await page.goto('/#/queue');
+  await expect(page.getByText(/nobody has been called today/)).toBeVisible();
+  await expect(page.getByText(/Expected wait/)).toHaveCount(0);
+});
+
 test('a token is given to someone found, and to someone booked', async ({ page }) => {
   await signInAs(page, ['receptionist']);
   const state = await hub(page);
@@ -192,7 +211,10 @@ test('with the hub out of reach a token waits on the device', async ({ page }, i
   await expect(page.getByRole('region', { name: 'Waiting for a number' })).toContainText(
     'Farida Shaikh',
   );
-  await expect(page.getByText(/This queue was loaded earlier/)).toBeVisible();
+  // The screen asks every five seconds, as long as the usual wait for a check.
+  await expect(page.getByText(/This queue was loaded earlier/)).toBeVisible({ timeout: 10_000 });
+  // A time worked out before the hub was lost is not left on screen.
+  await expect(page.getByText(/Expected wait/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Review' }).click();
   await expect(page.getByRole('dialog')).toContainText('No number yet');
   await look(page, info, 'waiting');

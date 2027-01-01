@@ -40,6 +40,7 @@ export * from './permissions.ts';
 export * from './queue/permissions.ts';
 export * from './queue/priority.ts';
 export * from './queue/queue.ts';
+export * from './queue/wait.ts';
 export * from './scheduling/permissions.ts';
 export * from './scheduling/appointment.ts';
 export * from './scheduling/schedule.ts';
