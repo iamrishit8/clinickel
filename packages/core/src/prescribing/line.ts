@@ -122,7 +122,11 @@ const canonical = (value: unknown): string =>
       : one,
   );
 
-export const samePrescription = (a: Prescription, b: Prescription) => canonical(a) === canonical(b);
+/** No reasons and an empty list of them are the same prescription. */
+const settled = ({ items, advice, overrides }: Prescription) =>
+  canonical({ items, advice, overrides: overrides ?? [] });
+
+export const samePrescription = (a: Prescription, b: Prescription) => settled(a) === settled(b);
 
 /** One line in English, for the activity log. */
 export function describeLine(line: PrescriptionLine) {

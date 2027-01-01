@@ -42,6 +42,7 @@ export * from './prescribing/habits.ts';
 export * from './prescribing/line.ts';
 export * from './prescribing/medicine.ts';
 export * from './prescribing/permissions.ts';
+export * from './prescribing/safety.ts';
 export * from './prescribing/search.ts';
 export * from './permissions.ts';
 export * from './queue/delay.ts';

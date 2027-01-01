@@ -43,7 +43,9 @@ No integration: the slip goes through the browser's print dialog, so any install
 
 ## Drug database
 
-`DrugCatalogue` in `packages/adapters/src/drugs`: a name, whether it is demonstration data, and `medicines()` (brand, salts with strengths, form, a stable ID). The server indexes it once in memory (D074). The simulator is about 120 entries of real salt names under invented brands, unchecked by anyone qualified. It is used only with demo data on, and only for the demo clinic, so a live clinic sees only the medicines it added. It has no interactions data; 5.6 extends it.
+`DrugCatalogue` in `packages/adapters/src/drugs`: a name, whether it is demonstration data, and `medicines()` (brand, salts with strengths, form, a stable ID). The server indexes it once in memory (D074). The simulator is about 120 entries of real salt names under invented brands, unchecked by anyone qualified. It is used only with demo data on, and only for the demo clinic, so a live clinic sees only the medicines it added.
+
+`safety()` gives the date of last update, each salt with its other spellings and classes, the classes (whether two are a duplicate, whether an allergy covers the group), interactions and cross-allergies (D077). The simulator's facts (`demo-safety.ts`) are a handful of well known ones, far from complete, with notes in English only, and dated today. **To go live** a licensed database must supply both methods, be kept updated (older than 180 days reads "Not checked"; the server loads it once, so restart after an update), and be validated against known cases (16.4).
 
 Go live: license a database; add an adapter that reads a copy kept on the hub, so that search works with no internet; set `demonstration: false`; map its forms to `MEDICINE_FORMS`. Measure memory and search time on a reception PC with the full set. A clinic medicine that the database also has is shown once.
 

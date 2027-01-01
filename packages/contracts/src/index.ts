@@ -21,3 +21,4 @@ export * from './clinical.ts';
 export * from './medicines.ts';
 export * from './prescriptions.ts';
 export * from './templates.ts';
+export * from './safety.ts';

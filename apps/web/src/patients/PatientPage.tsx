@@ -110,6 +110,7 @@ function Profile({
   // Merging and separating need the hub.
   const mayMerge = !copy && allows(roles, may.merge);
   const phone = patient.phone.replace(/^\+91/, '');
+  const [recordChanges, setRecordChanges] = useState(0);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -144,6 +145,7 @@ function Profile({
           key={`${patient.id} ${String(merged.length)}`}
           patient={patient}
           roles={roles}
+          onChanged={() => setRecordChanges((count) => count + 1)}
         />
       )}
 
@@ -153,7 +155,11 @@ function Profile({
       )}
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (
-        <PrescriptionWriter key={`prescription ${patient.id}`} patient={patient} />
+        <PrescriptionWriter
+          key={`prescription ${patient.id}`}
+          patient={patient}
+          revision={recordChanges + merged.length}
+        />
       )}
 
       {duplicates.length > 0 && (

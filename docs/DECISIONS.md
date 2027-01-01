@@ -470,3 +470,14 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Adding only:** templates and repeats never change or remove a line, skip a medicine already there, and can be undone until something else changes. Doses are copied as written, for children too, with a notice to check them.
 - **Offline:** what was loaded is kept on the device; it names no patient and goes when someone else signs in.
 - **Not done:** a medicine taken off the catalogue can still be among the favourites if it was prescribed before.
+
+## D077 The safety check warns on any evidence and clears nothing on a guess (2027-01-02)
+
+- **Where:** a pure rule in `core`, run by the hub, which holds the allergies and the drug database. Facts about medicines (classes, interactions, cross-allergy) come through the drug adapter. Rejected: rules on the device, which would need allergy lists stored there (D072).
+- **Not checked** is listed item by item: no database, one not updated for 180 days, a salt it does not know, any typed name, an allergy or current medicine that is not wholly a known name, and allergies never recorded. Such items still warn where something matches. "No warnings found" shows only when that list is empty and there are no warnings.
+- **Against:** the lines with each other, recorded allergies and recorded current medicines. Not earlier unsigned prescriptions (D075), and not one current medicine against another.
+- **Severity:** severe, moderate, minor. Allergy to the salt, its spelling, brand or group is severe; to a related group as the database says. One salt on two lines is severe; against a current medicine moderate, as it is usually the same course carried on; on the skin minor. Two of one group are moderate. Interactions take the database's severity.
+- **Override:** only severe warnings ask for a reason, so that reasons stay worth reading. Rejected: one for every warning. A reason belongs to the warning and its lines, so a medicine taken off and added again asks again. It is saved with the prescription, audited and synced. Templates and repeats do not carry it.
+- **Drafts are not blocked:** a draft saves with an unexplained warning. Signing (5.7) must refuse it (`unexplained`).
+- **Not done:** age, pregnancy, kidney function and dose limits.
+- **Offline:** internet loss changes nothing. Without the hub, or while asking, the screen says "Not checked"; no result is stored on the device.

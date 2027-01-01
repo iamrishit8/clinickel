@@ -168,7 +168,7 @@ export function createApp({
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));
-    app.route('/api/prescriptions', prescriptionRoutes(api.database, api.auth));
+    app.route('/api/prescriptions', prescriptionRoutes(api.database, api.auth, drugs));
     app.route('/api/medicines', medicineRoutes(api.database, api.auth, drugs));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
     app.route('/api/schedule', scheduleRoutes(api.database, api.auth));

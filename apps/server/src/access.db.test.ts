@@ -107,6 +107,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/save-note': ['doctor'],
   'POST /api/prescriptions/read': ['doctor'],
   'POST /api/prescriptions/save': ['doctor'],
+  'POST /api/prescriptions/check': ['doctor'],
   'POST /api/prescriptions/habits': ['doctor'],
   'POST /api/prescriptions/templates/save': ['doctor'],
   'POST /api/prescriptions/templates/remove': ['doctor'],
@@ -532,6 +533,7 @@ describe('another clinic', () => {
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
       ['POST /api/prescriptions/read', { patientId }],
+      ['POST /api/prescriptions/check', { patientId, items: [] }],
       ['POST /api/prescriptions/habits', {}],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
@@ -555,7 +557,9 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|prescriptions\/read|appointments\/patient/.test(route);
+        /profile|overview|summary|notes|prescriptions\/(read|check)|appointments\/patient/.test(
+          route,
+        );
       expect(response.status, route).toBe(missing ? 404 : 200);
       // What was asked about may be echoed in the log of the asking, so look for the rest.
       const text = await response.text();

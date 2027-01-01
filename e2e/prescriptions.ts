@@ -14,7 +14,7 @@ export async function prescriptionWriter(page: Page, info: TestInfo) {
   const lines = script.getByRole('list', { name: 'Medicines prescribed' }).getByRole('listitem');
   const advice = script.getByRole('textbox', { name: 'Advice to the patient' });
   const status = script.getByRole('status').last();
-  await expect(script).toContainText('checks: Not checked.');
+  await expect(script).toContainText('checks run as medicines are added.');
 
   // One medicine, hands on the keys throughout.
   await search.fill('amlodipine 5');

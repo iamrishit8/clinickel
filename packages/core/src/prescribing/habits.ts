@@ -105,7 +105,8 @@ export function addToPrescription(
     else adviceNoRoom = true;
   }
   return {
-    prescription: { items, advice },
+    // Reasons stay with this prescription's own lines; none come across with copied ones.
+    prescription: { ...current, items, advice },
     added: items.length - current.items.length,
     alreadyThere,
     noRoom,

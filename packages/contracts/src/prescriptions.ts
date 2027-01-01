@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { MAX_MEDICINE_NAME, MAX_SALTS, MAX_STRENGTH, MEDICINE_FORMS } from './medicines.ts';
 import type { MedicineForm, Salt } from './medicines.ts';
+import { MAX_OVERRIDES, safetyOverride, type SafetyOverride } from './safety.ts';
 
 export const FOOD_TIMINGS = ['before_food', 'after_food', 'with_food', 'empty_stomach'] as const;
 export type FoodTiming = (typeof FOOD_TIMINGS)[number];
@@ -45,6 +46,15 @@ export const prescriptionLine = z.strictObject({
 export const prescription = z.strictObject({
   items: z.array(prescriptionLine).max(MAX_LINES),
   advice: z.string().max(MAX_ADVICE),
+  overrides: z.array(safetyOverride).max(MAX_OVERRIDES).optional(),
+});
+
+export const checkPrescriptionInput = z.strictObject({
+  patientId: z.uuid(),
+  /** The lines on screen, saved or not. */
+  items: z.array(prescriptionLine).max(MAX_LINES),
+  /** Raised by the screen to ask again after the patient's record changed. */
+  revision: z.int().min(0).optional(),
 });
 
 export const savePrescriptionInput = z.strictObject({
@@ -70,6 +80,8 @@ export interface PrescriptionLine {
 export interface Prescription {
   items: PrescriptionLine[];
   advice: string;
+  /** Reasons given for prescribing in spite of a warning. Left out where there are none. */
+  overrides?: SafetyOverride[] | undefined;
 }
 
 export interface Prescriptions {

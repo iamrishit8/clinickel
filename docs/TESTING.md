@@ -25,6 +25,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - Projects: desktop light, desktop dark, Android light, iPhone dark (WebKit).
 - Most tests are handed a signed-in owner by stubbing `/api/auth/session` (`signInAs`). `auth.spec.ts` turns that off and signs in for real; codes are limited per number, so each project uses its own staff member.
 - Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
+- The safety check: every rule, unknown medicines included, in `core/prescribing/safety.test.ts`; what it reads and refuses in `prescribing/safety.db.test.ts`; the warning, the reason and the hub out of reach ("Not checked") in `e2e/safety.ts`, inside the patients test.
 - The device outbox and kept records: `apps/web/src/device/device.test.ts` (fake IndexedDB) and `e2e/offline.ts`, run inside the patients test. The medicine catalogue with the hub out of reach (nothing searched or saved, and said so): `e2e/medicines.ts`. Visit notes kept and sent from the device: `device/notes.test.ts` and `e2e/notes.ts`, in the same test.
 - Who sees what: `access.db.test.ts` calls every route as each role, and as another clinic holding the first one's record IDs. A new route fails it until listed. `isolation.db.test.ts` checks every table's row-level security.
 

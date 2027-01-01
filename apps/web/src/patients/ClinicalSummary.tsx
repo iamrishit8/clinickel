@@ -311,9 +311,12 @@ function Ended({ entries, label }: { entries: EndedClinicalEntry[]; label: strin
 export function ClinicalSummary({
   patient,
   roles,
+  onChanged,
 }: {
   patient: PatientSummary;
   roles: readonly StaffRole[];
+  /** Called after something on the record was added or taken off. */
+  onChanged: () => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.clinical;
@@ -321,6 +324,10 @@ export function ClinicalSummary({
     patientId: patient.id,
   });
   const write = allows(roles, may.writeNotes);
+  const changed = () => {
+    refresh();
+    onChanged();
+  };
   const state: DataState<Summary> = answer
     ? { status: 'ready', data: answer, ...(problem && { savedCopy: words.savedCopy }) }
     : problem
@@ -346,7 +353,7 @@ export function ClinicalSummary({
               allergies={allergies}
               patientId={patient.id}
               write={write}
-              onSaved={refresh}
+              onSaved={changed}
             />
             <div className="grid gap-4 sm:grid-cols-2">
               {(
@@ -358,11 +365,11 @@ export function ClinicalSummary({
                 <section key={kind} className="flex min-w-0 flex-col gap-2">
                   <h3 className="font-medium">{words.kinds[kind].title}</h3>
                   {entries.length > 0 ? (
-                    <Entries kind={kind} entries={entries} write={write} onSaved={refresh} />
+                    <Entries kind={kind} entries={entries} write={write} onSaved={changed} />
                   ) : (
                     <p className="text-muted">{words.nothingListed}</p>
                   )}
-                  {write && <AddDialog kind={kind} patientId={patient.id} onSaved={refresh} />}
+                  {write && <AddDialog kind={kind} patientId={patient.id} onSaved={changed} />}
                 </section>
               ))}
             </div>

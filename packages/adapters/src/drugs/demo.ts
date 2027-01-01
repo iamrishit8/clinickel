@@ -2,6 +2,7 @@
  * The demonstration medicine database: real salt names under invented brand names, so that
  * nothing here is mistaken for a product. Not checked by anyone qualified; never for treatment.
  */
+import { demoSafety } from './demo-safety.ts';
 import type { DrugCatalogue, DrugEntry } from './drugs.ts';
 
 /** Brand (or none), what is in it, form, and each strength it comes in, salts joined by `+`. */
@@ -100,11 +101,15 @@ const entries = (): DrugEntry[] =>
     }),
   );
 
-export function createDemoDrugCatalogue(): DrugCatalogue {
+/** `updatedOn` is today unless given, so that the demonstration never reads as out of date. */
+export function createDemoDrugCatalogue({ updatedOn }: { updatedOn?: string } = {}): DrugCatalogue {
   const medicines = entries();
+  const salts = [...new Set(medicines.flatMap((one) => one.salts.map((salt) => salt.name)))];
   return {
     name: 'Demonstration data',
     demonstration: true,
     medicines: () => Promise.resolve(medicines),
+    safety: () =>
+      Promise.resolve(demoSafety(salts, updatedOn ?? new Date().toISOString().slice(0, 10))),
   };
 }

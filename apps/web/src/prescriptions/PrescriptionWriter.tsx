@@ -23,7 +23,7 @@ import {
 } from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
-import { Button, TextArea, ToneBadge } from '@clinickel/ui';
+import { Button, TextArea } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useOutbox } from '../device/outbox.ts';
 import { prescriptions } from '../device/prescriptions.ts';
@@ -35,6 +35,7 @@ import { medicineName } from './describe.ts';
 import { LineForm } from './LineForm.tsx';
 import { PrescriptionLines } from './PrescriptionLines.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
+import { SafetyPanel } from './SafetyPanel.tsx';
 import { Templates } from './Templates.tsx';
 import { useHabits } from './useHabits.ts';
 
@@ -122,7 +123,14 @@ function Clash({
   );
 }
 
-export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
+export function PrescriptionWriter({
+  patient,
+  revision,
+}: {
+  patient: PatientSummary;
+  /** Rises when the patient's record changes, so that it is checked against again. */
+  revision: number;
+}) {
   const { locale, t } = useI18n();
   const words = t.prescriptions;
   const { scripts, sendScript } = useOutbox();
@@ -193,9 +201,7 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
     <section aria-label={words.title} className="flex flex-col gap-2">
       <h2 className="text-heading">{words.title}</h2>
       <p className="text-muted">{words.unsigned}</p>
-      <p>
-        <ToneBadge tone="warning" label={words.notChecked} />
-      </p>
+      {!open && <p className="text-warning">{words.safety.unopened}</p>}
       {open && (
         <>
           {!open.loaded && (
@@ -223,6 +229,9 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
                     script.change({
                       ...open.value,
                       items: items.filter((one) => one.id !== line.id),
+                      overrides: open.value.overrides?.filter(
+                        (one) => !one.lines.includes(line.id),
+                      ),
                     });
                     if (editing?.id === line.id) setEditing(undefined);
                     setAgain(true);
@@ -275,6 +284,13 @@ export function PrescriptionWriter({ patient }: { patient: PatientSummary }) {
               />
             </>
           )}
+          <SafetyPanel
+            patientId={patient.id}
+            items={items}
+            overrides={open.value.overrides ?? []}
+            revision={revision}
+            onOverrides={(overrides) => script.change({ ...open.value, overrides })}
+          />
           <TextArea
             label={words.advice}
             hint={words.adviceHint}

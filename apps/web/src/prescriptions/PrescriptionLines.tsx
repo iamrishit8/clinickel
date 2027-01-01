@@ -1,4 +1,4 @@
-import type { Prescription, PrescriptionLine } from '@clinickel/contracts';
+import type { Prescription, PrescriptionLine, SafetyKind } from '@clinickel/contracts';
 import { describeSalts } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import type { ReactNode } from 'react';
@@ -42,6 +42,17 @@ export function PrescriptionLines({
           ))}
         </ol>
       )}
+      {prescription.overrides?.map((one) => {
+        const [kind, ...about] = one.key.split(':');
+        return (
+          <p key={`${one.key} ${one.lines.join()}`} className="ck-user-text">
+            <span className="text-muted">
+              {words.safety.kinds[kind as SafetyKind]}: {about.join(':')}.{' '}
+            </span>
+            {words.safety.overridden(one.reason)}
+          </p>
+        );
+      })}
       {advice && (
         <p className="ck-user-text whitespace-pre-wrap">
           <span className="text-muted">{words.advice}: </span>

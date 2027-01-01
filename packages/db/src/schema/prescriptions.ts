@@ -1,5 +1,5 @@
 /** Prescriptions not yet signed. Signing will keep versions of these (5.7). */
-import type { PrescriptionLine } from '@clinickel/core';
+import type { PrescriptionLine, SafetyOverride } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -28,6 +28,8 @@ export const prescriptions = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     items: jsonb('items').$type<PrescriptionLine[]>().notNull(),
     advice: text('advice').notNull(),
+    /** Reasons for prescribing in spite of a safety warning; null where none were given. */
+    overrides: jsonb('overrides').$type<SafetyOverride[]>(),
   },
   (table) => [
     unique('prescriptions_one').on(table.clinicId, table.patientId, table.membershipId, table.date),

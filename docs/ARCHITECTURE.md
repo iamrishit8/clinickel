@@ -174,8 +174,15 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 - `prescriptions` holds one row for one doctor, patient and date: the lines (`jsonb`) and the advice. Doctors write their own and read all.
 - `lineProblems` decides whether a line says enough; the screen and the server both use it. `readFrequency` and `readDuration` read what was typed and never guess at figures.
 - A save sends the prescription as it was seen and as it is now, and is refused if the saved one is neither.
-- The screen says safety checks are "Not checked" until 5.6 exists.
+- The safety check is below. `prescriptions.overrides` holds the reasons given against its warnings.
 - **Offline:** as for visit notes. Both use `device/drafts.ts` and `patients/useDraft.ts`: written to the device first, sent when the hub answers. Medicines cannot be searched without the hub, but a name can be typed. A line still being filled in is not kept.
+
+**Safety check** (D077): `checkSafety` in `core/prescribing/safety.ts`, server `prescribing/safety.ts` (`POST /api/prescriptions/check`, the lines on screen, saved or not), screen `SafetyPanel.tsx`.
+
+- Reads allergies and current medicines from `clinical_entries`, facts from the drug database; stores nothing. A view is logged.
+- Returns `warnings` and `notChecked`. Anything that reads one must read both.
+- `unexplained(warnings, overrides)` is what signing must refuse.
+- The screen asks again when the lines change, the record changes on the page, or the window regains focus.
 
 **Quick add** (D076): rules in `core/prescribing/habits.ts`, server in `prescribing/templates.ts` (`/api/prescriptions/habits`, `/templates/save`, `/templates/remove`), screen `QuickAdd.tsx` and `Templates.tsx`.
 

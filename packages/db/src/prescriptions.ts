@@ -24,6 +24,11 @@ export async function savePrescriptionRow(tx: TenantTx, row: typeof prescription
         prescriptions.membershipId,
         prescriptions.date,
       ],
-      set: { items: row.items, advice: row.advice, updatedAt: new Date() },
+      set: {
+        items: row.items,
+        advice: row.advice,
+        overrides: row.overrides ?? null,
+        updatedAt: new Date(),
+      },
     });
 }

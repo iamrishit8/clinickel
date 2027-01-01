@@ -40,12 +40,21 @@ async function writtenFor(tx: TenantTx, patientId: string) {
 }
 
 const asWritten = (row: PrescriptionRow | undefined): Prescription =>
-  row ? { items: row.items, advice: row.advice } : emptyPrescription();
+  row
+    ? {
+        items: row.items,
+        advice: row.advice,
+        ...(row.overrides?.length && { overrides: row.overrides }),
+      }
+    : emptyPrescription();
 
-const logged = (date: string, { items, advice }: Prescription) => ({
+const logged = (date: string, { items, advice, overrides }: Prescription) => ({
   date,
   lines: items.map(describeLine),
   advice,
+  ...(overrides?.length && {
+    overrides: overrides.map(({ key, reason }) => `${key}: ${reason}`),
+  }),
 });
 
 export const savePrescription = defineCommand({
@@ -85,6 +94,7 @@ export const savePrescription = defineCommand({
       date,
       items: prescription.items,
       advice: prescription.advice,
+      overrides: prescription.overrides?.length ? prescription.overrides : null,
     });
     return {
       result: null,
