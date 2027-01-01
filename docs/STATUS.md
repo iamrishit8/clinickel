@@ -50,7 +50,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
 - [x] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
 - [x] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
-- [ ] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
+- [x] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
 - [ ] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
 - [ ] 4.6 Public booking page and QR at the door, live token page on the patient's phone
 - [ ] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
@@ -207,6 +207,7 @@ None.
 
 ## Handoff notes
 
+- **4.4:** Priority is in (D065; ARCHITECTURE "Walk-in tokens and the queue"). 4.5, 4.6, 4.7: count patients ahead by `turn`, not token number, and allow for it changing; do not show `priorityReason` on the TV or patient pages. 4.9: show priority in the day view. 4.R: the 80-patient day should include priorities. Migration 0029: hub and cloud must both update. Hindi words need native review. Seen once: the WebKit patients spec timed out on a page reload (`e2e/offline.ts:45`) in the full browser run, and passed alone.
 - **4.2:** Appointments are in (D062; ARCHITECTURE "Appointments"). Migrations 0025-0026: hub and cloud update together. 4.3: check-in should start from `appointments` (no "attended" status yet). 4.6: `channel: 'online'` and the online quota are counted by `openSlots`, but nothing books online. The iPhone patients browser test, now longer, failed twice (at different offline assertions) in part runs with all four profiles in parallel, and passed four times out of four alone; cause not confirmed. Hindi words need native review.
 
 Newest first, a few lines per package.

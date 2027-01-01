@@ -2,7 +2,7 @@
 import type { Database } from '@clinickel/db';
 import { apiRoutes } from '../api.ts';
 import type { Auth } from '../auth/service.ts';
-import { checkIn, moveToken } from './commands.ts';
+import { checkIn, moveToken, prioritise } from './commands.ts';
 import { readQueue } from './queries.ts';
 
 export function queueRoutes(database: Database, auth: Auth) {
@@ -11,5 +11,6 @@ export function queueRoutes(database: Database, auth: Auth) {
   ask('/day', readQueue);
   write('/check-in', checkIn);
   write('/move', moveToken);
+  write('/priority', prioritise);
   return routes;
 }

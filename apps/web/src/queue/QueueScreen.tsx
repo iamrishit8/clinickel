@@ -27,20 +27,22 @@ const getSetup = (path: string) => get<ClinicSetup>(path);
 
 type Doctor = ClinicSetup['doctors'][number];
 
-/** The one with the doctor first, then whoever is closest to going in. */
-const ORDER = { consulting: 0, ready: 1, vitals: 2, waiting: 3, done: 4, left: 5 } as const;
+/** The one with the doctor first, then the others in the order they are to be called. */
+const ORDER = { consulting: 0, ready: 1, vitals: 1, waiting: 1, done: 2, left: 3 } as const;
 const inOrder = (a: QueueEntry, b: QueueEntry) =>
-  ORDER[a.status] - ORDER[b.status] || a.number - b.number;
+  ORDER[a.status] - ORDER[b.status] || (a.turn ?? 0) - (b.turn ?? 0) || a.number - b.number;
 
 function DoctorQueue({
   doctor,
   entries,
   canMove,
+  canPrioritise,
   changed,
 }: {
   doctor: Doctor;
   entries: QueueEntry[];
   canMove: boolean;
+  canPrioritise: boolean;
   changed: () => void;
 }) {
   const words = useI18n().t.tokens;
@@ -49,7 +51,14 @@ function DoctorQueue({
   const closed = sorted.filter((one) => !isOpen(one.status));
   const busy = open.some((one) => one.status === 'consulting');
   const row = (entry: QueueEntry) => (
-    <TokenRow key={entry.id} entry={entry} canMove={canMove} busy={busy} changed={changed} />
+    <TokenRow
+      key={entry.id}
+      entry={entry}
+      canMove={canMove}
+      canPrioritise={canPrioritise}
+      busy={busy}
+      changed={changed}
+    />
   );
   return (
     <section aria-label={doctor.fullName} className="flex flex-col gap-2">
@@ -57,6 +66,9 @@ function DoctorQueue({
         <h2 className="ck-user-text text-heading">{doctor.fullName}</h2>
         <p className="text-muted">{words.count(open.length)}</p>
       </div>
+      {open.some((one) => one.priority !== 'none') && (
+        <p className="text-muted">{words.priority.rule}</p>
+      )}
       {open.length > 0 && <ul className="flex flex-col gap-2">{open.map(row)}</ul>}
       {closed.length > 0 && (
         <details>
@@ -96,6 +108,7 @@ function Today({
   const issuedHere = queue?.issuedHere ?? true;
   const mayGive = issuedHere && allows(roles, QUEUE_PERMISSIONS.checkIn);
   const mayMove = issuedHere && allows(roles, QUEUE_PERMISSIONS.move);
+  const mayPrioritise = issuedHere && allows(roles, QUEUE_PERMISSIONS.prioritise);
   const wanted = (staffId: string) => !filter || staffId === filter;
   const expected = (queue?.expected ?? []).filter((one) => wanted(one.staffId));
   const pending = waiting.flatMap((entry) =>
@@ -148,6 +161,7 @@ function Today({
             doctor={doctor}
             entries={entries}
             canMove={mayMove}
+            canPrioritise={mayPrioritise}
             changed={changed}
           />
         ) : null;

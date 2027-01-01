@@ -63,6 +63,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/queue/day': desk,
   'POST /api/queue/check-in': desk,
   'POST /api/queue/move': desk,
+  'POST /api/queue/priority': desk,
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
   'POST /api/identity/set-letterhead': ownerOnly,
@@ -219,6 +220,7 @@ describe('routes', () => {
       ...appointments,
       checkIn: queue.checkIn,
       moveToken: queue.moveToken,
+      prioritise: queue.prioritise,
       ...consentCommands,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -448,7 +450,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|\/book|\/move|\/mark/.test(
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -530,6 +532,7 @@ describe('another clinic', () => {
         { patientId, branchId, staffId, date: todayInIndia(new Date()) },
       ],
       ['POST /api/queue/move', { entryId, from: 'waiting', to: 'left' }],
+      ['POST /api/queue/priority', { entryId, from: 'none', to: 'emergency', reason: 'Fainted' }],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],

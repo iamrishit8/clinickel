@@ -1,12 +1,13 @@
 /** One token and the steps that can follow. */
 import type { QueueEntry } from '@clinickel/contracts';
-import { QUEUE_MOVES, type QueueStatus } from '@clinickel/core';
+import { isAwaiting, QUEUE_MOVES, type QueueStatus } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import type { Messages } from '@clinickel/i18n';
 import { Button } from '@clinickel/ui';
 import { summaryLine } from '../patients/describe.ts';
 import { useSave } from '../setup/useSave.ts';
 import { patientHref } from '../shell/routes.ts';
+import { PriorityDialog } from './PriorityDialog.tsx';
 
 function moveLabel(words: Messages['tokens']['moves'], from: QueueStatus, to: QueueStatus) {
   switch (to) {
@@ -25,14 +26,25 @@ function moveLabel(words: Messages['tokens']['moves'], from: QueueStatus, to: Qu
   }
 }
 
+/** What is said about a patient's priority, and why. */
+function priorityLine(words: Messages['tokens']['priority'], entry: QueueEntry) {
+  const { priority, priorityReason } = entry;
+  if (priority === 'none') return priorityReason && words.removed(priorityReason);
+  return priorityReason
+    ? `${words.levels[priority]}: ${priorityReason}`
+    : priority === 'elderly' && words.byAge;
+}
+
 export function TokenRow({
   entry,
   canMove,
+  canPrioritise,
   busy,
   changed,
 }: {
   entry: QueueEntry;
   canMove: boolean;
+  canPrioritise: boolean;
   /** Someone else is with this doctor. */
   busy: boolean;
   changed: () => void;
@@ -41,6 +53,7 @@ export function TokenRow({
   const words = t.tokens;
   const { pending, error, save } = useSave(changed, { quiet: true });
   const { patient, number, status } = entry;
+  const why = priorityLine(words.priority, entry);
 
   async function move(to: QueueStatus) {
     const body = { entryId: entry.id, from: status, to };
@@ -65,8 +78,25 @@ export function TokenRow({
           </a>
         </p>
         <p className="text-muted">{summaryLine(locale, t, patient)}</p>
+        {why && (
+          <p
+            className={`ck-user-text ${
+              entry.priority === 'emergency'
+                ? 'font-medium text-danger'
+                : entry.priority === 'elderly'
+                  ? 'font-medium text-warning'
+                  : 'text-muted'
+            }`}
+          >
+            {why}
+          </p>
+        )}
         <p className="font-medium">
-          {[words.statuses[status], entry.appointmentTime && words.booked(entry.appointmentTime)]
+          {[
+            entry.turn === 1 && words.priority.next,
+            words.statuses[status],
+            entry.appointmentTime && words.booked(entry.appointmentTime),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -77,9 +107,12 @@ export function TokenRow({
           </p>
         )}
       </div>
-      {canMove && (
+      {(canMove || canPrioritise) && (
         <div className="flex flex-wrap gap-2">
-          {QUEUE_MOVES[status].map((to, index) => (
+          {canPrioritise && isAwaiting(status) && (
+            <PriorityDialog entry={entry} changed={changed} />
+          )}
+          {(canMove ? QUEUE_MOVES[status] : []).map((to, index) => (
             <Button
               key={to}
               variant={index === 0 && status !== 'done' ? 'secondary' : 'quiet'}

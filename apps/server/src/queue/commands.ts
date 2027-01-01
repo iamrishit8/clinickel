@@ -1,14 +1,17 @@
 /** Giving tokens and moving people through the day. Run them through `execute`. */
-import { checkInInput, moveTokenInput } from '@clinickel/contracts';
+import { checkInInput, moveTokenInput, prioritiseInput } from '@clinickel/contracts';
 import {
   AppError,
   checkMove,
+  goesAhead,
+  isAwaiting,
   holidayOn,
   isOpen,
   MAX_TOKEN,
   momentInIndia,
   newId,
   nextToken,
+  priorityOnArrival,
   QUEUE_PERMISSIONS as may,
   timesAfter,
 } from '@clinickel/core';
@@ -60,10 +63,11 @@ async function checkDoctorHere(tx: TenantTx, branchId: string, staffId: string, 
   if (away) throw new AppError('conflict', 'The doctor is away today.');
 }
 
-/** Every record of the person, merged ones included. */
+/** The person as they are now, and every record of theirs, merged ones included. */
 async function recordsOf(tx: TenantTx, patientId: string) {
   const [person] = await currentPatients(tx, [patientId]);
-  return (person ? await patientGroup(tx, person.id) : []).map((record) => record.id);
+  const group = person ? await patientGroup(tx, person.id) : [];
+  return { person, records: group.map((record) => record.id) };
 }
 
 async function checkNotWaiting(tx: TenantTx, records: string[], day: QueueRow[], staffId: string) {
@@ -102,6 +106,8 @@ const describe = (row: {
   date: string;
   number: number;
   status: string;
+  priority: string;
+  priorityReason: string | null;
 }): Record<string, Json> => ({
   patientId: row.patientId,
   branchId: row.branchId,
@@ -109,6 +115,8 @@ const describe = (row: {
   date: row.date,
   number: row.number,
   status: row.status,
+  priority: row.priority,
+  priorityReason: row.priorityReason,
 });
 
 /** Gives a token to someone who has arrived, and marks today's booking with that doctor. */
@@ -124,7 +132,7 @@ export const checkIn = defineCommand({
     }
     await mustBeCurrent(tx, patientId);
     await checkDoctorHere(tx, branchId, staffId, date);
-    const records = await recordsOf(tx, patientId);
+    const { person, records } = await recordsOf(tx, patientId);
     const day = await queueOn(tx, branchId, date);
     await checkNotWaiting(tx, records, day, staffId);
     const series = day.filter((one) => one.membershipId === staffId);
@@ -151,6 +159,7 @@ export const checkIn = defineCommand({
       date,
       number,
       appointmentId: booking?.id ?? null,
+      priority: priorityOnArrival(person?.dateOfBirth ?? null, date),
     };
     await insertQueueEntry(tx, entry);
     const marked = await setArrived(tx, booking, true);
@@ -160,7 +169,7 @@ export const checkIn = defineCommand({
         {
           entityType: 'queue_entry',
           entityId: entry.id,
-          after: describe({ ...entry, status: 'waiting' }),
+          after: describe({ ...entry, status: 'waiting', priorityReason: null }),
         },
         ...marked,
       ],
@@ -190,10 +199,19 @@ export const moveToken = defineCommand({
     }
     // Opening a closed token again must not give one person two places.
     if (!isOpen(from) && isOpen(to)) {
-      const records = await recordsOf(tx, found.patientId);
+      const { records } = await recordsOf(tx, found.patientId);
       await checkNotWaiting(tx, records, others, found.membershipId);
     }
-    const changes = { status: to, ...timesAfter(from, to, new Date(), found) };
+    // Reopening a consultation is not a new call.
+    const called = to === 'consulting' && from !== 'done';
+    const waiting = others.filter(
+      (one) => one.membershipId === found.membershipId && isAwaiting(one.status),
+    );
+    const changes = {
+      status: to,
+      ...timesAfter(from, to, new Date(), found),
+      ...(called && { wentAhead: goesAhead(found, waiting) }),
+    };
     await updateQueueEntry(tx, found.id, changes);
     const booking =
       found.appointmentId && (to === 'left' || from === 'left')
@@ -210,6 +228,37 @@ export const moveToken = defineCommand({
           after: describe({ ...found, status: to }),
         },
         ...marked,
+      ],
+    };
+  },
+});
+
+/** Marks an emergency or an elderly patient, or takes the mark away, and records why. */
+export const prioritise = defineCommand({
+  permission: may.prioritise,
+  input: prioritiseInput,
+  async run({ tx, input }) {
+    const { entryId, from, to, reason } = input;
+    await hold(tx);
+    const found = await findQueueEntry(tx, entryId);
+    if (!found) throw new AppError('not_found', 'That token was not found.');
+    if (found.priority !== from || !isAwaiting(found.status)) {
+      throw new AppError('conflict', 'This token has moved on. Look again.');
+    }
+    if (from === to) {
+      throw new AppError('validation_failed', 'The token already has that priority.');
+    }
+    const changes = { priority: to, priorityReason: reason };
+    await updateQueueEntry(tx, found.id, changes);
+    return {
+      result: null,
+      audit: [
+        {
+          entityType: 'queue_entry',
+          entityId: found.id,
+          before: describe(found),
+          after: describe({ ...found, ...changes }),
+        },
       ],
     };
   },

@@ -73,6 +73,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `queue.list`          | yes   | yes    | yes          |            |     |            |        |
 | `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
 | `queue.move`          | yes   | yes    | yes          |            |     |            |        |
+| `queue.prioritise`    | yes   | yes    | yes          |            |     |            |        |
 | `device.list`         | yes   |        |              |            |     |            |        |
 | `device.revoke`       | yes   |        |              |            |     |            |        |
 | `second_factor.reset` | yes   |        |              |            |     |            |        |

@@ -23,6 +23,9 @@ const person = (number: number, fullName: string) => ({
 });
 
 const token = (number: number, fullName: string, status: string) => ({
+  priority: 'none',
+  priorityReason: null as string | null,
+  turn: status === 'ready' || status === 'waiting' ? number - 1 : null,
   id: `019b76da-a800-7000-8000-0000000000a${String(number)}`,
   staffId,
   number,
@@ -85,6 +88,20 @@ async function hub(page: Page) {
       );
       return route.fulfill({ json: { result: null } });
     }
+    if (path === 'queue/priority') {
+      // As the hub would answer for an emergency: first to be called.
+      state.entries = state.entries.map((one) =>
+        one.id === body['entryId']
+          ? {
+              ...one,
+              priority: body['to'] as string,
+              priorityReason: body['reason'] as string,
+              turn: 1,
+            }
+          : { ...one, turn: one.turn && one.turn + 1 },
+      );
+      return route.fulfill({ json: { result: null } });
+    }
     return route.fulfill({ json: { result: { entryId: 'new', number: 5 } } });
   });
   return state;
@@ -109,6 +126,36 @@ test('each patient is moved along, one at a time with the doctor', async ({ page
     ['consulting', 'done'],
     ['ready', 'consulting'],
   ]);
+});
+
+test('an emergency is marked with a reason and goes to the front', async ({ page }, info) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/queue');
+
+  const waiting = row(page, 'Token 3 Lakshmi Venkataraghavan-Subramanian');
+  await waiting.getByRole('button', { name: 'Priority' }).click();
+  const dialog = page.getByRole('dialog', { name: /Priority for Lakshmi/ });
+  await dialog.getByRole('button', { name: 'Save priority' }).click();
+  await expect(dialog).toContainText('Write at least 3 letters.');
+  await dialog.getByLabel('Reason').fill('Chest pain');
+  await look(page, info, 'priority');
+  await dialog.getByRole('button', { name: 'Save priority' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(waiting).toContainText('Emergency: Chest pain');
+  await expect(waiting).toContainText('Next in turn');
+  await expect(page.getByText(/Emergencies are called first/)).toBeVisible();
+  await look(page, info, 'queue-priority');
+  // Those still to go in follow the order of calling, not their numbers.
+  const names = page.getByRole('region', { name: doctor }).getByRole('listitem');
+  await expect(names.nth(1)).toContainText('Lakshmi');
+  await expect(names.nth(2)).toContainText('Meena');
+  expect(state.writes.at(-1)?.body).toMatchObject({
+    from: 'none',
+    to: 'emergency',
+    reason: 'Chest pain',
+  });
 });
 
 test('a token is given to someone found, and to someone booked', async ({ page }) => {

@@ -97,8 +97,9 @@ Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/a
 - **One issuer:** a database with a hub registered (the cloud's) refuses to give or move tokens and the screen is read-only there. A hub's own database has none registered.
 - Checking in marks today's booking with that doctor `attended`; a token marked `left` gives it back.
 - A move names the status the person saw. One patient at a time is `consulting` with a doctor.
+- **Priority** (D065; `core/queue/priority.ts`): `priority` (`none`, `elderly`, `emergency`), `priority_reason` and `went_ahead`. The read works out each waiting patient's `turn`: emergencies by number, then the elderly ahead of their number but never twice running while others wait. `went_ahead` is set when someone is called past an earlier patient without priority, so the rule holds across screens and restarts. Changes go to `/api/queue/priority` with a reason and the priority the person saw. `turn` is a suggestion: staff may call anyone.
 - The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
-- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen. The queue stays on screen, marked as earlier, and moves are not saved. A request sent after its day is refused.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen; the age rule is applied when the hub gives the token. The queue stays on screen, marked as earlier with its last order, and moves and priority changes are not saved. A request sent after its day is refused.
 
 ## Roles and permissions
 

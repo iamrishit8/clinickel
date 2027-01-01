@@ -1,11 +1,19 @@
 /** One branch's queue for today. */
 import { queueInput, type Queue, type QueueEntry } from '@clinickel/contracts';
-import { momentInIndia, QUEUE_PERMISSIONS as may, type Actor } from '@clinickel/core';
+import {
+  isAwaiting,
+  lastWentAhead,
+  momentInIndia,
+  QUEUE_PERMISSIONS as may,
+  turnOrder,
+  type Actor,
+} from '@clinickel/core';
 import {
   appointmentsOn,
   currentPatientsById,
   queueOn,
   viewedSince,
+  type QueueRow,
   type TenantTx,
 } from '@clinickel/db';
 import { summaryOf } from '../patients/matches.ts';
@@ -32,6 +40,17 @@ async function newlyViewed(tx: TenantTx, actor: Actor, patientIds: string[]) {
     .map((entityId) => ({ entityType: 'patient', entityId }));
 }
 
+/** Where each waiting patient stands in their doctor's order of calling. */
+function turnsOf(rows: QueueRow[]) {
+  const turns = new Map<string, number>();
+  for (const doctor of new Set(rows.map((row) => row.membershipId))) {
+    const day = rows.filter((row) => row.membershipId === doctor);
+    const waiting = day.filter((row) => isAwaiting(row.status));
+    turnOrder(waiting, lastWentAhead(day)).forEach((row, index) => turns.set(row.id, index + 1));
+  }
+  return turns;
+}
+
 export const readQueue = defineQuery({
   permission: may.list,
   input: queueInput,
@@ -48,11 +67,15 @@ export const readQueue = defineQuery({
       return summaryOf(patient);
     };
     const times = new Map(booked.map((row) => [row.id, row.time]));
+    const turns = turnsOf(rows);
     const entries: QueueEntry[] = rows.map((row) => ({
       id: row.id,
       staffId: row.membershipId,
       number: row.number,
       status: row.status,
+      priority: row.priority,
+      priorityReason: row.priorityReason,
+      turn: turns.get(row.id) ?? null,
       appointmentTime: (row.appointmentId && times.get(row.appointmentId)) || null,
       checkedInAt: row.checkedInAt.toISOString(),
       patient: patientOf(row.patientId),

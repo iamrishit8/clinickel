@@ -54,6 +54,8 @@ stateDiagram-v2
 
 Mistakes are put right one step back: `vitals` to `waiting`, `ready` to `vitals`, `consulting` to `ready`, `done` to `consulting`, `left` to `waiting`.
 
+Who is called next: emergencies first; then by token number, except that a patient aged 60 or over may go ahead, followed by whoever came first before another does. An emergency or elderly mark can be set or removed, with a reason, until the patient goes in.
+
 ## Build loop
 
 ```mermaid

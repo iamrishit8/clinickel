@@ -357,3 +357,12 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **One open token per patient with each doctor;** another after being seen is allowed.
 - **Who:** owner, doctor and receptionist. There is no nurse role yet.
 - **Live:** the screen asks every 5 seconds rather than holding a connection open. So that this does not flood the activity log, each person's view of each patient is logged once an hour.
+
+## D065 Priority is a suggested order, with the elderly limited to every other call (2027-01-01)
+
+- **Elderly:** 60 or over (India's senior citizen age), marked by the hub at check-in from the date of birth, estimated ones included. The age is the recorded reason. Staff may mark or unmark anyone. Rejected: marking by hand only (depends on who is at the desk).
+- **Emergency:** only a person marks it, and must write why. No limit on how many go first.
+- **Fairness:** after an elderly patient goes ahead of someone who came earlier, the next call (emergencies aside) is whoever came first. So others are never passed twice in a row by age. Rejected: one in three (weaker priority than a clinic would expect); a cap per waiting patient (harder to explain at the desk).
+- **Every change by hand needs a reason** of 3 to 200 characters, kept on the token and in the audit log. Free text, as a fixed list would need a clinic's own wording.
+- **Not enforced:** the order is shown, and staff may still call anyone. A doctor's judgement and a patient away at vitals must not be blocked by software.
+- **Limits:** an emergency cannot be given with a token request that waits on the device; priority needs the hub. The mark is not recalculated if the date of birth is corrected after check-in, and does not reach a patient already with the doctor. Who may: owner, doctor, receptionist.

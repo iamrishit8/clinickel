@@ -1,7 +1,8 @@
 /** Who has arrived and where they have got to. */
-import { QUEUE_STATUSES } from '@clinickel/core';
+import { PRIORITIES, QUEUE_STATUSES } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -33,6 +34,11 @@ export const queueEntries = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     number: integer('number').notNull(),
     status: text('status', { enum: QUEUE_STATUSES }).notNull().default('waiting'),
+    priority: text('priority', { enum: PRIORITIES }).notNull().default('none'),
+    /** Why a person set or removed it. Null where only the age rule has spoken. */
+    priorityReason: text('priority_reason'),
+    /** Was called before their number, which the fairness rule counts. */
+    wentAhead: boolean('went_ahead').notNull().default(false),
     appointmentId: uuid('appointment_id'),
     checkedInAt: timestamp('checked_in_at', { withTimezone: true }).notNull().defaultNow(),
     vitalsAt: timestamp('vitals_at', { withTimezone: true }),
@@ -62,6 +68,12 @@ export const queueEntries = pgTable(
     }),
     index('queue_entries_day').on(table.clinicId, table.branchId, table.date),
     check('queue_entries_status', sql`${table.status} in (${oneOf(QUEUE_STATUSES)})`),
+    check('queue_entries_priority', sql`${table.priority} in (${oneOf(PRIORITIES)})`),
+    // An emergency is always someone's judgement, and says why.
+    check(
+      'queue_entries_emergency',
+      sql`${table.priority} <> 'emergency' or ${table.priorityReason} is not null`,
+    ),
     check('queue_entries_number', sql`${table.number} > 0`),
   ],
 );
