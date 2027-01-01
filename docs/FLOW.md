@@ -24,7 +24,7 @@ With the hub out of reach the app goes on showing who was signed in, and signing
 
 ```mermaid
 stateDiagram-v2
-  [*] --> booked : phone or desk
+  [*] --> booked : phone, desk or online
   booked --> booked : moved
   booked --> cancelled : patient, clinic or mistake
   booked --> no_show : once its time has come

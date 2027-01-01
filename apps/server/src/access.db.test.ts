@@ -30,6 +30,8 @@ import * as appointmentQueries from './appointments/queries.ts';
 import * as queue from './queue/commands.ts';
 import * as queueQueries from './queue/queries.ts';
 import * as schedule from './schedule/commands.ts';
+import * as visit from './visit/commands.ts';
+import * as visitQueries from './visit/queries.ts';
 import * as hubHealth from './sync/health.ts';
 import * as hubs from './sync/hubs.ts';
 import { createLogger } from './logger.ts';
@@ -64,6 +66,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/queue/check-in': desk,
   'POST /api/queue/move': desk,
   'POST /api/queue/priority': desk,
+  'GET /api/site': desk,
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
   'POST /api/identity/set-letterhead': ownerOnly,
@@ -188,6 +191,8 @@ describe('routes', () => {
       // Sign-in has no permission to hold yet, and the message inbox is for development.
       .filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/'))
       .filter(({ path }) => !path.startsWith('/api/auth/') && !path.startsWith('/api/dev/'))
+      // The public pages have no session: `visit/visit.db.test.ts` covers them.
+      .filter(({ path }) => !path.startsWith('/api/public/'))
       .map(({ method, path }) => `${method} ${path}`);
     expect(served.sort()).toEqual(Object.keys(ROUTES).sort());
   });
@@ -207,6 +212,7 @@ describe('routes', () => {
       readAudit: auditQueries.readAudit,
       readConsent: consentQueries.readConsent,
       readHubs: hubs.readHubs,
+      ...visitQueries,
       readHealth: hubHealth.readHealth(undefined),
     };
     const writes = {
@@ -222,6 +228,7 @@ describe('routes', () => {
       moveToken: queue.moveToken,
       prioritise: queue.prioritise,
       ...consentCommands,
+      ...visit,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
       registerPatient: patientCommands.registerPatient,
@@ -447,6 +454,7 @@ describe('another clinic', () => {
       ['GET /api/audit/check'],
       ['GET /api/hubs/health'],
       ['GET /api/hubs/list'],
+      ['GET /api/site'],
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>

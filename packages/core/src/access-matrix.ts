@@ -7,6 +7,7 @@ import type { Permission } from './permissions.ts';
 import { QUEUE_PERMISSIONS } from './queue/permissions.ts';
 import { APPOINTMENT_PERMISSIONS, SCHEDULE_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
+import { VISIT_PERMISSIONS } from './visit/permissions.ts';
 
 /**
  * Every permission there is. A module adds its set here, and the matrix in docs/SECURITY.md
@@ -22,4 +23,5 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   SCHEDULE_PERMISSIONS,
   APPOINTMENT_PERMISSIONS,
   QUEUE_PERMISSIONS,
+  VISIT_PERMISSIONS,
 ].flatMap((set) => Object.values(set));

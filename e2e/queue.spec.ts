@@ -65,6 +65,9 @@ async function hub(page: Page) {
     problem: null,
     patient: person(5, 'Sunita Rao'),
   };
+  await page.route('**/api/site', (route) =>
+    route.fulfill({ json: { clinicId: '019b76da-a800-7000-8000-00000000d300', url: '' } }),
+  );
   await page.route('**/api/{identity,queue,patients}/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/', '');
@@ -126,6 +129,13 @@ test('each patient is moved along, one at a time with the doctor', async ({ page
   await expect(ready).toContainText('Expected wait: 0–10 min');
   await expect(page.getByText(/Waits are estimates/)).toBeVisible();
   await look(page, info, 'queue');
+
+  await ready.getByRole('button', { name: 'Patient’s code for Meena Kulkarni' }).click();
+  const code = page.getByRole('dialog', { name: 'Token 2' });
+  await expect(code.getByRole('img', { name: 'QR code' })).toBeVisible();
+  await look(page, info, 'token-code');
+  await page.keyboard.press('Escape');
+  await expect(code).toBeHidden();
 
   await row(page, 'Token 1 Asha Patil').getByRole('button', { name: 'Done' }).click();
   await ready.getByRole('button', { name: 'To doctor' }).click();

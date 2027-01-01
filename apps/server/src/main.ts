@@ -76,6 +76,7 @@ async function start(): Promise<void> {
     api: { database, auth: createAuth({ database, sms, logger }) },
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
     ...(config.seedDemo && { smsInbox: sms }),
+    ...((config.mode === 'cloud' || config.seedDemo) && { publicPages: { sms } }),
     ...(webBuilt && { webDir }),
     ...(secure && { localTls: secure }),
     // Only a hub has TLS of its own, and its data directory with it.

@@ -1,6 +1,6 @@
 /** One token and the steps that can follow. */
-import type { QueueEntry } from '@clinickel/contracts';
-import { isAwaiting, QUEUE_MOVES, type QueueStatus } from '@clinickel/core';
+import type { PublicSite, QueueEntry } from '@clinickel/contracts';
+import { isAwaiting, isOpen, QUEUE_MOVES, type QueueStatus } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import type { Messages } from '@clinickel/i18n';
 import { Button } from '@clinickel/ui';
@@ -8,6 +8,7 @@ import { summaryLine } from '../patients/describe.ts';
 import { useSave } from '../setup/useSave.ts';
 import { patientHref } from '../shell/routes.ts';
 import { PriorityDialog } from './PriorityDialog.tsx';
+import { TokenCode } from './TokenCode.tsx';
 
 function moveLabel(words: Messages['tokens']['moves'], from: QueueStatus, to: QueueStatus) {
   switch (to) {
@@ -42,7 +43,10 @@ export function TokenRow({
   busy,
   current,
   changed,
+  site,
 }: {
+  /** Where the public pages are, once known. */
+  site: PublicSite | undefined;
   entry: QueueEntry;
   canMove: boolean;
   canPrioritise: boolean;
@@ -115,6 +119,7 @@ export function TokenRow({
       </div>
       {(canMove || canPrioritise) && (
         <div className="flex flex-wrap gap-2">
+          {site && isOpen(status) && <TokenCode entry={entry} site={site} />}
           {canPrioritise && isAwaiting(status) && (
             <PriorityDialog entry={entry} changed={changed} />
           )}

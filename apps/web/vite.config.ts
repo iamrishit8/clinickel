@@ -5,6 +5,8 @@ import { serviceWorker } from './service-worker-plugin.ts';
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
+  // Two pages: the staff app, and the public pages a patient opens on their own phone.
+  build: { rollupOptions: { input: ['index.html', 'visit.html'] } },
   // In development the hub runs separately (`pnpm dev`).
   server: {
     proxy: {

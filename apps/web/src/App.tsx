@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { useSession } from './auth/session.ts';
 import { SignIn } from './auth/SignIn.tsx';
 import { Connect } from './connect/Connect.tsx';
+import { DoorPoster } from './queue/DoorPoster.tsx';
 import { AppShell } from './shell/AppShell.tsx';
 import { useHash } from './shell/routes.ts';
 
@@ -10,7 +11,10 @@ const Gallery = lazy(() => import('./gallery/Gallery.tsx'));
 
 function Staff() {
   const { identity, loading, people, reachable, controls } = useSession();
+  const door = /^#\/door\/([0-9a-f-]{36})$/.exec(useHash())?.[1];
   if (identity) {
+    // Alone on the page, so that it prints as it is.
+    if (door) return <DoorPoster branchId={door} />;
     // A fresh shell for each person, so nothing one had open is left for the next.
     return <AppShell key={identity.staffId} identity={identity} controls={controls} />;
   }

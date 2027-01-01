@@ -374,3 +374,15 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **No figure** before the doctor's first call of the day, when nobody has been called or finished for 30 minutes (or one consultation has run over 60), or under 5 samples. The screen says which. Rejected: counting from the session's start time (the software does not know the doctor is in).
 - **Only where tokens are given,** and only on a queue just read: the cloud's copy of a hub clinic and a screen that has lost the hub show no wait.
 - **Limits:** emergencies and the elderly arriving later lengthen it; the range does not allow for that. Patients booked but not arrived are not counted. A doctor who has stepped out is not noticed for 30 minutes.
+
+## D067 Public pages are served by the cloud, and a phone code guards booking (2027-01-01)
+
+- **Where:** `/api/public` is served by the cloud. A hub serves it only with demo data, standing in for the cloud: a patient's phone cannot trust a hub's certificate or reach it from outside. The door's code points to the cloud a hub syncs with; a hub with no cloud says there is no page.
+- **Same web app, second page** (`visit.html`). Rejected: the Astro site in PLAN 3 now; it arrives with the marketing site (13.x), and this needs none of its search features.
+- **Opting in:** a session's online places (D061). None anywhere means no online booking and no messages sent.
+- **Proof of number:** a code by text, then a signed proof good for 15 minutes. Codes share sign-in's per-number limits but hash differently, so neither works as the other; each clinic's page sends at most 200 an hour. At most 4 upcoming online bookings per number, 14 days ahead.
+- **Who it is for:** a likely match under the number (D045's rules) is reused, else registered with an estimated date of birth. The page never says which, or lists the family. Consent for care is recorded as agreed `online`, for a new record or one with none on file; a withdrawal is left for the desk. Under 18 needs a parent or guardian.
+- **Links:** a booking's or token's own ID is its link, with no new column or secret to sync. It is hard to guess and shows no name, phone or priority. Rejected: looking a token up by phone number (anyone knowing a number could follow its owner).
+- **Waits on the cloud** (widens D066): shown while a hub has been in touch within a minute, so at most a sync round old. Otherwise the page says how old its copy is and gives no order or wait.
+- **Offline:** nothing is queued on the patient's phone, as with D062. A booking not answered says so and is safe to press again. A token page keeps the number, dated, and drops the order and wait. A page cannot be opened afresh with no internet.
+- **Limits:** a patient cannot move or cancel online; no confirmation or link is sent to them (phase 8); reads have no rate limit (15.1); the proof's key is per server process, so a cloud of several instances needs a shared one; the page loads the staff app's shared code, about 215 kB of script compressed (15.2).

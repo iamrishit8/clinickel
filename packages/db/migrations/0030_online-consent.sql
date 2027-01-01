@@ -1,0 +1,2 @@
+ALTER TABLE "consent_events" DROP CONSTRAINT "consent_events_method";--> statement-breakpoint
+ALTER TABLE "consent_events" ADD CONSTRAINT "consent_events_method" CHECK ("consent_events"."method" in ('verbal', 'written', 'online'));

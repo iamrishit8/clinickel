@@ -8,7 +8,8 @@ export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 export const CONSENT_DECISIONS = ['given', 'withdrawn'] as const;
 export type ConsentDecision = (typeof CONSENT_DECISIONS)[number];
 
-export const CONSENT_METHODS = ['verbal', 'written'] as const;
+/** `online` is a patient agreeing for themselves on the public booking page. */
+export const CONSENT_METHODS = ['verbal', 'written', 'online'] as const;
 export type ConsentMethod = (typeof CONSENT_METHODS)[number];
 
 export const GUARDIAN_RELATIONS = ['mother', 'father', 'legal_guardian'] as const;
@@ -33,7 +34,8 @@ const decision = {
   purpose: z.enum(CONSENT_PURPOSES),
   /** The language the patient or guardian was told in. */
   language: z.enum(Object.keys(PATIENT_LANGUAGES) as [PatientLanguage]),
-  method: z.enum(CONSENT_METHODS),
+  /** What staff can record. */
+  method: z.enum(['verbal', 'written']),
   /** Null when the patient decides for themselves. */
   guardian: guardian.nullable(),
 };

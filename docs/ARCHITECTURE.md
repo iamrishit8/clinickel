@@ -102,6 +102,15 @@ Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/a
 - The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen; the age rule is applied when the hub gives the token. The queue stays on screen, marked as earlier with its last order and no waits, and moves and priority changes are not saved. A request sent after its day is refused.
 
+## Public pages
+
+`apps/server/src/visit` serves `/api/public` (cloud; a hub only with demo data) and `/api/site`; rules are in `core/visit`, the pages in `apps/web/src/visit` (`visit.html`), the door poster and token codes in `apps/web/src/queue` (D067).
+
+- No session: the clinic comes from the address, and everything runs as `system` under `visit.read` and `visit.book`, through `query` and `execute` like any other request.
+- `#/book/<clinic>[/<branch>]` books: clinic, slots (`openSlots` with `by: 'online'`), code, proof, booking.
+- `#/v/<clinic>/<id>` follows an appointment or a queue entry, asking every 15 seconds.
+- **Offline:** on a hub clinic the cloud takes bookings from its online places while the clinic's internet is down, and they reach the hub when it returns; clashes are listed under To move. For what the pages show, see D067.
+
 ## Roles and permissions
 
 A `Permission` is one action and the roles that may do it; `execute` and `query` refuse anyone else. Sets live in `core/<module>/permissions.ts` and are gathered in `core/access-matrix.ts` (the matrix is in SECURITY.md, D043). A new set goes into `ALL_PERMISSIONS`, a new route into `apps/server/src/access.db.test.ts`. The app uses `sectionsFor` and `usableRoles` only to choose what to show.

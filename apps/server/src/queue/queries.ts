@@ -50,7 +50,7 @@ async function newlyViewed(tx: TenantTx, actor: Actor, patientIds: string[]) {
 }
 
 /** Where each waiting patient stands in their doctor's order of calling. */
-function turnsOf(rows: QueueRow[]) {
+export function turnsOf(rows: QueueRow[]) {
   const turns = new Map<string, number>();
   for (const doctor of new Set(rows.map((row) => row.membershipId))) {
     const day = rows.filter((row) => row.membershipId === doctor);
@@ -70,7 +70,7 @@ async function earlierMinutes(tx: TenantTx, branchId: string, membershipId: stri
 }
 
 /** The wait of everyone yet to be seen, from their own doctor's pace. */
-async function waitsOf(
+export async function waitsOf(
   tx: TenantTx,
   where: { branchId: string; date: string },
   rows: QueueRow[],

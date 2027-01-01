@@ -145,7 +145,10 @@ export function ConsentForm({
         legend={words.method}
         value={method}
         onChange={setMethod}
-        options={CONSENT_METHODS.map((value) => ({ value, label: words.methods[value] }))}
+        options={CONSENT_METHODS.filter((value) => value !== 'online').map((value) => ({
+          value,
+          label: words.methods[value],
+        }))}
       />
       {error && (
         <p role="alert" className="text-danger">

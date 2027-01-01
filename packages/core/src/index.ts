@@ -51,4 +51,6 @@ export * from './patients/permissions.ts';
 export * from './sync/permissions.ts';
 export * from './sync/health.ts';
 export * from './sync/merge.ts';
+export * from './visit/permissions.ts';
+export * from './visit/visit.ts';
 export * from './patients/edit.ts';

@@ -63,13 +63,13 @@ interface Place {
 
 export interface OpenSlots {
   holiday: Holiday | undefined;
-  /** Each session's slots that can still be booked at the desk or by phone. */
+  /** Each session's slots that can still be booked this way. */
   sessions: { starts: string; ends: string; free: string[]; left: number }[];
 }
 
 /**
- * What the desk may still book with one doctor on one date. `taken` holds that doctor's
- * appointments there that day which are not cancelled.
+ * What may still be booked with one doctor on one date, at the desk or, with `by` as `online`, on
+ * the public page. `taken` holds that doctor's appointments there that day which are not cancelled.
  */
 export function openSlots(
   schedules: readonly DoctorSchedule[],
@@ -77,20 +77,21 @@ export function openSlots(
   { date, branchId, staffId }: Place & { date: string },
   taken: readonly Taken[],
   now: Moment,
+  by: 'desk' | 'online' = 'desk',
 ): OpenSlots {
   const day = doctorDay(schedules, holidays, { date, branchId, staffId });
   const sessions = day.sessions.map((session) => {
     const within = taken.filter((one) => one.time >= session.starts && one.time < session.ends);
     const online = within.filter((one) => one.channel === 'online').length;
-    const { desk } = placesLeft(session, { online, desk: within.length - online });
+    const places = placesLeft(session, { online, desk: within.length - online })[by];
     const free = session.slots.filter(
       (time) => !within.some((one) => one.time === time) && !hasPassed({ date, time }, now),
     );
     return {
       starts: session.starts,
       ends: session.ends,
-      free: desk > 0 ? free : [],
-      left: Math.min(desk, free.length),
+      free: places > 0 ? free : [],
+      left: Math.min(places, free.length),
     };
   });
   return { holiday: day.holiday, sessions };

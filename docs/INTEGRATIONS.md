@@ -29,8 +29,12 @@ Go live (16.1): make the key (`release keygen`, RUNBOOK) and keep the private ha
 
 Our own server, so no outside account. Tests run the cloud in the same process or on this computer; **no hosted cloud exists** (16.1), and sync has not run over a real internet link.
 
+## Public pages
+
+No account or key. A hub with demo data serves them in the cloud's place; **no hosted cloud exists**, so a patient's phone cannot reach them yet. Go live (16.1): host the cloud over HTTPS, and check the door's code from a phone on mobile data. Booking codes go through the SMS adapter and need their own DLT template (16.2).
+
 ## SMS
 
-`Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
+`Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
 
 Go live (16.2): choose a provider; in India register the sender ID and message template under TRAI's DLT rules; add a real adapter with its key from the environment; reject when the provider cannot be reached, so the screen says the code was not sent. A hub needs internet for this; PINs and authenticator codes do not.

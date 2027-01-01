@@ -3,7 +3,7 @@
  * from the hub and kept only in memory: with the hub out of reach what is on screen stays, marked
  * as earlier. Tokens asked for then wait on the device; steps are not saved.
  */
-import type { ClinicSetup, Queue, QueueEntry } from '@clinickel/contracts';
+import type { ClinicSetup, PublicSite, Queue, QueueEntry } from '@clinickel/contracts';
 import { isOpen, momentInIndia, QUEUE_PERMISSIONS, type StaffRole } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, DataView, SelectField, type DataState } from '@clinickel/ui';
@@ -19,6 +19,7 @@ import { GiveToken } from './GiveToken.tsx';
 import { TokenRow } from './TokenRow.tsx';
 import { useCheckIn } from './useCheckIn.ts';
 import { useQueue } from './useQueue.ts';
+import { useSite } from './useSite.ts';
 
 const nothing = {};
 // The same functions every time, as `useAnswer` requires.
@@ -39,7 +40,9 @@ function DoctorQueue({
   canPrioritise,
   current,
   changed,
+  site,
 }: {
+  site: PublicSite | undefined;
   doctor: Doctor;
   entries: QueueEntry[];
   canMove: boolean;
@@ -64,6 +67,7 @@ function DoctorQueue({
       busy={busy}
       current={current}
       changed={changed}
+      site={site}
     />
   );
   return (
@@ -98,7 +102,9 @@ function Today({
   branchId,
   current,
   changed,
+  site,
 }: {
+  site: PublicSite | undefined;
   queue: Queue | undefined;
   doctors: readonly Doctor[];
   filter: string;
@@ -176,6 +182,7 @@ function Today({
             canPrioritise={mayPrioritise}
             current={current}
             changed={changed}
+            site={site}
           />
         ) : null;
       })}
@@ -235,6 +242,7 @@ export function QueueScreen({ roles, staffId }: { roles: readonly StaffRole[]; s
   const branchId = branch || branches[0]?.id;
   const sees = allows(roles, QUEUE_PERMISSIONS.list);
   const { queue, stale, refresh } = useQueue(sees ? branchId : undefined);
+  const site = useSite();
 
   const { owner } = useOutbox();
   useEffect(() => {
@@ -289,8 +297,12 @@ export function QueueScreen({ roles, staffId }: { roles: readonly StaffRole[]; s
               ]}
             />
           </div>
+          <a className="self-start underline" href={`#/door/${branchId}`}>
+            {t.door.open}
+          </a>
           <Today
             key={branchId}
+            site={site}
             queue={queue}
             doctors={doctors}
             filter={filter}

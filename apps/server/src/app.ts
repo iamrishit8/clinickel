@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@clinickel/core';
-import type { SmsSimulator } from '@clinickel/adapters';
+import type { Sms, SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
 import { MAX_LOGO_URL_LENGTH } from '@clinickel/contracts';
@@ -22,6 +22,8 @@ import { patientRoutes } from './patients/routes.ts';
 import { appointmentRoutes } from './appointments/routes.ts';
 import { queueRoutes } from './queue/routes.ts';
 import { scheduleRoutes } from './schedule/routes.ts';
+import { createPhoneProof } from './visit/phone.ts';
+import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
@@ -43,6 +45,11 @@ export interface AppOptions {
   smsInbox?: SmsSimulator;
   /** The hub's HTTPS listener. With it, clinic data is refused to other devices over HTTP. */
   localTls?: LocalTls;
+  /**
+   * Serves the public pages' API to anyone. The cloud does; a hub only with demo data, standing in
+   * for the cloud, as patients cannot reach a hub.
+   */
+  publicPages?: { sms: Sms };
   /** The hub computer's facts, for the owner's screen. Absent in the cloud. */
   hubMachine?: HubMachine;
 }
@@ -69,6 +76,7 @@ export function createApp({
   smsInbox,
   localTls,
   hubMachine,
+  publicPages,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -157,6 +165,13 @@ export function createApp({
     app.route('/api/appointments', appointmentRoutes(api.database, api.auth));
     app.route('/api/queue', queueRoutes(api.database, api.auth));
     app.route('/api/audit', auditRoutes(api.database, api.auth));
+    if (publicPages) {
+      const phones = createPhoneProof({ database: api.database, sms: publicPages.sms, logger });
+      app.route('/api/public', visitRoutes(api.database, phones));
+    }
+    // Where patients reach the pages: this server if it serves them, else the hub's cloud.
+    const publicUrl = publicPages ? '' : (config.sync?.url.replace(/\/+$/, '') ?? null);
+    app.route('/api/site', siteRoutes(api.auth, publicUrl));
   }
   if (smsInbox) app.get('/api/dev/messages', (c) => c.json(smsInbox.sent()));
 

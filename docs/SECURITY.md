@@ -15,7 +15,7 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 - The service worker keeps only the app's own files, never an API answer.
 - The hub serves HTTPS from its own certificate authority, limited to local names and addresses (D050). `/api` is refused to other devices over plain HTTP, judged from the connection, never from headers. Cookies set over HTTPS are `Secure`.
 - The hub's private keys are files readable by its account only, not encrypted (D060). On Windows that file mode has no effect; installing the service restricts the folder instead (`--no-service` does not).
-- Not yet: rate limits beyond sign-in codes and PINs.
+- Not yet: rate limits beyond sign-in codes, booking codes and PINs.
 - Every write and patient-record view is checked against a `Permission` and audited in the same transaction. The application cannot change or delete audit entries; `findBrokenAuditEntries` detects edits and gaps made by the database owner.
 - The owner reads the log at `GET /api/audit/entries` (50 a page) and asks for the chain check at `/api/audit/check` (D044). No route writes to it. Values are hidden from roles that may not read that kind of record: add each new kind to `core/audit.ts`. Showing a patient's record there is recorded as a view. The app keeps none of it on the device.
 - Job data, visible across clinics in the `pgboss` schema, holds IDs only. Job failures are stored and logged without error messages.
@@ -74,6 +74,8 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
 | `queue.move`          | yes   | yes    | yes          |            |     |            |        |
 | `queue.prioritise`    | yes   | yes    | yes          |            |     |            |        |
+| `visit.read`          |       |        |              |            |     |            | yes    |
+| `visit.book`          |       |        |              |            |     |            | yes    |
 | `device.list`         | yes   |        |              |            |     |            |        |
 | `device.revoke`       | yes   |        |              |            |     |            |        |
 | `second_factor.reset` | yes   |        |              |            |     |            |        |
@@ -140,3 +142,7 @@ Known gaps:
 - When messages cannot be sent, only a staff number is told so, which reveals that it is one.
 - Wrong codes and wrong PINs are counted but not audited until they lock.
 - Authenticator keys are readable by anyone who can read the database (D060).
+
+## Public pages
+
+The only clinic data served without a session (D067). Anyone can read a clinic's name, branches, bookable doctors and free times given its ID. A visit's link gives its date, doctor, token and place in the queue, never a patient’s name, phone number or priority. Booking needs a code sent to the number and is limited per number. A booking code cannot sign anyone in; asking for one for a staff member's number does replace a sign-in code still unused, as asking for another sign-in code would. Names typed on the page are untrusted input. Open for 15.1: rate limits on the reads and on booking as a whole.

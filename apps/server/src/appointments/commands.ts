@@ -9,63 +9,21 @@ import {
   AppError,
   APPOINTMENT_PERMISSIONS as may,
   checkChange,
-  checkSlot,
   momentInIndia,
   newId,
-  openSlots,
   type AppointmentChange,
   type Moment,
 } from '@clinickel/core';
 import {
-  appointmentsOfPatients,
-  appointmentsOn,
-  currentPatients,
   findAppointment,
   insertAppointment,
-  patientGroup,
   updateAppointment,
   type AppointmentRow,
   type TenantTx,
 } from '@clinickel/db';
 import { holdPatients, mustBeCurrent } from '../patients/commands.ts';
 import { defineCommand, type Json } from '../pipeline/command.ts';
-import { readTimetable } from './book.ts';
-
-interface Wanted extends Moment {
-  patientId: string;
-  branchId: string;
-  staffId: string;
-  /** The appointment being moved, which does not stand in its own way. */
-  moving?: string;
-}
-
-/** Refuses unless the slot is free and the patient is not already booked with the doctor. */
-async function checkRoom(tx: TenantTx, wanted: Wanted, now: Moment) {
-  const { patientId, branchId, staffId, date, time, moving } = wanted;
-  const [person] = await currentPatients(tx, [patientId]);
-  const records = person ? await patientGroup(tx, person.id) : [];
-  const theirs = await appointmentsOfPatients(
-    tx,
-    records.map((record) => record.id),
-    date,
-  );
-  const twice = theirs.some(
-    (one) =>
-      one.id !== moving &&
-      one.date === date &&
-      one.membershipId === staffId &&
-      (one.status === 'booked' || one.status === 'attended'),
-  );
-  if (twice) {
-    throw new AppError('conflict', 'This patient is already booked with the doctor that day.');
-  }
-  const taken = (await appointmentsOn(tx, branchId, date)).filter(
-    (one) => one.id !== moving && one.membershipId === staffId && one.status !== 'cancelled',
-  );
-  const { schedules, holidays } = await readTimetable(tx, date);
-  const open = openSlots(schedules, holidays, { date, branchId, staffId }, taken, now);
-  checkSlot(open, { date, time }, now);
-}
+import { checkRoom } from './book.ts';
 
 const describe = (row: AppointmentRow): Record<string, Json> => ({
   patientId: row.patientId,
