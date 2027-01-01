@@ -11,10 +11,10 @@ import { detailsOf } from '../patients/details.ts';
 import { PatientList } from '../patients/PatientList.tsx';
 import { patientHref } from '../shell/routes.ts';
 import { useOutbox } from './outbox.ts';
-import { device, type Entry } from './store.ts';
+import { device, isPatientEntry, type Entry, type PatientEntry } from './store.ts';
 
 /** A registration refused as a duplicate: who the hub means, and the way past for someone else. */
-function Matches({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
+function Matches({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void }) {
   const { t } = useI18n();
   const { send } = useOutbox();
   const [matches, setMatches] = useState<PatientSummary[]>();
@@ -58,7 +58,48 @@ function Matches({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   );
 }
 
-function Item({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
+/** A token asked for while the hub was away. It has no number until the hub gives one. */
+function TokenItem({ entry }: { entry: Extract<Entry, { path: '/api/queue/check-in' }> }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const { send } = useOutbox();
+  const reason =
+    entry.code === 'conflict'
+      ? words.reasons.noToken
+      : entry.code === 'validation_failed'
+        ? words.reasons.dayPassed
+        : entry.code === 'forbidden'
+          ? words.reasons.forbidden
+          : words.reasons.other;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.newToken}: <span className="ck-user-text">{entry.label}</span>
+      </p>
+      <p className="text-muted">{words.savedAt(formatDateTime(locale, new Date(entry.madeAt)))}</p>
+      {entry.status === 'refused' ? (
+        <p className="text-danger">{reason}</p>
+      ) : (
+        <p className="text-warning">{words.noNumberYet}</p>
+      )}
+      <div className="flex flex-col items-start gap-2">
+        {entry.status === 'refused' && (
+          <Button onClick={() => void device.retry(entry.seq).then(send)}>{words.retry}</Button>
+        )}
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(entry.label)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void device.discard(entry.seq)}
+        />
+      </div>
+    </li>
+  );
+}
+
+function Item({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void }) {
   const { locale, t } = useI18n();
   const words = t.device;
   const { send } = useOutbox();
@@ -154,9 +195,13 @@ export function OutboxBanner() {
             ) : (
               <>
                 <ul aria-label={words.title} className="flex flex-col gap-2">
-                  {entries.map((entry) => (
-                    <Item key={entry.key} entry={entry} onOpen={() => setOpen(false)} />
-                  ))}
+                  {entries.map((entry) =>
+                    isPatientEntry(entry) ? (
+                      <Item key={entry.key} entry={entry} onOpen={() => setOpen(false)} />
+                    ) : (
+                      <TokenItem key={entry.key} entry={entry} />
+                    ),
+                  )}
                 </ul>
                 {waiting > 0 && <Button onClick={send}>{words.sendNow}</Button>}
               </>

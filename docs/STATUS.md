@@ -49,7 +49,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 - [x] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
 - [x] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
-- [ ] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
+- [x] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
 - [ ] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
 - [ ] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
 - [ ] 4.6 Public booking page and QR at the door, live token page on the patient's phone
@@ -211,6 +211,9 @@ None.
 
 Newest first, a few lines per package.
 
+- **4.3:** Tokens and the queue are in (D063, D064; ARCHITECTURE "Walk-in tokens and the queue"). Migrations 0027-0028: hub and cloud update together. `pnpm check` and all browser tests pass on macOS; CI has not run it. "Out of reach" was simulated by dropping requests. Hindi words need native review.
+  - 4.4: order is `ORDER` then number in `QueueScreen.tsx`; priority goes there. 4.5: `consulting_at` and `done_at` are kept per token. 4.6/4.7: the patient's page and TV need their own reads without phone numbers, and in the cloud will lag the hub by a sync round. 4.9: print from the check-in answer (a queued token has no number to print). 4.R: run the 80-patient day on the hub, including a restore part way.
+  - Not done: choosing a doctor who sees patients at another branch is refused only by the server. A token request whose patient's registration was refused stays refused until thrown away. Removing a clinic's last hub lets the cloud give tokens (D063).
 - **4.1:** Doctor schedules, slots, holidays and quotas are in (D061; ARCHITECTURE "Doctors' schedules"). Owner: Settings, Schedule. Appointments shows a date's slots and the holidays. Migrations 0023-0024: hub and cloud update together. The browser tests use given answers; the screens were not run against a real hub. Hindi words need native review.
   - 4.2: book by date, time, doctor and branch; use `doctorDay` and `placesLeft` on the server under the clinic lock. Nothing yet stops a week or a holiday changing under booked appointments: show those affected. Two sides can fill the same slot while apart.
   - 4.3: walk-in quota only limits booking ahead; decide whether tokens are limited. 4.6: public page needs its own read of slots, and must enforce the online limit.

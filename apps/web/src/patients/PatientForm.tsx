@@ -17,7 +17,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, post } from '../auth/api.ts';
 import { useRepeatableKey } from '../auth/useRepeatablePost.ts';
 import { useOutbox } from '../device/outbox.ts';
-import { device, type Entry } from '../device/store.ts';
+import { device, isPatientEntry, type PatientEntry } from '../device/store.ts';
 import { patientHref } from '../shell/routes.ts';
 import { detailsOf, readForm, typedFrom, type Typed, type Wrong } from './details.ts';
 import { PatientList } from './PatientList.tsx';
@@ -55,6 +55,8 @@ export function PatientForm({
   const [error, setError] = useState<string>();
   const [matches, setMatches] = useState<PatientSummary[]>([]);
   const keys = useRepeatableKey();
+  // The same ID for the same details, so that a repeat is the same request.
+  const newIds = useRepeatableKey();
   const outbox = useOutbox();
   const [kept, setKept] = useState<PatientSummary[]>([]);
 
@@ -81,7 +83,7 @@ export function PatientForm({
   };
 
   /** Keeps what was typed to send later. False when this browser cannot. */
-  async function queue(path: Entry['path'], body: Entry['body'], key: string) {
+  async function queue(path: PatientEntry['path'], body: PatientEntry['body'], key: string) {
     if (!(await outbox.add({ path, body, key }))) return false;
     keys.done();
     toast.show({ tone: 'success', title: t.device.queued, description: t.device.queuedHelp });
@@ -90,7 +92,7 @@ export function PatientForm({
   }
 
   /** Sends now, or keeps the entry if the hub cannot be reached. */
-  async function deliver<Answer>(path: Entry['path'], body: Entry['body']) {
+  async function deliver<Answer>(path: PatientEntry['path'], body: PatientEntry['body']) {
     const key = keys.keyFor(path, body);
     try {
       const answer = await post<Answer>(path, body, key, owner.staffId);
@@ -114,9 +116,9 @@ export function PatientForm({
         const path = '/api/patients/update';
         const body = { patientId: seen.id, ...details, seen: detailsOf(seen) };
         // An earlier edit still waiting must reach the hub first.
-        const behind = outbox.entries.some(
-          (entry) => entry.status === 'waiting' && entry.body.patientId === seen.id,
-        );
+        const behind = outbox.entries
+          .filter(isPatientEntry)
+          .some((entry) => entry.status === 'waiting' && entry.body.patientId === seen.id);
         if (behind && (await queue(path, body, keys.keyFor(path, body)))) return;
         if (await deliver(path, body)) {
           toast.show({ tone: 'success', title: words.saved });
@@ -125,7 +127,8 @@ export function PatientForm({
         return;
       }
       const path = '/api/patients/register';
-      const body = { ...details, notDuplicates: separateFrom };
+      const newPatientId = newIds.keyFor(path, details);
+      const body = { ...details, notDuplicates: separateFrom, newPatientId };
       let found: Existing;
       try {
         found = await post<Existing>('/api/patients/existing', details);

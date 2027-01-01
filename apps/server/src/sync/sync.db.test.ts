@@ -11,6 +11,7 @@ import { setOpeningHours } from '../identity/setup.ts';
 import { bookAppointment, cancelAppointment, markAppointment } from '../appointments/commands.ts';
 import { addHoliday, cancelHoliday, setDoctorSchedule } from '../schedule/commands.ts';
 import { mergePatients } from '../patients/commands.ts';
+import { checkIn, moveToken } from '../queue/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { syncOnce, type CloudLink } from './exchange.ts';
 import { revokeHub } from './hubs.ts';
@@ -459,6 +460,37 @@ describe('changes made on both sides while apart', () => {
         input: { appointmentId, seen: { date, time: '09:00' }, noShow: true },
       }),
     ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('carries tokens from the hub, which alone gives and moves them', async () => {
+    const [branch] = await hub.asOwner<{ id: string }>('select id from branches limit 1');
+    const [doctor] = await hub.asOwner<{ id: string }>(
+      `select id from memberships where active and 'doctor' = any(roles) order by id limit 1`,
+    );
+    const [person] = await hub.asOwner<{ id: string }>(
+      'select id from patients where merged_into_id is null limit 1',
+    );
+    const input = {
+      patientId: person?.id,
+      branchId: branch?.id,
+      staffId: doctor?.id,
+      date: todayInIndia(new Date()),
+    };
+    await expect(execute(cloud.database, checkIn, { actor: owner, input })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const { entryId } = (await execute(hub.database, checkIn, { actor: owner, input })) as {
+      entryId: string;
+    };
+    await execute(hub.database, moveToken, {
+      actor: owner,
+      input: { entryId, from: 'waiting', to: 'consulting' },
+    });
+    await settle();
+    expect(
+      await cloud.asOwner('select number, status from queue_entries where id = $1', [entryId]),
+    ).toEqual([{ number: 1, status: 'consulting' }]);
+    await expectSame();
   });
 
   it('never leaves the clinic without an owner', async () => {

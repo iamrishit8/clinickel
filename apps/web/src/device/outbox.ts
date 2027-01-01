@@ -9,6 +9,9 @@ import { device, type Entry, type NewEntry } from './store.ts';
 
 const TRY_EVERY_MS = 10_000;
 
+/** An entry before it is stamped with who made it. */
+type Unsigned<E> = E extends unknown ? Omit<E, 'clinicId' | 'staffId' | 'staffName'> : never;
+
 export interface Outbox {
   owner: Identity;
   /** The signed-in person's entries, waiting or refused. */
@@ -18,7 +21,7 @@ export interface Outbox {
   /** Grows each time entries reach the hub, so screens can read again. */
   sent: number;
   /** Keeps an entry to send. False when this browser cannot keep anything. */
-  add(entry: Pick<NewEntry, 'key' | 'path' | 'body'>): Promise<boolean>;
+  add(entry: Unsigned<NewEntry>): Promise<boolean>;
   send(): void;
 }
 

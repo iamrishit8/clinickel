@@ -70,6 +70,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `appointment.move`    | yes   | yes    | yes          |            |     |            |        |
 | `appointment.cancel`  | yes   | yes    | yes          |            |     |            |        |
 | `appointment.mark`    | yes   | yes    | yes          |            |     |            |        |
+| `queue.list`          | yes   | yes    | yes          |            |     |            |        |
+| `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
+| `queue.move`          | yes   | yes    | yes          |            |     |            |        |
 | `device.list`         | yes   |        |              |            |     |            |        |
 | `device.revoke`       | yes   |        |              |            |     |            |        |
 | `second_factor.reset` | yes   |        |              |            |     |            |        |

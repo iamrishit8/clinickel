@@ -340,3 +340,20 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Attendance:** only not coming is recorded, by hand, once the time has come. "Attended" comes with the queue (4.3).
 - **Limits:** 180 days ahead; no booking of a slot already begun; two sides apart can also take more places than a session offers in different slots (using walk-in places), which is not flagged. Patients are not told of a change until messages exist (phase 8). Online booking is 4.6.
 - **Who:** owner, doctor and receptionist.
+
+## D063 The hub alone gives tokens, one series per doctor per day (2027-01-01)
+
+- **Choice:** numbers start at 1 for each doctor, branch and day. Only a database with no hub registered gives or moves them: the hub's own, or the cloud for a clinic without a hub. The cloud of a clinic with a hub only shows them.
+- **Restored hub:** a device sends the highest number it has been shown today, and the next one goes past it, so a hub restored from a backup does not repeat a number still in a patient's hand. Rejected: a jump in numbering after each restore (a new hub filled from the cloud would not know it was restored).
+- **No database constraint on a number,** as for slots: two records must both survive meeting. A repeat is shown.
+- **Device out of reach:** the request is queued, unlike a booking (D062), because the patient is standing there and the request promises nothing; the number waits for the hub. Registration takes an ID made on the device so the two can be queued together. Moves are not queued: the queue on screen is old by then.
+- **Limits:** if the hub loses records and every device that saw the last numbers has also lost them, numbers repeat; the lost visits themselves are gone. Removing the last hub lets the cloud give tokens without knowing what that hub had not sent. Order is the token number; patients queued offline are numbered when sent, not when they arrived.
+
+## D064 What the queue records (2027-01-01)
+
+- **Vitals is a stage only.** Readings are entered in 5.8. It can be skipped.
+- **Attended:** a booked patient given a token is `attended`; walk-ins and booked patients share one series in order of arrival, with the booked time shown. Nobody is moved up automatically (4.4).
+- **Walk-in tokens are not limited.** The walk-in quota only holds places back from booking ahead. Nobody is turned away by the software; a holiday does stop tokens.
+- **One open token per patient with each doctor;** another after being seen is allowed.
+- **Who:** owner, doctor and receptionist. There is no nurse role yet.
+- **Live:** the screen asks every 5 seconds rather than holding a connection open. So that this does not flood the activity log, each person's view of each patient is logged once an hour.

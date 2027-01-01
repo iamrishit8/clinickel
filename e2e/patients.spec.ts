@@ -9,6 +9,7 @@ import { bookingForACaller } from './booking.ts';
 import { consentForAChild } from './consent.ts';
 import { expect, test } from './fixtures.ts';
 import { throughAnOutage } from './offline.ts';
+import { walkIn } from './walk-in.ts';
 
 test.use({ stubSignIn: false });
 
@@ -165,6 +166,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
 
   await page.unroute('**/api/patients/**');
   await bookingForACaller(page, info, look, { phone, name: son, doctor: project.doctorName });
+  await walkIn(page, info, look, { phone, name: son, doctor: project.doctorName });
   await page.goto('/#/patients');
   const { child, childPhone } = project;
   await consentForAChild(page, info, look, { child, phone: childPhone });

@@ -33,6 +33,7 @@ export type { Jobs, OutboxJob } from './jobs.ts';
 export * from './consent.ts';
 export * from './patients.ts';
 export * from './appointments.ts';
+export * from './queue.ts';
 export * from './schedule.ts';
 export * from './setup.ts';
 export * from './snapshot.ts';
@@ -46,6 +47,7 @@ export {
   lockPendingEvent,
   markEventProcessed,
   saveIdempotentResult,
+  viewedSince,
   type IdempotencyClaim,
   type NewAuditEntry,
   type OutboxEvent,

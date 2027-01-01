@@ -2,7 +2,7 @@
 import type { ErrorCode, PatientDetails } from '@clinickel/contracts';
 import { ApiError } from '../auth/api.ts';
 import { detailsOf } from '../patients/details.ts';
-import type { Entry, Owner, Store } from './store.ts';
+import { isPatientEntry, type Entry, type Owner, type PatientEntry, type Store } from './store.ts';
 
 export type Send = (path: string, body: unknown, key: string, staffId: string) => Promise<unknown>;
 
@@ -21,12 +21,13 @@ export function withWaiting<Patient extends PatientDetails & { id: string }>(
   entries: readonly Entry[],
 ): Patient {
   return entries
+    .filter(isPatientEntry)
     .filter((one) => one.status === 'waiting' && one.body.patientId === patient.id)
     .reduce((now, { body }) => ({ ...now, ...editOf(body) }), patient);
 }
 
 /** Only what the person changed, as the hub will apply it. */
-function editOf({ seen, ...sent }: Entry['body']) {
+function editOf({ seen, ...sent }: PatientEntry['body']) {
   const after = detailsOf(sent);
   const changed = Object.entries(after).filter(
     ([field, value]) => !seen || seen[field as keyof PatientDetails] !== value,
@@ -85,6 +86,7 @@ export async function sendWaiting(
 
 /** So that a copy kept here does not go back to the old details after its edit is sent. */
 async function applyToKept(store: Store, owner: Owner, entry: Entry) {
+  if (!isPatientEntry(entry)) return;
   const id = entry.body.patientId;
   const kept = id ? await store.db.records.get(id) : undefined;
   if (!kept) return;

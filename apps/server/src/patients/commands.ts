@@ -64,7 +64,7 @@ export const registerPatient = defineCommand({
   permission: may.register,
   input: registerPatientInput,
   async run({ tx, actor, input }) {
-    const { notDuplicates, ...details } = input;
+    const { notDuplicates, newPatientId, ...details } = input;
     checkDateOfBirth(details);
     await holdPatients(tx);
     const unanswered = (await findMatches(tx, [details])).filter(
@@ -73,7 +73,7 @@ export const registerPatient = defineCommand({
     if (unanswered.length > 0) {
       throw new AppError('conflict', 'This patient may already be registered.');
     }
-    const patientId = newId();
+    const patientId = newPatientId ?? newId();
     await insertPatient(tx, { id: patientId, clinicId: actor.clinicId, ...details });
     return {
       result: { patientId },

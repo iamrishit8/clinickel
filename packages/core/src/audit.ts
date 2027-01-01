@@ -4,6 +4,7 @@ import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import { isAllowed, type Actor, type Permission } from './permissions.ts';
+import { QUEUE_PERMISSIONS } from './queue/permissions.ts';
 import { APPOINTMENT_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 
@@ -33,6 +34,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   session: AUDIT_PERMISSIONS.read,
   patient: PATIENT_PERMISSIONS.read,
   appointment: APPOINTMENT_PERMISSIONS.list,
+  queue_entry: QUEUE_PERMISSIONS.list,
   consent: CONSENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
 };

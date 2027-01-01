@@ -121,6 +121,7 @@ export const appointments = pgTable(
       columns: [table.clinicId, table.membershipId],
       foreignColumns: [memberships.clinicId, memberships.id],
     }),
+    unique('appointments_clinic_id').on(table.clinicId, table.id),
     index('appointments_day').on(table.clinicId, table.date),
     index('appointments_patient_date').on(table.clinicId, table.patientId, table.date),
     check('appointments_status', sql`${table.status} in (${oneOf(APPOINTMENT_STATUSES)})`),

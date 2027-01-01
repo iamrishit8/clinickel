@@ -44,6 +44,11 @@ export const registerPatientInput = z.strictObject({
   ...details,
   /** The likely duplicates that the person registering has seen and says are someone else. */
   notDuplicates: z.array(z.uuid()).max(50).default([]),
+  /**
+   * Made by the device, so that what it does next for this person, such as giving a token,
+   * can name them before the hub has answered.
+   */
+  newPatientId: z.uuid().optional(),
 });
 
 export const updatePatientInput = z.strictObject({

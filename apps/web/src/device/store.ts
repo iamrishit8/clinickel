@@ -15,14 +15,11 @@ export const KEEP_RECORDS = 200;
 
 export type Owner = Pick<Identity, 'clinicId' | 'staffId' | 'roles'>;
 
-export interface Entry {
+interface EntryBase {
   /** The order of making, which is the order of sending. */
   seq: number;
   /** The idempotency key, the same on every attempt. */
   key: string;
-  path: '/api/patients/register' | '/api/patients/update';
-  /** Exactly what is sent. */
-  body: PatientSummaryBody;
   clinicId: string;
   staffId: string;
   staffName: string;
@@ -34,11 +31,36 @@ export interface Entry {
 
 export type PatientSummaryBody = Omit<PatientSummary, 'id' | 'registeredAt'> & {
   patientId?: string;
+  /** The ID this device gave the patient it is registering. */
+  newPatientId?: string;
   notDuplicates?: string[];
   seen?: Omit<PatientSummary, 'id' | 'registeredAt'>;
 };
 
-export type NewEntry = Pick<Entry, 'key' | 'path' | 'body' | 'clinicId' | 'staffId' | 'staffName'>;
+export interface CheckInBody {
+  patientId: string;
+  branchId: string;
+  staffId: string;
+  date: string;
+  lastNumber: number;
+}
+
+/** Exactly what is sent, and where. */
+type Request =
+  | { path: '/api/patients/register' | '/api/patients/update'; body: PatientSummaryBody }
+  | {
+      path: '/api/queue/check-in';
+      body: CheckInBody;
+      /** Who it is for, to show while it waits. Not sent. */
+      label: string;
+    };
+
+export type Entry = EntryBase & Request;
+export type PatientEntry = Extract<Entry, { body: PatientSummaryBody }>;
+export const isPatientEntry = (entry: Entry): entry is PatientEntry =>
+  entry.path !== '/api/queue/check-in';
+
+export type NewEntry = Request & Pick<EntryBase, 'key' | 'clinicId' | 'staffId' | 'staffName'>;
 
 export interface Kept {
   patientId: string;
@@ -196,6 +218,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
         .where('seq')
         .equals(seq)
         .modify((entry) => {
+          if (!isPatientEntry(entry)) return;
           entry.body = { ...entry.body, notDuplicates };
           // A different request from the refused one, so it has a key of its own.
           entry.key = newId();

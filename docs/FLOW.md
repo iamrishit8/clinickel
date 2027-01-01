@@ -29,8 +29,30 @@ stateDiagram-v2
   booked --> cancelled : patient, clinic or mistake
   booked --> no_show : once its time has come
   no_show --> booked : they did come
+  booked --> attended : given a token
+  no_show --> attended : came after all
+  attended --> booked : left without being seen
   cancelled --> [*]
 ```
+
+## Token
+
+```mermaid
+stateDiagram-v2
+  [*] --> waiting : checked in, number given
+  waiting --> vitals
+  vitals --> ready : vitals done
+  ready --> consulting
+  waiting --> consulting : vitals skipped
+  vitals --> consulting
+  consulting --> done
+  done --> [*]
+  waiting --> left
+  vitals --> left
+  ready --> left
+```
+
+Mistakes are put right one step back: `vitals` to `waiting`, `ready` to `vitals`, `consulting` to `ready`, `done` to `consulting`, `left` to `waiting`.
 
 ## Build loop
 

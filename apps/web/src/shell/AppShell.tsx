@@ -11,6 +11,7 @@ import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
 import { OutboxBanner } from '../device/OutboxBanner.tsx';
 import { HubScreen } from '../hub/HubScreen.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
+import { QueueScreen } from '../queue/QueueScreen.tsx';
 import { AppointmentsScreen } from '../schedule/AppointmentsScreen.tsx';
 import { SetupScreen } from '../setup/SetupScreen.tsx';
 import { StaffScreen } from '../setup/StaffScreen.tsx';
@@ -81,6 +82,7 @@ function Screen({
   // Kept by the shell, which is made afresh for each person.
   const patientSearch = useRef('');
   const hash = useHash();
+  if (section === 'queue') return <QueueScreen roles={roles} staffId={staffId} />;
   if (section === 'appointments') return <AppointmentsScreen roles={roles} />;
   if (section === 'activity') return <ActivityLog />;
   if (section === 'hub') return <HubScreen identity={identity} controls={controls} />;

@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../auth/api.ts';
 import { searchKept } from './search.ts';
 import { sendWaiting, withWaiting, type Send } from './send.ts';
-import { createStore, KEEP_MS, KEEP_RECORDS, type NewEntry, type Owner } from './store.ts';
+import {
+  createStore,
+  KEEP_MS,
+  KEEP_RECORDS,
+  type NewEntry,
+  type Owner,
+  type PatientSummaryBody,
+} from './store.ts';
 
 const asha: Owner = { clinicId: 'c1', staffId: 'asha', roles: ['receptionist'] };
 const ravi: Owner = { clinicId: 'c1', staffId: 'ravi', roles: ['doctor'] };
@@ -34,7 +41,9 @@ async function first<T>(list: Promise<T[]>): Promise<T> {
 
 const fresh = (now?: () => number) => createStore(newId(), now);
 
-const entry = (owner: Owner, changes: Partial<NewEntry> = {}): NewEntry => ({
+type PatientNew = Extract<NewEntry, { body: PatientSummaryBody }>;
+
+const entry = (owner: Owner, changes: Partial<PatientNew> = {}): NewEntry => ({
   key: newId(),
   path: '/api/patients/register',
   body: { ...details, notDuplicates: [] },
@@ -71,6 +80,38 @@ describe('outbox', () => {
     expect(await sendWaiting(store, asha, up.send, newId)).toBe(2);
     expect(up.got.map((one) => one.key)).toEqual([one.key, two.key]);
     expect(await store.entries()).toEqual([]);
+  });
+
+  it('sends a registration before the token asked for after it', async () => {
+    const store = fresh();
+    await store.holdFor(asha);
+    const newPatientId = newId();
+    await store.add(entry(asha, { body: { ...details, newPatientId } }));
+    await store.add({
+      key: newId(),
+      path: '/api/queue/check-in',
+      body: {
+        patientId: newPatientId,
+        branchId: 'b1',
+        staffId: 'd1',
+        date: '2027-01-04',
+        lastNumber: 3,
+      },
+      label: details.fullName,
+      clinicId: asha.clinicId,
+      staffId: asha.staffId,
+      staffName: asha.staffId,
+    });
+    // A waiting token is not an edit of the patient.
+    expect(withWaiting(patient(newPatientId), await store.entries())).toEqual(
+      patient(newPatientId),
+    );
+    const up = hub();
+    expect(await sendWaiting(store, asha, up.send, newId)).toBe(2);
+    expect(up.got.map((one) => one.path)).toEqual([
+      '/api/patients/register',
+      '/api/queue/check-in',
+    ]);
   });
 
   it('sends nothing made by someone else', async () => {

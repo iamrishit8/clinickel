@@ -190,6 +190,20 @@
       "when": 1798789461339,
       "tag": "0026_protect-and-record-appointments",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798792699629,
+      "tag": "0027_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798792700308,
+      "tag": "0028_protect-and-record-queue",
+      "breakpoints": true
     }
   ]
 }

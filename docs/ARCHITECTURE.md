@@ -81,12 +81,24 @@ Rules are in `core/scheduling`, commands in `apps/server/src/schedule` (`/api/sc
 
 Rules are in `core/scheduling/appointment.ts`, commands and reads in `apps/server/src/appointments` (`/api/appointments`), screens in `apps/web/src/appointments` inside the Appointments section: Day, Book, To move, Holidays (D062).
 
-- `appointments`: patient, branch, doctor, date, time, status (`booked`, `cancelled`, `no_show`), channel (`phone`, `desk`, `online`) and cancel reason. Never removed. No unique constraint on a slot.
+- `appointments`: patient, branch, doctor, date, time, status (`booked`, `cancelled`, `no_show`, `attended`), channel (`phone`, `desk`, `online`) and cancel reason. Never removed. No unique constraint on a slot.
 - Booking and moving lock the clinic row, then check the slot with `openSlots` and that the patient is not already booked with that doctor that day, across merged records.
 - A change names the date and time the person saw; one moved since is refused.
 - `appointmentProblem` finds bookings that a holiday, a changed week or two sides booking apart have left without a place. They are worked out when read, and listed under To move.
 - Each read records which patients were shown.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub queues nothing: no slot is called free, and a change is not made and says so. Between hub and cloud each appointment is merged as one record.
+
+## Walk-in tokens and the queue
+
+Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/api/queue`), the screen in `apps/web/src/queue` (D063, D064; FLOW "Token").
+
+- `queue_entries`: patient, branch, doctor, date, number, status (`waiting`, `vitals`, `ready`, `consulting`, `done`, `left`), the booking it came from, and when each stage began. Never removed. No unique constraint on a number; a repeated one is shown on both rows.
+- **Numbers** run from 1 for each doctor, branch and day. Checking in locks the clinic row and takes one more than the highest in the database and the highest the device says it has been shown (`lastNumber`, kept in `localStorage`).
+- **One issuer:** a database with a hub registered (the cloud's) refuses to give or move tokens and the screen is read-only there. A hub's own database has none registered.
+- Checking in marks today's booking with that doctor `attended`; a token marked `left` gives it back.
+- A move names the status the person saw. One patient at a time is `consulting` with a doctor.
+- The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen. The queue stays on screen, marked as earlier, and moves are not saved. A request sent after its day is refused.
 
 ## Roles and permissions
 
@@ -131,7 +143,7 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
-- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays. The audit log too, as below.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
 - **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.
@@ -153,7 +165,9 @@ What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules a
 
 A repair is logged as made by the system. Within one server, saving a patient writes only the fields the person changed (`seen` in the request), and refuses a field someone else changed meanwhile.
 
-For records that do not exist yet: allergies are never removed by sync, and a disagreement keeps both and asks the doctor (5.x); the hub issues tokens and online bookings draw from the cloud's own quota (4.x); each issuing point numbers its own bills (7.x); stock and money are ledger rows (`appendOnly`), summed, with an alert on overselling (7.x, 10.x); signed documents are immutable versions (5.7).
+Tokens are given and moved only on the hub, so the cloud only receives them.
+
+For records that do not exist yet: allergies are never removed by sync, and a disagreement keeps both and asks the doctor (5.x); online bookings draw from the cloud's own quota (4.6); each issuing point numbers its own bills (7.x); stock and money are ledger rows (`appendOnly`), summed, with an alert on overselling (7.x, 10.x); signed documents are immutable versions (5.7).
 
 A new clinic-owned table either syncs or says why not. To sync it: add it to `TABLES` in `db/src/sync.ts` (parents first), and in a migration add the `sync_log` trigger with the same key columns (see `0018`). A table two servers can both create a row of for one thing is keyed by that thing, not by `id`. A later migration that changes rows of a synced table fires the trigger: set `app.clinic_id` or ease the log's protection, as `0018` does.
 
@@ -165,6 +179,7 @@ In `apps/web/src/device` (D054). IndexedDB database `clinickel`: `outbox` (entri
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Register a patient, edit details | Kept, shown as waiting on every screen, sent oldest first when the hub answers. The duplicate check is shown as "Not checked" and runs on the hub |
 | Open or search patients          | The device's copies, marked with their age; only those recently shown                                                                             |
+| Ask for a token                  | Kept and sent after any registration before it; no number is shown until the hub gives one                                                        |
 | Consent, merge, separate         | Not offered; consent reads "Not checked"                                                                                                          |
 | Anything else                    | Not saved, and the banner says so                                                                                                                 |
 

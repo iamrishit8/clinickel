@@ -8,7 +8,11 @@ import { useState } from 'react';
 import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 
-export function useSave(saved: () => void) {
+export function useSave(
+  saved: () => void,
+  /** Where the screen itself shows the change, a toast each time only gets in the way. */
+  { quiet = false } = {},
+) {
   const { t } = useI18n();
   const words = t.setup;
   const toast = useToast();
@@ -22,7 +26,7 @@ export function useSave(saved: () => void) {
     setError(undefined);
     try {
       await send(path, body);
-      toast.show({ tone: 'success', title: words.saved });
+      if (!quiet) toast.show({ tone: 'success', title: words.saved });
       saved();
       return true;
     } catch (thrown) {

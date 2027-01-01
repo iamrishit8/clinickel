@@ -9,6 +9,7 @@ export * from './health.ts';
 export * from './identity.ts';
 export * from './consent.ts';
 export * from './patients.ts';
+export * from './queue.ts';
 export * from './phone.ts';
 export * from './roles.ts';
 export * from './setup.ts';

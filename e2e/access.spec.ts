@@ -14,8 +14,8 @@ test('owner screens stay locked until the authenticator code', async ({ page }, 
     }),
   );
   // Another of their roles gives this one.
-  await page.goto('/#/queue');
-  await expect(page.getByText('Queue is not built yet')).toBeVisible();
+  await page.goto('/#/messages');
+  await expect(page.getByText('Messages is not built yet')).toBeVisible();
 
   await page.goto('/#/reports');
   await expect(page.getByText('This screen is locked')).toBeVisible();

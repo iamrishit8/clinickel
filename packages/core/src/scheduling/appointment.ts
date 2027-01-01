@@ -5,7 +5,7 @@
 import { AppError } from '../errors.ts';
 import { doctorDay, placesLeft, type DoctorSchedule, type Holiday } from './schedule.ts';
 
-export const APPOINTMENT_STATUSES = ['booked', 'cancelled', 'no_show'] as const;
+export const APPOINTMENT_STATUSES = ['booked', 'cancelled', 'no_show', 'attended'] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
 /** How it was asked for. `online` counts against the session's online places. */

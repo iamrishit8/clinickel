@@ -1,5 +1,5 @@
 /** Reads and writes of the pipeline's own tables. All run inside a tenant transaction. */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, gte, isNull, sql } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import { auditLog, idempotencyKeys, outboxEvents } from './schema/index.ts';
 
@@ -98,4 +98,22 @@ export async function saveIdempotentResult(tx: TenantTx, key: string, result: un
     .update(idempotencyKeys)
     .set({ result: { value: result } })
     .where(eq(idempotencyKeys.key, key));
+}
+
+/** Which of these records this person has already been logged as seeing, since a given time. */
+export async function viewedSince(
+  tx: TenantTx,
+  { actorId, action, since }: { actorId: string; action: string; since: Date },
+): Promise<Set<string>> {
+  const rows = await tx
+    .select({ entityId: auditLog.entityId })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.actorId, actorId),
+        eq(auditLog.action, action),
+        gte(auditLog.occurredAt, since),
+      ),
+    );
+  return new Set(rows.flatMap(({ entityId }) => entityId ?? []));
 }

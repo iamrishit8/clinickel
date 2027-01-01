@@ -148,6 +148,7 @@ export function AppointmentRow({
             .join(' · ')}
         </p>
         {status === 'no_show' && <p className="text-warning">{words.notAttended}</p>}
+        {status === 'attended' && <p className="text-muted">{words.attended}</p>}
         {problem && <p className="text-warning">{words.problems[problem]}</p>}
         {mark.error && (
           <p role="alert" className="text-danger">

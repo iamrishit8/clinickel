@@ -54,7 +54,7 @@ async function checkRoom(tx: TenantTx, wanted: Wanted, now: Moment) {
       one.id !== moving &&
       one.date === date &&
       one.membershipId === staffId &&
-      one.status === 'booked',
+      (one.status === 'booked' || one.status === 'attended'),
   );
   if (twice) {
     throw new AppError('conflict', 'This patient is already booked with the doctor that day.');

@@ -1,0 +1,173 @@
+/**
+ * The queue with the hub's answers given here: every stage, what each is offered, a token asked for
+ * while the hub is out of reach, and a copy that may only be read. The real hub is in `walk-in.ts`.
+ */
+import type { Page } from '@playwright/test';
+import { expect, signInAs, test } from './fixtures.ts';
+import { look } from './look.ts';
+
+const branchId = '019b76da-a800-7000-8000-0000000000b1';
+const staffId = '019b76da-a800-7000-8000-0000000000d1';
+const doctor = 'Dr. Arjun Deshpande';
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+
+const person = (number: number, fullName: string) => ({
+  id: `019b76da-a800-7000-8000-0000000000e${String(number)}`,
+  fullName,
+  phone: `+91555000100${String(number)}`,
+  sex: 'female',
+  dateOfBirth: '1984-03-12',
+  dateOfBirthEstimated: false,
+  preferredLanguage: 'en',
+  registeredAt: '2026-01-01T00:00:00.000Z',
+});
+
+const token = (number: number, fullName: string, status: string) => ({
+  id: `019b76da-a800-7000-8000-0000000000a${String(number)}`,
+  staffId,
+  number,
+  status,
+  appointmentTime: number === 2 ? '10:15' : null,
+  checkedInAt: new Date().toISOString(),
+  patient: person(number, fullName),
+  repeated: false,
+});
+
+async function hub(page: Page) {
+  const state = {
+    reachable: true,
+    issuedHere: true,
+    entries: [
+      token(1, 'Asha Patil', 'consulting'),
+      token(2, 'Meena Kulkarni', 'ready'),
+      token(3, 'Lakshmi Venkataraghavan-Subramanian', 'waiting'),
+      token(4, 'Farida Shaikh', 'done'),
+    ],
+    writes: [] as { path: string; body: Record<string, unknown> }[],
+  };
+  const booked = {
+    id: '019b76da-a800-7000-8000-0000000000c1',
+    branchId,
+    staffId,
+    date: today,
+    time: '11:00',
+    status: 'booked',
+    channel: 'phone',
+    problem: null,
+    patient: person(5, 'Sunita Rao'),
+  };
+  await page.route('**/api/{identity,queue,patients}/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/', '');
+    if (!state.reachable && !path.startsWith('identity/')) return route.abort();
+    const answers: Record<string, unknown> = {
+      'identity/clinic': { name: 'Clinic', branches: [{ id: branchId, name: 'K', active: true }] },
+      'identity/setup': {
+        hours: [],
+        doctors: [{ staffId, fullName: doctor, active: true, profile: null }],
+        schedules: [],
+        letterhead: null,
+      },
+      'queue/day': {
+        date: today,
+        issuedHere: state.issuedHere,
+        entries: state.entries,
+        expected: [booked],
+      },
+      'patients/search': { patients: [person(6, 'Kavita Joshi')], more: false },
+    };
+    if (path in answers) return route.fulfill({ json: answers[path] });
+    const body = request.postDataJSON() as Record<string, unknown>;
+    state.writes.push({ path, body });
+    if (path === 'queue/move') {
+      state.entries = state.entries.map((one) =>
+        one.id === body['entryId'] ? { ...one, status: body['to'] as string } : one,
+      );
+      return route.fulfill({ json: { result: null } });
+    }
+    return route.fulfill({ json: { result: { entryId: 'new', number: 5 } } });
+  });
+  return state;
+}
+
+const row = (page: Page, name: string) => page.getByRole('listitem', { name });
+
+test('each patient is moved along, one at a time with the doctor', async ({ page }, info) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/queue');
+
+  const ready = row(page, 'Token 2 Meena Kulkarni');
+  await expect(ready).toContainText('Ready for the doctor · Booked for 10:15');
+  await expect(ready.getByRole('button', { name: 'To doctor' })).toBeDisabled();
+  await look(page, info, 'queue');
+
+  await row(page, 'Token 1 Asha Patil').getByRole('button', { name: 'Done' }).click();
+  await ready.getByRole('button', { name: 'To doctor' }).click();
+  await expect(ready).toContainText('With the doctor');
+  expect(state.writes.map(({ body }) => [body['from'], body['to']])).toEqual([
+    ['consulting', 'done'],
+    ['ready', 'consulting'],
+  ]);
+});
+
+test('a token is given to someone found, and to someone booked', async ({ page }) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/queue');
+  const give = page.getByRole('region', { name: 'Give a token' });
+  await give.getByLabel('Patient’s phone number or name').fill('Kavita');
+  await give.getByRole('button', { name: 'Search', exact: true }).click();
+  await give.getByRole('button', { name: 'Choose Kavita Joshi' }).click();
+  await give.getByRole('button', { name: 'Give token' }).click();
+  await expect(give.getByRole('status')).toHaveText(`Token 5: Kavita Joshi, for ${doctor}.`);
+
+  await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
+  await expect(give.getByRole('status')).toContainText('Sunita Rao');
+  // The highest number seen goes along, for a hub that has lost some.
+  expect(state.writes.map(({ body }) => body['lastNumber'])).toEqual([4, 5]);
+});
+
+test('with the hub out of reach a token waits on the device', async ({ page }, info) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/queue');
+  await expect(row(page, 'Token 1 Asha Patil')).toBeVisible();
+
+  state.reachable = false;
+  const give = page.getByRole('region', { name: 'Give a token' });
+  await give.getByLabel('Patient’s phone number or name').fill('Farida');
+  await give.getByRole('button', { name: 'Search', exact: true }).click();
+  // Found among the copies kept from the queue.
+  await give.getByRole('button', { name: 'Choose Farida Shaikh' }).click();
+  await give.getByRole('button', { name: 'Give token' }).click();
+  await expect(give.getByRole('status')).toContainText('Saved on this device: Farida Shaikh');
+  await expect(page.getByRole('region', { name: 'Waiting for a number' })).toContainText(
+    'Farida Shaikh',
+  );
+  await expect(page.getByText(/This queue was loaded earlier/)).toBeVisible();
+  await page.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByRole('dialog')).toContainText('No number yet');
+  await look(page, info, 'waiting');
+  await page.keyboard.press('Escape');
+
+  state.reachable = true;
+  await expect(page.getByRole('region', { name: 'Waiting for a number' })).toBeHidden({
+    timeout: 20_000,
+  });
+  // The log is also told which records were seen while away.
+  expect(state.writes.map(({ path }) => path).sort()).toEqual([
+    'patients/viewed',
+    'queue/check-in',
+  ]);
+});
+
+test('a copy in the cloud is only read where a hub gives the tokens', async ({ page }) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  state.issuedHere = false;
+  await page.goto('/#/queue');
+  await expect(page.getByText(/This copy is only for reading/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Give a token' })).toBeHidden();
+  await expect(row(page, 'Token 1 Asha Patil').getByRole('button')).toHaveCount(0);
+});

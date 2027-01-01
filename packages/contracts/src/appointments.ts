@@ -34,7 +34,8 @@ export interface Appointment {
   staffId: string;
   date: string;
   time: string;
-  status: 'booked' | 'cancelled' | 'no_show';
+  /** `attended` once they were given a token. */
+  status: 'booked' | 'cancelled' | 'no_show' | 'attended';
   channel: 'phone' | 'desk' | 'online';
   patient: PatientSummary;
   /** Why it cannot be kept as it stands, if it cannot. */

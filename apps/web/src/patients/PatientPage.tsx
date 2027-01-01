@@ -8,6 +8,7 @@ import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { withWaiting } from '../device/send.ts';
+import { isPatientEntry } from '../device/store.ts';
 import { device, type Kept } from '../device/store.ts';
 import { hrefFor } from '../shell/routes.ts';
 import { allows } from './allows.ts';
@@ -94,7 +95,9 @@ function Profile({
   const { family, duplicates, merged } = profile;
   const { entries } = useOutbox();
   const patient = withWaiting(profile.patient, entries);
-  const waiting = entries.filter((entry) => entry.body.patientId === patient.id);
+  const waiting = entries
+    .filter(isPatientEntry)
+    .filter((entry) => entry.body.patientId === patient.id);
   // Merging and separating need the hub.
   const mayMerge = !copy && allows(roles, may.merge);
   const phone = patient.phone.replace(/^\+91/, '');

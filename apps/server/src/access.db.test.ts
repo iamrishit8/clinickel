@@ -27,6 +27,8 @@ import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
 import * as appointments from './appointments/commands.ts';
 import * as appointmentQueries from './appointments/queries.ts';
+import * as queue from './queue/commands.ts';
+import * as queueQueries from './queue/queries.ts';
 import * as schedule from './schedule/commands.ts';
 import * as hubHealth from './sync/health.ts';
 import * as hubs from './sync/hubs.ts';
@@ -58,6 +60,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/appointments/move': desk,
   'POST /api/appointments/cancel': desk,
   'POST /api/appointments/mark': desk,
+  'POST /api/queue/day': desk,
+  'POST /api/queue/check-in': desk,
+  'POST /api/queue/move': desk,
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
   'POST /api/identity/set-letterhead': ownerOnly,
@@ -193,6 +198,7 @@ describe('routes', () => {
       readHolidays: schedule.readHolidays,
       readDay: appointmentQueries.readDay,
       readToMove: appointmentQueries.readToMove,
+      readQueue: queueQueries.readQueue,
       readPatientAppointments: appointmentQueries.readPatientAppointments,
       findPatients: patientQueries.findPatients,
       findExisting: patientQueries.findExisting,
@@ -211,6 +217,8 @@ describe('routes', () => {
       addHoliday: schedule.addHoliday,
       cancelHoliday: schedule.cancelHoliday,
       ...appointments,
+      checkIn: queue.checkIn,
+      moveToken: queue.moveToken,
       ...consentCommands,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -297,6 +305,7 @@ describe('another clinic', () => {
     hubId: '',
     holidayId: '',
     appointmentId: '',
+    entryId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -332,6 +341,17 @@ describe('another clinic', () => {
       'GET /api/identity/clinic',
     );
     theirs.branchId = clinic.branches[0]?.id ?? '';
+    const doctor = (await body<ClinicSetup>(owner, 'GET /api/identity/setup')).schedules.find(
+      (one) => one.branchId === theirs.branchId,
+    )?.staffId;
+    theirs.entryId = (
+      await body<{ result: { entryId: string } }>(owner, 'POST /api/queue/check-in', {
+        patientId: theirs.patientId,
+        branchId: theirs.branchId,
+        staffId: doctor,
+        date: todayInIndia(new Date()),
+      })
+    ).result.entryId;
     theirs.hubId = (
       await body<{ result: { hubId: string } }>(owner, 'POST /api/hubs/add', {
         name: 'Front desk computer',
@@ -414,6 +434,7 @@ describe('another clinic', () => {
       ['POST /api/appointments/day', { branchId: theirs.branchId, date: booked.date }],
       ['POST /api/appointments/patient', { patientId }],
       ['GET /api/appointments/to-move'],
+      ['POST /api/queue/day', { branchId: theirs.branchId }],
       ['POST /api/patients/search', { search: 'Contractor' }],
       ['POST /api/patients/search', { search: '5550002400' }],
       ['POST /api/patients/existing', person],
@@ -427,7 +448,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|\/book|\/move|\/mark/.test(
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -448,7 +469,7 @@ describe('another clinic', () => {
 
   it('can change nothing in this one', async () => {
     const { patientId, otherPatientId, branchId, staffId, deviceId, hubId, holidayId } = theirs;
-    const { appointmentId } = theirs;
+    const { appointmentId, entryId } = theirs;
     const seen = { appointmentId, seen: booked };
     const person = {
       fullName: 'Changed',
@@ -504,6 +525,11 @@ describe('another clinic', () => {
       ['POST /api/appointments/move', { ...seen, branchId, staffId, ...booked }],
       ['POST /api/appointments/cancel', { ...seen, reason: 'clinic' }],
       ['POST /api/appointments/mark', { ...seen, noShow: true }],
+      [
+        'POST /api/queue/check-in',
+        { patientId, branchId, staffId, date: todayInIndia(new Date()) },
+      ],
+      ['POST /api/queue/move', { entryId, from: 'waiting', to: 'left' }],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],
