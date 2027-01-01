@@ -46,8 +46,11 @@ function useHeadingFocus(hash: string) {
   useEffect(() => {
     if (previous.current === hash) return;
     previous.current = hash;
-    // A frame later, after a closing dialog has handed focus back.
-    const frame = requestAnimationFrame(() => heading.current?.focus());
+    // A frame later, after a closing dialog has handed focus back. A field already chosen on the
+    // new screen keeps it: taking it away would lose what is being typed.
+    const frame = requestAnimationFrame(() => {
+      if (!document.activeElement?.matches('input, textarea, select')) heading.current?.focus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [hash]);
   return heading;

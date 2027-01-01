@@ -145,3 +145,22 @@ test('fits the screen without sideways scrolling', async ({ page }) => {
     expect(overflow).toBeLessThanOrEqual(0);
   }
 });
+
+test('a field chosen right after moving to a screen keeps the cursor', async ({ page }) => {
+  await viewAs(page, 'doctor');
+  // The frame in which the heading would be focused is held back until the field has been chosen.
+  await page.evaluate(() => {
+    const held: FrameRequestCallback[] = [];
+    const real = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => held.push(callback);
+    window.addEventListener('test:frame', () => {
+      window.requestAnimationFrame = real;
+      held.forEach((callback) => callback(performance.now()));
+    });
+    window.location.hash = '#/patients';
+  });
+  const search = page.getByLabel('Mobile number or name');
+  await search.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event('test:frame')));
+  await expect(search).toBeFocused();
+});
