@@ -23,4 +23,5 @@ pnpm test:e2e   # browser tests
 scripts/autopilot.sh --background   # start
 scripts/autopilot.sh --status       # progress
 scripts/autopilot.sh --stop         # stop after the current session
+scripts/autopilot.sh --pause        # stop now
 ```

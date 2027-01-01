@@ -46,6 +46,33 @@ export function childEnv(env = process.env) {
   );
 }
 
+/** A process and all its descendants. Tool commands get their own process groups. */
+function processTree(pid) {
+  let children = [];
+  try {
+    children = execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).split('\n');
+  } catch {
+    // pgrep exits non-zero when there are no children
+  }
+  return [pid, ...children.filter(Boolean).flatMap((child) => processTree(Number(child)))];
+}
+
+/** Synchronous, so it also works while the runner itself is being stopped. */
+export function killTree(pid, graceMs = 3000) {
+  const pids = processTree(pid);
+  const signal = (name) =>
+    pids.forEach((p) => {
+      try {
+        process.kill(p, name);
+      } catch {
+        // already gone
+      }
+    });
+  signal('SIGTERM');
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, graceMs);
+  signal('SIGKILL');
+}
+
 export function runSession({ bin, args, cwd, logFile, timeoutMs }) {
   return new Promise((resolve) => {
     const log = createWriteStream(logFile);
@@ -63,14 +90,13 @@ export function runSession({ bin, args, cwd, logFile, timeoutMs }) {
         // already gone
       }
     };
-    const timer = setTimeout(killGroup, timeoutMs);
-    // The session has its own process group, so it would outlive a runner that is interrupted.
-    const interrupted = () => {
-      killGroup();
+    const abort = () => {
+      killTree(child.pid);
       process.exit(130);
     };
-    process.once('SIGINT', interrupted);
-    process.once('SIGTERM', interrupted);
+    const signals = ['SIGTERM', 'SIGINT', 'SIGHUP'];
+    signals.forEach((name) => process.once(name, abort));
+    const timer = setTimeout(() => killTree(child.pid), timeoutMs);
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk) => {
         log.write(chunk);
@@ -79,8 +105,7 @@ export function runSession({ bin, args, cwd, logFile, timeoutMs }) {
     }
     const finish = (exitCode) => {
       clearTimeout(timer);
-      process.off('SIGINT', interrupted);
-      process.off('SIGTERM', interrupted);
+      signals.forEach((name) => process.off(name, abort));
       killGroup(); // no dev servers left running after a session
       log.end();
       resolve({ output, exitCode });

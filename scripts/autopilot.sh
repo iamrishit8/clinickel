@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: scripts/autopilot.sh [--background | --stop | --status]
+# Usage: scripts/autopilot.sh [--background | --stop | --pause | --status]
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p .autopilot/logs
 
@@ -7,6 +7,13 @@ case "$1" in
   --stop)
     touch .autopilot/stop
     echo "The runner will stop after the current session." ;;
+  --pause)
+    # Stops now, including the running session. Unfinished files stay for the next session.
+    if [ -f .autopilot/lock ] && kill "$(cat .autopilot/lock)" 2>/dev/null; then
+      echo "Paused."
+    else
+      echo "Not running"
+    fi ;;
   --status)
     if [ -f .autopilot/lock ] && kill -0 "$(cat .autopilot/lock)" 2>/dev/null; then
       echo "Running (pid $(cat .autopilot/lock))"
