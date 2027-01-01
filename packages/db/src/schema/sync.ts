@@ -67,6 +67,12 @@ export const syncState = pgTable('sync_state', {
   pushedLog: bigint('pushed_log', { mode: 'number' }).notNull().default(0),
   pulledLog: bigint('pulled_log', { mode: 'number' }).notNull().default(0),
   lastSyncedAt: when('last_synced_at'),
+  /** The cloud's server ID. Another one means its database was restored or replaced. */
+  peerId: uuid('peer_id'),
+  /** Set after that, until everything here has been sent to it again, not only what was made here. */
+  resend: boolean('resend').notNull().default(false),
+  /** How far this hub's clock is ahead of the cloud's, as last measured; negative if behind. */
+  clockAheadMs: bigint('clock_ahead_ms', { mode: 'number' }),
 });
 
 /** Cloud side: the hubs allowed to sync a clinic. Only the hash of each key is kept. */

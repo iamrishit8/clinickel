@@ -1,104 +1,40 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
-import { createSmsSimulator } from '@clinickel/adapters';
-import { newId, type Actor, type StaffRole } from '@clinickel/core';
-import {
-  DEMO_CLINIC_ID,
-  findBrokenAuditEntries,
-  SCHEMA_VERSION,
-  searchAudit,
-  seedDemoClinic,
-  SYNCED_TABLE_NAMES,
-} from '@clinickel/db';
-import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
+import { newId, type StaffRole } from '@clinickel/core';
+import { findBrokenAuditEntries, SCHEMA_VERSION, searchAudit } from '@clinickel/db';
+import type { TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../app.ts';
 import { readAudit } from '../audit/queries.ts';
-import { createAuth } from '../auth/service.ts';
-import { loadConfig } from '../config.ts';
 import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
-import { createLogger } from '../logger.ts';
-import { mergePatients, registerPatient, updatePatient } from '../patients/commands.ts';
+import { mergePatients } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
-import { httpCloudLink } from './client.ts';
 import { syncOnce, type CloudLink } from './exchange.ts';
-import { addHub, revokeHub } from './hubs.ts';
+import { revokeHub } from './hubs.ts';
 import { newHubKey } from './key.ts';
+import {
+  clinicId,
+  contents,
+  edit,
+  nameOf,
+  owner,
+  register,
+  startPair,
+  type Cloud,
+} from './testing.ts';
 
 const SLOW = 180_000;
-const clinicId = DEMO_CLINIC_ID;
-const owner: Actor = { kind: 'staff', clinicId, staffId: newId(), roles: ['owner', 'doctor'] };
 
 let cloud: TestDatabase;
 let hub: TestDatabase;
-let app: ReturnType<typeof createApp>;
+let app: Cloud;
 let link: CloudLink;
 let key: string;
 let hubId: string;
 
-const connect = (hubKey: string) =>
-  httpCloudLink({
-    url: 'https://cloud.example',
-    key: hubKey,
-    send: (url, init) => app.request(url, init),
-  });
-
-async function register(at: TestDatabase, fullName: string, phone: string) {
-  const input = {
-    fullName,
-    phone,
-    sex: 'female',
-    dateOfBirth: '1984-03-12',
-    dateOfBirthEstimated: false,
-    preferredLanguage: 'en',
-    notDuplicates: [],
-  };
-  return (await execute(at.database, registerPatient, { actor: owner, input })).patientId;
-}
-
-/** Changes some details, from a form opened on what is there now. */
-async function edit(at: TestDatabase, patientId: string, changes: Record<string, string>) {
-  const [seen] = await at.asOwner<Record<string, unknown>>(
-    `select full_name as "fullName", phone, sex, date_of_birth::text as "dateOfBirth",
-       date_of_birth_estimated as "dateOfBirthEstimated",
-       preferred_language as "preferredLanguage"
-     from patients where id = $1`,
-    [patientId],
-  );
-  await execute(at.database, updatePatient, {
-    actor: owner,
-    input: { patientId, ...seen, ...changes, seen },
-  });
-}
-
 const rename = (at: TestDatabase, patientId: string, fullName: string) =>
   edit(at, patientId, { fullName });
-
-const nameOf = async (at: TestDatabase, patientId: string) =>
-  (
-    await at.asOwner<{ full_name: string }>('select full_name from patients where id = $1', [
-      patientId,
-    ])
-  )[0]?.full_name;
-
-/** Every synced record, with a membership's number in place of its server's own user ID. */
-async function contents(at: TestDatabase) {
-  const all: Record<string, unknown[]> = {};
-  for (const table of SYNCED_TABLE_NAMES) {
-    const data =
-      table === 'memberships'
-        ? `(to_jsonb(t) - 'user_id') || jsonb_build_object('phone', u.phone)`
-        : 'to_jsonb(t)';
-    const join = table === 'memberships' ? 'join users u on u.id = t.user_id' : '';
-    const found = await at.asOwner<{ data: unknown }>(
-      `select ${data} as data from ${table} t ${join} order by 1`,
-    );
-    all[table] = found.map((row) => row.data);
-  }
-  return all;
-}
 
 const sync = () => syncOnce(hub.database, clinicId, link);
 async function expectSame() {
@@ -106,26 +42,7 @@ async function expectSame() {
 }
 
 beforeAll(async () => {
-  cloud = await createTestDatabase();
-  hub = await createTestDatabase();
-  await seedDemoClinic(cloud.database);
-  const logger = createLogger('error', () => {});
-  const auth = createAuth({ database: cloud.database, sms: createSmsSimulator(), logger });
-  const config = loadConfig({
-    CLINICKEL_MODE: 'cloud',
-    CLINICKEL_DATABASE_URL: 'postgres://unused/unused',
-  });
-  app = createApp({ config, logger, api: { database: cloud.database, auth } });
-
-  const made = newHubKey(clinicId);
-  key = made.key;
-  hubId = (
-    await execute(cloud.database, addHub, {
-      actor: owner,
-      input: { name: 'Reception', keyHash: made.keyHash },
-    })
-  ).hubId;
-  link = connect(key);
+  ({ cloud, hub, app, link, key, hubId } = await startPair());
 }, SLOW);
 
 afterAll(async () => {

@@ -13,7 +13,7 @@ export const readHealth = (machine: HubMachine | undefined) =>
     permission: may.readHealth,
     input: z.strictObject({}),
     async run({ tx }) {
-      const { lastSyncedAt, unsent, heldCount, held } = await syncStanding(tx);
+      const { lastSyncedAt, clockAheadMs, unsent, heldCount, held } = await syncStanding(tx);
       const found = machine && (await describeMachine(machine, pkg.version));
       const result: HubHealth = {
         server: machine ? 'hub' : 'cloud',
@@ -30,6 +30,7 @@ export const readHealth = (machine: HubMachine | undefined) =>
                 on: machine.syncs,
                 lastSyncedAt: lastSyncedAt?.toISOString() ?? null,
                 unsent,
+                clockAheadMs,
               },
             }
           : null,

@@ -20,6 +20,8 @@ export class SnapshotError extends Error {
 
 async function connected<T>(url: string, work: (client: pg.Client) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: url });
+  // Lost between two queries, as a power cut to the database would: the next one fails.
+  client.on('error', () => {});
   await client.connect();
   try {
     return await work(client);

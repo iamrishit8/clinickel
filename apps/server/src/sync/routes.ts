@@ -10,6 +10,7 @@ import {
   changesAfter,
   receiveAuditEntries,
   SCHEMA_VERSION,
+  serverStanding,
   SYNCED_TABLE_NAMES,
   useSyncHubKey,
   type Database,
@@ -56,7 +57,12 @@ export function syncRoutes(database: Database) {
       const clinicId = await clinicOfHub(c, database);
       const { schema, after } = parseInput(syncPullInput, await jsonBody(c));
       checkSchema(schema);
-      return c.json(await database.withTenant(clinicId, (tx) => changesAfter(tx, { after })));
+      const page = await database.withTenant(clinicId, async (tx) => {
+        const changes = await changesAfter(tx, { after });
+        // Read after the page, so that the page can never be ahead of it.
+        return { ...changes, ...(await serverStanding(tx)) };
+      });
+      return c.json({ ...page, now: new Date().toISOString() });
     })
     .post('/push', async (c) => {
       const clinicId = await clinicOfHub(c, database);

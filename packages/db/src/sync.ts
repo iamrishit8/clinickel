@@ -381,7 +381,12 @@ export async function applyChanges(
   const waiting = new Map(
     retryHeld ? earlier.map((change) => [identity(change), change] as const) : [],
   );
-  for (const change of incoming) waiting.set(identity(change), change);
+  const heldAsOf = new Map(earlier.map((one) => [identity(one), Date.parse(one.changedAt)]));
+  for (const change of incoming) {
+    // A page delivered late must not replace a newer change that is waiting.
+    if (Date.parse(change.changedAt) < (heldAsOf.get(identity(change)) ?? 0)) continue;
+    waiting.set(identity(change), change);
+  }
 
   let pending = [...waiting.values()].sort((a, b) => rank(a) - rank(b));
   const done: { change: SyncChange; key: SyncChange['key']; written: boolean; local: boolean }[] =
@@ -484,7 +489,33 @@ export async function applyChanges(
 
 export async function readSyncState(tx: TenantTx) {
   const [state] = await tx.select().from(syncState);
-  return state ?? { pushedSeq: 0, pulledSeq: 0, pushedLog: 0, pulledLog: 0, lastSyncedAt: null };
+  return (
+    state ?? {
+      pushedSeq: 0,
+      pulledSeq: 0,
+      pushedLog: 0,
+      pulledLog: 0,
+      lastSyncedAt: null,
+      peerId: null,
+      resend: false,
+      clockAheadMs: null,
+    }
+  );
+}
+
+/**
+ * Which database this is and how far its two logs go. A hub that has read further than that, or
+ * knows it under another ID, is talking to a restored copy.
+ */
+export async function serverStanding(tx: TenantTx) {
+  const [found] = await rows<{ server: string; head: number; logHead: number }>(
+    tx,
+    sql`select app.server_id() as server,
+          (select coalesce(max(seq), 0)::int from sync_changes) as head,
+          (select coalesce(max(position), 0)::int from audit_log) as "logHead"`,
+  );
+  if (!found) throw new Error('No standing');
+  return found;
 }
 
 export async function saveSyncState(
@@ -500,7 +531,7 @@ export async function saveSyncState(
 
 /** How far behind the other side is, and what of its changes is waiting here. */
 export async function syncStanding(tx: TenantTx) {
-  const { pushedSeq, lastSyncedAt } = await readSyncState(tx);
+  const { pushedSeq, lastSyncedAt, clockAheadMs } = await readSyncState(tx);
   const [count] = await rows<{ unsent: number; held: number }>(
     tx,
     sql`select
@@ -510,6 +541,7 @@ export async function syncStanding(tx: TenantTx) {
   const held = await tx.select().from(syncHeld).orderBy(asc(syncHeld.heldAt)).limit(20);
   return {
     lastSyncedAt,
+    clockAheadMs,
     unsent: count?.unsent ?? 0,
     heldCount: count?.held ?? 0,
     held: held.map((row) => {

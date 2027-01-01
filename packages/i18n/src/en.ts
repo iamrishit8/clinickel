@@ -663,6 +663,8 @@ export const en = {
       sync_off: 'This hub is not set up to sync with the cloud.',
       sync_never: 'This hub has not yet synced with the cloud.',
       sync_stale: 'The hub has not synced for over an hour. Check the internet connection.',
+      clock_wrong:
+        'This computer’s clock does not match the internet’s. Set the date and time: times recorded here are wrong, and a wrong clock can decide which of two changes is kept.',
       update_failed: 'An update failed and was undone. The hub is running the earlier version.',
       disk_low: 'This computer is running out of disk space. Updates and backups may fail.',
     },

@@ -22,14 +22,23 @@ export async function auditEntriesAfter(
   {
     after,
     localOnly = false,
+    excludeOrigin,
     limit = 100,
     maxBytes = 1_000_000,
-  }: { after: number; localOnly?: boolean; limit?: number; maxBytes?: number },
+  }: {
+    after: number;
+    localOnly?: boolean;
+    /** Leaves out what that server wrote itself. */
+    excludeOrigin?: string | undefined;
+    limit?: number;
+    maxBytes?: number;
+  },
 ): Promise<AuditPageOut> {
   const { rows } = (await tx.execute(sql`
     select position::int as position, (to_jsonb(a) - 'position' - 'local')::text as entry
     from audit_log a
     where position > ${after} ${localOnly ? sql`and local` : sql``}
+      ${excludeOrigin ? sql`and origin <> ${excludeOrigin}::uuid` : sql``}
     order by position limit ${limit + 1}
   `)) as unknown as { rows: { position: number; entry: string }[] };
   const page: AuditPageOut = { entries: [], next: after, more: false };

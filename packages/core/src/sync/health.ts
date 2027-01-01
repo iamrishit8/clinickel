@@ -7,6 +7,8 @@ export const HUB_LIMITS = {
   syncStaleMs: 3_600_000,
   /** Room for an update and the copy of the database it keeps. */
   lowDiskBytes: 5 * 1024 ** 3,
+  /** More than requests and ordinary drift can account for. */
+  clockWrongMs: 2 * 60_000,
 } as const;
 
 export type HubWarning =
@@ -18,6 +20,7 @@ export type HubWarning =
   | 'sync_off'
   | 'sync_never'
   | 'sync_stale'
+  | 'clock_wrong'
   | 'update_failed'
   | 'disk_low';
 
@@ -26,7 +29,7 @@ export interface HubFacts {
   backup: { on: boolean; secondPlace: boolean; last: { at: string; copied: boolean } | null };
   update: { failed: string | null } | null;
   freeBytes: number | null;
-  sync: { on: boolean; lastSyncedAt: string | null };
+  sync: { on: boolean; lastSyncedAt: string | null; clockAheadMs: number | null };
 }
 
 export function hubWarnings(facts: HubFacts): HubWarning[] {
@@ -45,6 +48,10 @@ export function hubWarnings(facts: HubFacts): HubWarning[] {
   if (!sync.on) found.push('sync_off');
   else if (!sync.lastSyncedAt) found.push('sync_never');
   else if (age(sync.lastSyncedAt) > HUB_LIMITS.syncStaleMs) found.push('sync_stale');
+
+  if (sync.on && Math.abs(sync.clockAheadMs ?? 0) > HUB_LIMITS.clockWrongMs) {
+    found.push('clock_wrong');
+  }
 
   if (update?.failed) found.push('update_failed');
   if (freeBytes !== null && freeBytes < HUB_LIMITS.lowDiskBytes) found.push('disk_low');

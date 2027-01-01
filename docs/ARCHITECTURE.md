@@ -113,6 +113,8 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
 - **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
+- **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
+- **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.
 - **Offline:** the hub works as before and the log keeps what changed; rounds fail quietly (one log line) and resume by themselves.
 
 ### Conflict rules

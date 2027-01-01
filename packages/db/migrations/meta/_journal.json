@@ -155,6 +155,13 @@
       "when": 1798683680209,
       "tag": "0021_stamp-field-times",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798785910896,
+      "tag": "0022_restored-cloud-and-clock",
+      "breakpoints": true
     }
   ]
 }

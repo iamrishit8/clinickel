@@ -42,7 +42,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 3.4 Device outbox and recent-record cache
 - [x] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
 - [x] 3.6 Pairing a device by QR; hub health in the owner's screen
-- [ ] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
+- [x] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
 - [ ] 3.R Phase 3 review and exit test
 
 ## Phase 4: Front desk
@@ -209,6 +209,10 @@ None.
 
 Newest first, a few lines per package.
 
+- **3.7:** Fault tests are in `apps/server/src/faults` (TESTING.md). They found, and this fixed: a restored cloud silently missed new changes; a database lost during a write crashed the server; a late copy could replace a newer held change. A wrong hub clock is now shown to the owner (D059; migration 0022, so hub and cloud update together). `pnpm check` and all browser tests pass on macOS; CI has not run it (the new tests send signals to Postgres and will not run on Windows).
+  - **Not checked:** a real power cut or pulled cable; power cut during a real update (only `hub.test.ts` covers rollback); a browser clearing its storage (entries waiting on that device are lost); the 3.5 iPhone "0 of 2 patients" failure did not recur in one full browser run and was not explained.
+  - A hub replaced from backup does not know requests made after the backup. A device resending one after the hub has synced is told it is a duplicate; before that first sync it would register the patient twice.
+  - 3.R: exit test wants three devices with the internet cut. 4.x, 7.x: tokens and bill numbers must survive a restored hub without being issued twice. 15.4: rehearse the cloud restore in RUNBOOK.
 - **3.6:** The owner's "Hub and devices" screen is in (D058; ARCHITECTURE). `pnpm check` and all browser tests pass on macOS; CI has not run it. Shell and gallery screenshots were updated for the new menu item and QR code. The screen's browser tests use given answers; it was not run against an installed hub or a real cloud.
   - **Not checked:** scanning the code with any real phone (add to the 16.1b device check).
   - 3.7: replacing a hub means a new key (Stop syncing, Make a key). 8.x/12.5: backup and sync warnings are only seen if the owner looks; send them. 15.1: no way yet to clear entries of someone who never signs in on a device again (from 3.4, not done here). Hindi words need native review.

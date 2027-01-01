@@ -60,13 +60,17 @@ export class UnsafeRoleError extends Error {
 }
 
 export interface ConnectOptions {
-  /** An idle connection dropped. The pool replaces it; report it and carry on. */
+  /** A connection dropped. The pool replaces it; report it and carry on. */
   onError: (error: Error) => void;
 }
 
 export async function connectDatabase(url: string, options: ConnectOptions): Promise<Database> {
   const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 5000 });
-  pool.on('error', options.onError);
+  // On each connection, not only the pool: the pool stops listening to one while it is in use, and
+  // losing it then, part way through a write, would end the process.
+  pool.on('connect', (client) => client.on('error', options.onError));
+  // Said already, by the line above.
+  pool.on('error', () => {});
   let jobs: Jobs;
   try {
     const { rows } = await pool.query<{ unsafe: boolean }>(

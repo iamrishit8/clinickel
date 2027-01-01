@@ -13,6 +13,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 
 - `createTestDatabase()` from `@clinickel/db/testing` gives PGlite as the application role; `freePort()` is there too. A few tests start the real embedded Postgres.
 - PGlite has one connection, so anything about concurrent writers needs the embedded Postgres (`jobs.db.test.ts`).
+- Faults: `apps/server/src/faults`. `sync-faults.db.test.ts` is a week apart, power and line lost at every step of catching up, redelivery, a wrong clock and a restored cloud; `hub-faults.db.test.ts` uses a real Postgres for a power cut mid-write and a hub replaced from backup; the outbox's cases are in `web/src/device/device.test.ts`. `sync/testing.ts` sets up a hub and cloud for any test. The power cut stops Postgres at once: it does not lose what the disk had only cached.
 - Hub: `apps/hub/src/release.db.test.ts` builds real releases, installs one, and drives update, rollback, restore and a killed supervisor (about a minute, several GB of temporary disk). `backup.db.test.ts` compares every row after a restore; `hub.test.ts` covers signatures, interrupted rollback and service definitions. **Not tested:** registering with launchd, systemd or Task Scheduler; anything on Windows.
 - `scripts/autopilot/run.test.mjs` drives the runner against a fake CLI and a local remote.
 

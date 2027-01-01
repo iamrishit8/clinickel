@@ -307,3 +307,12 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Read when asked**, not polled; the screen says when it was read.
 - **Hub key** is made in the owner's browser and only its hash sent.
 - **`qrcode-generator`** (no dependencies) to draw, **`jsqr`** in tests to read it back.
+
+## D059 A hub notices a restored cloud, and reports a wrong clock (2027-01-01)
+
+- **Restored cloud:** a backup numbers new changes from where it stopped, below the hub's cursor, so they would be skipped for ever. The pull answer carries the server ID and the end of both logs. On a new ID, or a shorter log, the hub reads from the start and sends all it holds; applying is safe to repeat and the later change still wins.
+- **Why the hub:** it is the other copy, so recovery needs nothing by hand beyond the new server ID that D052 already asks for.
+- **Limit:** a restore without a new ID that has since grown past the hub's cursor is not noticed. Rejected: comparing every record each round (cost grows with the clinic); a marker kept outside the database (one more thing to restore correctly).
+- **Wrong clock:** measured each round against the cloud and shown to the owner above two minutes. Nothing is blocked or rewritten: stopping work would be worse than a stamp that is wrong, and corrected times would no longer match on the two sides. A change made over a value still beats it whatever the clocks say (D053). A hub without cloud sync has nothing to compare with, and is not checked.
+- **Late copies:** a change held back is no longer replaced by an older copy of the same record.
+- **Lost connections** to Postgres are now reported on every connection, not only idle ones: one dropped during a write ended the server process.

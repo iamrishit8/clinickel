@@ -19,6 +19,12 @@ export const syncPullOutput = z.object({
   changes: z.array(syncChange),
   next: z.int().nonnegative(),
   more: z.boolean(),
+  /** The cloud's server ID, and how far its logs go: how a hub notices a restored cloud. */
+  server: z.uuid(),
+  head: z.int().nonnegative(),
+  logHead: z.int().nonnegative(),
+  /** The cloud's clock. */
+  now: z.iso.datetime(),
 });
 
 export const syncPushInput = z.strictObject({
@@ -89,7 +95,13 @@ export interface HubHealth {
     /** Null when the hub was not installed with its updater. */
     update: { staged: string | null; failed: string | null } | null;
     freeBytes: number | null;
-    sync: { on: boolean; lastSyncedAt: string | null; unsent: number };
+    sync: {
+      on: boolean;
+      lastSyncedAt: string | null;
+      unsent: number;
+      /** This computer's clock less the cloud's. Null until a sync has measured it. */
+      clockAheadMs: number | null;
+    };
   };
 }
 

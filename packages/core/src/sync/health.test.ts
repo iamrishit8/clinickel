@@ -9,7 +9,7 @@ const well: HubFacts = {
   backup: { on: true, secondPlace: true, last: { at: ago(3_600_000), copied: true } },
   update: { failed: null },
   freeBytes: HUB_LIMITS.lowDiskBytes,
-  sync: { on: true, lastSyncedAt: ago(10_000) },
+  sync: { on: true, lastSyncedAt: ago(10_000), clockAheadMs: 0 },
 };
 
 describe('hubWarnings', () => {
@@ -31,13 +31,28 @@ describe('hubWarnings', () => {
       ['backup_not_copied'],
     ],
     ['one place only', { backup: { ...well.backup, secondPlace: false } }, ['backup_one_place']],
-    ['no cloud', { sync: { on: false, lastSyncedAt: null } }, ['sync_off']],
-    ['never synced', { sync: { on: true, lastSyncedAt: null } }, ['sync_never']],
+    ['no cloud', { sync: { on: false, lastSyncedAt: null, clockAheadMs: null } }, ['sync_off']],
+    [
+      'never synced',
+      { sync: { on: true, lastSyncedAt: null, clockAheadMs: null } },
+      ['sync_never'],
+    ],
     [
       'sync stopped',
-      { sync: { on: true, lastSyncedAt: ago(HUB_LIMITS.syncStaleMs + 1) } },
+      { sync: { ...well.sync, lastSyncedAt: ago(HUB_LIMITS.syncStaleMs + 1) } },
       ['sync_stale'],
     ],
+    [
+      'a clock well ahead',
+      { sync: { ...well.sync, clockAheadMs: HUB_LIMITS.clockWrongMs + 1 } },
+      ['clock_wrong'],
+    ],
+    [
+      'a clock well behind',
+      { sync: { ...well.sync, clockAheadMs: -HUB_LIMITS.clockWrongMs - 1 } },
+      ['clock_wrong'],
+    ],
+    ['a little drift', { sync: { ...well.sync, clockAheadMs: HUB_LIMITS.clockWrongMs } }, []],
     ['a failed update', { update: { failed: '1.2.0' } }, ['update_failed']],
     ['a full disk', { freeBytes: HUB_LIMITS.lowDiskBytes - 1 }, ['disk_low']],
     ['nothing known of updates or disk', { update: null, freeBytes: null }, []],

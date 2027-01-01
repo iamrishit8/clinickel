@@ -140,6 +140,67 @@ describe('outbox', () => {
   });
 });
 
+describe('outbox when things go wrong', () => {
+  /** A hub that saves each key once, as the real one does. */
+  function keeping() {
+    const saved: string[] = [];
+    const send: Send = (_path, _body, key) => {
+      if (!saved.includes(key)) saved.push(key);
+      return Promise.resolve({});
+    };
+    return { saved, send };
+  }
+
+  it('sends again, under the same key, what a closed tab had already sent', async () => {
+    const name = newId();
+    const store = createStore(name);
+    const one = entry(asha);
+    await store.add(one);
+    const { saved, send } = keeping();
+    // The hub saves it; the tab is closed before it hears so.
+    const closed: Send = async (...sent) => {
+      await send(...sent);
+      store.db.close();
+      throw new ApiError('unreachable');
+    };
+    await sendWaiting(store, asha, closed, newId);
+
+    const reopened = createStore(name);
+    expect(await reopened.entries()).toMatchObject([{ key: one.key, status: 'waiting' }]);
+    expect(await sendWaiting(reopened, asha, send, newId)).toBe(1);
+    expect(saved).toEqual([one.key]);
+    expect(await reopened.entries()).toEqual([]);
+  });
+
+  it('saves each entry once when two tabs send at the same time', async () => {
+    const name = newId();
+    const [one, other] = [createStore(name), createStore(name)];
+    const made = [entry(asha), entry(asha), entry(asha)];
+    for (const each of made) await one.add(each);
+    const { saved, send } = keeping();
+    await Promise.all([one, other].map((store) => sendWaiting(store, asha, send, newId)));
+    expect(saved).toEqual(made.map((each) => each.key));
+    expect(await one.entries()).toEqual([]);
+  });
+
+  it('still has, in order, what was entered a week ago', async () => {
+    let now = Date.parse('2026-03-01T09:00:00Z');
+    const store = fresh(() => now);
+    const made = [entry(asha), entry(asha)];
+    for (const each of made) {
+      await store.add(each);
+      now += 24 * 3_600_000;
+    }
+    now += 7 * 24 * 3_600_000;
+    // Kept records have expired by now; what waits to be sent never does.
+    await store.holdFor(asha);
+    expect(await store.recent(asha)).toEqual([]);
+    const up = hub();
+    expect(await sendWaiting(store, asha, up.send, newId)).toBe(2);
+    expect(up.got.map((sent) => sent.key)).toEqual(made.map((each) => each.key));
+  });
+});
+
 describe('records kept here', () => {
   it('go when someone else signs in, or their roles change; waiting entries stay', async () => {
     const store = fresh();

@@ -17,6 +17,8 @@ export interface TestDatabase {
   asOwner<Row>(query: string, params?: unknown[]): Promise<Row[]>;
   /** Rows the application sees outside `withTenant`. Should always be none. */
   countAsApplication(table: string): Promise<number>;
+  /** The database's files as they are now: a backup to start another from. */
+  dump(): Promise<Blob>;
 }
 
 /** A port nothing is listening on, for a test that starts a real server. */
@@ -28,12 +30,15 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
-export async function createTestDatabase(): Promise<TestDatabase> {
-  const client = new PGlite();
+/** With `from`, a copy of the database that was dumped. */
+export async function createTestDatabase(from?: Blob): Promise<TestDatabase> {
+  const client = new PGlite(from ? { loadDataDir: from } : {});
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
   const connection = { db: fromPglite(client), backend: 'pglite' as const };
-  await installJobs(connection, (statement) => client.exec(statement));
+  if (!from) {
+    await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+    await installJobs(connection, (statement) => client.exec(statement));
+  }
   const restrict = () => client.exec('set role clinickel_app');
   await restrict();
   const jobs = await startJobs(connection, {
@@ -44,6 +49,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   });
   return {
     database: tenantDatabase(db, jobs, () => client.close()),
+    dump: () => client.dumpDataDir('none'),
     async countAsApplication(table) {
       const { rows } = await client.query<{ count: number }>(
         `select count(*)::int as count from "${table.replaceAll('"', '""')}"`,

@@ -54,7 +54,7 @@ const healthy = {
     },
     update: { staged: null, failed: null },
     freeBytes: 80 * 1024 ** 3,
-    sync: { on: true, lastSyncedAt: '2026-05-10T11:59:50.000Z', unsent: 0 },
+    sync: { on: true, lastSyncedAt: '2026-05-10T11:59:50.000Z', unsent: 0, clockAheadMs: 800 },
   },
 };
 
@@ -78,7 +78,12 @@ const unwell = {
       secondPlace: true,
       last: { at: '2026-05-01T02:00:00.000Z', copied: false },
     },
-    sync: { on: true, lastSyncedAt: '2026-05-09T09:00:00.000Z', unsent: 12 },
+    sync: {
+      on: true,
+      lastSyncedAt: '2026-05-09T09:00:00.000Z',
+      unsent: 12,
+      clockAheadMs: 26 * 3_600_000,
+    },
   },
 };
 
@@ -128,6 +133,7 @@ test('says what is wrong, and keeps it on screen with the hub out of reach', asy
   await expect(page.getByText('more than two days old', { exact: false })).toBeVisible();
   await expect(page.getByText('did not reach the second place', { exact: false })).toBeVisible();
   await expect(page.getByText('has not synced for over an hour', { exact: false })).toBeVisible();
+  await expect(page.getByText('clock does not match', { exact: false })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Changes held back' })).toContainText(
     'Person on the staff: Sunil Pawar',
   );
