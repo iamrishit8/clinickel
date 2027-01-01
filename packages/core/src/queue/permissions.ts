@@ -20,3 +20,13 @@ export const SCREEN_PERMISSIONS = {
   remove: { action: 'screen.remove', roles: desk },
   view: { action: 'screen.read', roles: [], system: true },
 } satisfies Record<string, Permission>;
+
+/**
+ * Late-doctor alerts. The desk and doctors send them; `deliver` is the server itself handing each
+ * message to the message service.
+ */
+export const DELAY_PERMISSIONS = {
+  list: { action: 'delay.list', roles: desk },
+  tell: { action: 'delay.tell', roles: desk },
+  deliver: { action: 'delay.deliver', roles: [], system: true },
+} satisfies Record<string, Permission>;

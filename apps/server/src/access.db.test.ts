@@ -28,6 +28,7 @@ import * as setup from './identity/setup.ts';
 import * as appointments from './appointments/commands.ts';
 import * as appointmentQueries from './appointments/queries.ts';
 import * as queue from './queue/commands.ts';
+import * as delays from './queue/delay.ts';
 import * as queueQueries from './queue/queries.ts';
 import * as screens from './queue/screens.ts';
 import * as schedule from './schedule/commands.ts';
@@ -67,6 +68,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/queue/check-in': desk,
   'POST /api/queue/move': desk,
   'POST /api/queue/priority': desk,
+  'POST /api/queue/delays': desk,
+  'POST /api/queue/tell-delay': desk,
   'POST /api/queue/screens': desk,
   'POST /api/queue/add-screen': desk,
   'POST /api/queue/remove-screen': desk,
@@ -211,6 +214,7 @@ describe('routes', () => {
       readDay: appointmentQueries.readDay,
       readToMove: appointmentQueries.readToMove,
       readQueue: queueQueries.readQueue,
+      readDelays: delays.readDelays,
       readScreens: screens.readScreens,
       readPatientAppointments: appointmentQueries.readPatientAppointments,
       findPatients: patientQueries.findPatients,
@@ -234,6 +238,7 @@ describe('routes', () => {
       checkIn: queue.checkIn,
       moveToken: queue.moveToken,
       prioritise: queue.prioritise,
+      tellDelay: delays.tellDelay,
       addScreen: screens.addScreen,
       removeScreen: screens.removeScreen,
       ...consentCommands,
@@ -462,6 +467,7 @@ describe('another clinic', () => {
       ['POST /api/appointments/patient', { patientId }],
       ['GET /api/appointments/to-move'],
       ['POST /api/queue/day', { branchId: theirs.branchId }],
+      ['POST /api/queue/delays', { branchId: theirs.branchId }],
       ['POST /api/queue/screens', { branchId: theirs.branchId }],
       ['POST /api/patients/search', { search: 'Contractor' }],
       ['POST /api/patients/search', { search: '5550002400' }],
@@ -477,7 +483,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|\/book|\/move|\/mark/.test(
+        !/set-|add-|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -565,6 +571,10 @@ describe('another clinic', () => {
         { branchId, languages: 'en', showNames: true, secretHash: 'a'.repeat(64) },
       ],
       ['POST /api/queue/remove-screen', { screenId }],
+      [
+        'POST /api/queue/tell-delay',
+        { branchId, staffId, date: todayInIndia(new Date()), session: null, minutes: 30 },
+      ],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],

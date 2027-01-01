@@ -39,6 +39,6 @@ The browser's `speechSynthesis` on the display; no account or key. Which voices 
 
 ## SMS
 
-`Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
+`Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes and late-doctor alerts. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
 
-Go live (16.2): choose a provider; in India register the sender ID and message template under TRAI's DLT rules; add a real adapter with its key from the environment; reject when the provider cannot be reached, so the screen says the code was not sent. A hub needs internet for this; PINs and authenticator codes do not.
+Go live (16.2): choose a provider; in India register the sender ID and message template under TRAI's DLT rules; add a real adapter with its key from the environment; reject when the provider cannot be reached, so the screen says the code was not sent. A hub needs internet for this; PINs and authenticator codes do not. Late-doctor alerts (D069) are retried while the adapter rejects, so the real one must reject unless the provider accepted the message, and must time out. They need their own DLT templates in English and Hindi (wording in `core/queue/delay.ts`); Hindi is sent as Unicode and costs more per text.

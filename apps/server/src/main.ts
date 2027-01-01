@@ -11,6 +11,7 @@ import { openDatabase } from './database.ts';
 import { createSecureListener } from './hub/listen.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { workOutbox } from './pipeline/outbox.ts';
+import { delayEvents, deliverDelayMessage } from './queue/delay-delivery.ts';
 import { describeError } from './redact.ts';
 import { httpCloudLink } from './sync/client.ts';
 import { startSync } from './sync/loop.ts';
@@ -61,13 +62,14 @@ async function start(): Promise<void> {
   });
 
   const database = await openDatabase(config, logger);
-  // No handlers yet; each phase adds those for its events.
-  await workOutbox(database, {}, logger);
+  // Each phase adds handlers for its events.
+  await workOutbox(database, delayEvents(database), logger);
   const webDir = config.webDir ?? WEB_DIR;
   const webBuilt = existsSync(join(webDir, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
   // The only message service until real accounts exist (16.2).
   const sms = createSmsSimulator();
+  await database.jobs.workSends((job) => deliverDelayMessage({ database, sms, logger }, job));
   // HTTPS with the hub's own certificate, so that other devices can install the app and use
   // their cameras with no internet.
   const secure =

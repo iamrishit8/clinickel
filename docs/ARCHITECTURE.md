@@ -102,6 +102,10 @@ Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/a
 - The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen; the age rule is applied when the hub gives the token. The queue stays on screen, marked as earlier with its last order and no waits, and moves and priority changes are not saved. A request sent after its day is refused.
 
+## Late-doctor alerts
+
+`core/queue/delay.ts` holds who is told, the words and how long a text is worth sending. `server/src/queue/delay.ts` reads and records an alert (`/api/queue/delays`, `/api/queue/tell-delay`): a `delay_notices` row and one `delay_messages` row for each expected patient, in one transaction with the `delay.told` event. Its handler queues one job per text on the `send` queue; `delay-delivery.ts` hands it to the `Sms` adapter, outside any transaction, then records the result. Both tables stay on the server that sends (D069). The panel is `web/src/queue/LateAlerts.tsx`.
+
 ## Waiting-room screen
 
 `#/tv` (`apps/web/src/tv`) is outside sign-in: it holds a screen secret in local storage and asks `POST /api/tv/board` every 3 seconds (`server/src/queue/screens.ts`). The server builds the board from today's queue: short names (`core/queue/screen-name.ts`), the order of calling, waits, and the calls (a token with the doctor or at vitals, identified by when it was sent, so calling again is a new call). The screen speaks new ones with the browser's voices in its own language, not the device's. `waiting_screens` is tenant-protected, never deleted from, and not synced (D068).

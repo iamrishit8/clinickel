@@ -50,7 +50,12 @@ async function hold(tx: TenantTx) {
   await holdPatients(tx);
 }
 
-async function checkDoctorHere(tx: TenantTx, branchId: string, staffId: string, date: string) {
+export async function checkDoctorHere(
+  tx: TenantTx,
+  branchId: string,
+  staffId: string,
+  date: string,
+) {
   const branch = (await listBranches(tx)).find((one) => one.id === branchId);
   const doctor = (await listMemberships(tx)).find((one) => one.id === staffId);
   const sits =

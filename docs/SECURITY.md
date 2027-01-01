@@ -74,6 +74,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
 | `queue.move`          | yes   | yes    | yes          |            |     |            |        |
 | `queue.prioritise`    | yes   | yes    | yes          |            |     |            |        |
+| `delay.list`          | yes   | yes    | yes          |            |     |            |        |
+| `delay.tell`          | yes   | yes    | yes          |            |     |            |        |
+| `delay.deliver`       |       |        |              |            |     |            | yes    |
 | `screen.list`         | yes   | yes    | yes          |            |     |            |        |
 | `screen.add`          | yes   | yes    | yes          |            |     |            |        |
 | `screen.remove`       | yes   | yes    | yes          |            |     |            |        |
@@ -126,6 +129,8 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - **Nothing verifies who the guardian is.** Staff type the name and relation they are told. The law's "verifiable consent" for children needs a lawyer's view before real use, as does the wording of each notice.
 - Every look at a patient's consent, and every change, is in the activity log. The guardian's name is personal data kept in the record and the log.
 - Code that sends or shares a patient's details must ask `consentOf` and go ahead only on `given`.
+
+- Late-doctor texts go only with `messages` consent, checked when saved and again before sending. They carry the clinic, doctor, time or token and clinic phone, never a patient's name. The text is kept in `delay_messages`; the number is read from the patient's record when it goes. Job data holds IDs only.
 
 ## Sign-in and devices
 

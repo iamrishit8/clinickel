@@ -54,7 +54,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
 - [x] 4.6 Public booking page and QR at the door, live token page on the patient's phone
 - [x] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
-- [ ] 4.8 Doctor-running-late alerts, sent to affected patients
+- [x] 4.8 Doctor-running-late alerts, sent to affected patients
 - [ ] 4.9 Reception day view, printed tokens
 - [ ] 4.R Phase 4 review and exit test
 
@@ -213,6 +213,11 @@ None.
 - **4.2:** Appointments are in (D062; ARCHITECTURE "Appointments"). Migrations 0025-0026: hub and cloud update together. 4.3: check-in should start from `appointments` (no "attended" status yet). 4.6: `channel: 'online'` and the online quota are counted by `openSlots`, but nothing books online. The iPhone patients browser test, now longer, failed twice (at different offline assertions) in part runs with all four profiles in parallel, and passed four times out of four alone; cause not confirmed. Hindi words need native review.
 
 Newest first, a few lines per package.
+
+- **4.8:** Late-doctor alerts are in (D069; ARCHITECTURE "Late-doctor alerts"; RUNBOOK). Queue, "Running late". Migrations 0032-0033: hub and cloud update together. New `send` job queue for outside messages. `pnpm check` and the full browser run pass on macOS (352, 16 skipped); CI has not run it. A temporary browser step (not kept) showed the running server send one queued text to the SMS simulator. No real SMS; the screen tests use given answers. Hindi words need native review.
+  - **Most patients will not get a text yet:** it needs `messages` consent, which online booking does not ask for and the demo data does not record. The rest are listed to phone. 8.2: add opting in.
+  - 4.9: a day view could link to the panel. 4.R: send an alert during the 80-patient day's outage. 8.x: reuse `enqueueSend` for WhatsApp; show delays on the public page and TV if wanted (needs `delay_notices` synced).
+  - Not done: people booked after an alert are not told; wait ranges ignore a told delay.
 
 - **4.5:** Waits are in (D066; ARCHITECTURE "Walk-in tokens and the queue"). No migration. `pnpm check` and the queue browser tests pass on macOS; the full browser run had one failure, a 5 s check racing the 5 s poll, fixed and rerun in the queue tests only. CI has not run it; the screen was checked with given answers, not a real hub. Hindi words need native review.
   - 4.6: the patient's token page is read in the cloud, where `wait` is not worked out (a sync behind); decide whether to show one with its age or none. 4.7: use `QueueEntry.wait`. 4.8: `not_started` past a session's start is a sign of a late doctor. 4.R: look at the ranges over the 80-patient day.

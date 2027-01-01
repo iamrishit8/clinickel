@@ -5,6 +5,7 @@
  */
 import type { ClinicSetup, PublicSite, Queue, QueueEntry } from '@clinickel/contracts';
 import {
+  DELAY_PERMISSIONS,
   isOpen,
   momentInIndia,
   QUEUE_PERMISSIONS,
@@ -23,6 +24,7 @@ import type { SessionControls } from '../auth/session.ts';
 import type { Branch } from '../setup/useClinic.ts';
 import { patientHref } from '../shell/routes.ts';
 import { GiveToken } from './GiveToken.tsx';
+import { LateAlerts } from './LateAlerts.tsx';
 import { ScreenDialog } from './ScreenDialog.tsx';
 import { TokenRow } from './TokenRow.tsx';
 import { useCheckIn } from './useCheckIn.ts';
@@ -321,6 +323,9 @@ export function QueueScreen({
               <ScreenDialog key={branchId} branchId={branchId} signOut={signOut} />
             )}
           </div>
+          {allows(roles, DELAY_PERMISSIONS.list) && (
+            <LateAlerts key={`late-${branchId}`} branchId={branchId} filter={filter} />
+          )}
           <Today
             key={branchId}
             site={site}

@@ -35,12 +35,17 @@ const PACE_DAYS = 30;
  * The screen asks every few seconds. Each person is logged as having seen each patient once an
  * hour, as for records seen offline, so that the log stays readable.
  */
-async function newlyViewed(tx: TenantTx, actor: Actor, patientIds: string[]) {
+export async function newlyViewed(
+  tx: TenantTx,
+  actor: Actor,
+  patientIds: string[],
+  action: string = may.list.action,
+) {
   const seen =
     actor.kind === 'staff'
       ? await viewedSince(tx, {
           actorId: actor.staffId,
-          action: may.list.action,
+          action,
           since: new Date(Date.now() - HOUR_MS),
         })
       : new Set<string>();

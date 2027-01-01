@@ -56,6 +56,16 @@ Mistakes are put right one step back: `vitals` to `waiting`, `ready` to `vitals`
 
 Who is called next: emergencies first; then by token number, except that a patient aged 60 or over may go ahead, followed by whoever came first before another does. An emergency or elderly mark can be set or removed, with a reason, until the patient goes in.
 
+## Late-doctor text
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued : alert sent, patient agreed to messages
+  [*] --> not_sent : no agreement, phone them
+  queued --> sent : handed to the message service
+  queued --> not_sent : too late, replaced, arrived or cancelled, agreement withdrawn
+```
+
 ## Build loop
 
 ```mermaid

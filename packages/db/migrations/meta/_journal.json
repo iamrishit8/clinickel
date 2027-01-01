@@ -225,6 +225,20 @@
       "when": 1798797614103,
       "tag": "0031_waiting-screens",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798798811972,
+      "tag": "0032_delay-alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798798812682,
+      "tag": "0033_protect-delay-alerts",
+      "breakpoints": true
     }
   ]
 }

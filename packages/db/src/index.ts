@@ -29,10 +29,11 @@ export {
   type Membership,
   type NewMembership,
 } from './identity.ts';
-export type { Jobs, OutboxJob } from './jobs.ts';
+export type { Jobs, OutboxJob, SendJob } from './jobs.ts';
 export * from './consent.ts';
 export * from './patients.ts';
 export * from './appointments.ts';
+export * from './delay.ts';
 export * from './queue.ts';
 export * from './schedule.ts';
 export * from './setup.ts';

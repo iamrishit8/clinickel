@@ -398,3 +398,15 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Offline:** the screen needs only the hub. Without it the last queue stays with its time and no waits; one from an earlier day is taken down. A copy that only follows a hub serves no screen.
 - **Not logged as viewing records:** a display asks every few seconds and shows only what the room is told. Turning a screen on or off is logged.
 - **Not synced:** a screen belongs to the server it was set up on, like a signed-in device. Restoring an older backup can turn a removed screen back on, or forget a new one.
+
+## D069 A person says a doctor is late; texts are queued, expire, and need consent (2027-01-01)
+
+- **Who decides:** the desk, a doctor or the owner, choosing 15 to 120 minutes for one session. The screen only suggests it, when a session began 15 minutes ago and nobody has been called. Rejected: sending automatically (the software does not know the doctor is in, and a wrong text cannot be taken back).
+- **Who is affected:** those booked in the session and not arrived, and those holding a token still marked waiting (they may have stepped out). Token holders belong to the session going on or next. People at vitals or with the doctor are not told.
+- **Consent:** only with `messages` consent `given`, asked again when the text is about to go. Everyone else is listed with their number for the desk to phone. Rejected: treating a delay as part of care (the purpose exists for exactly this).
+- **Words:** fixed English or Hindi by the patient's language. No patient name, as a family may share the phone; never "come later", as the doctor may catch up.
+- **A newer figure** replaces whatever has not gone. The same figure again reaches only those not yet told. "On time again" goes only to those who heard of a delay, by text or from the desk's call list.
+- **Offline:** the alert is saved on the hub; texts wait and are retried every 30 seconds. A booked patient's text is dropped after their time (or 15 minutes, if later), a token holder's after 30 minutes, and then listed to phone. A device out of reach of the hub sends and queues nothing.
+- **Sent means handed to the message service,** not read or delivered. A server stopped between sending and recording sends that text twice.
+- **Sent by the hub** (or the cloud for a clinic without one), like tokens (D063), and not synced: the audit log carries what happened to the cloud.
+- **Limits:** the public token page, the TV and the wait ranges do not show a delay. People booked after an alert are not told by it. A clinic whose patients have not agreed to messages gets only a call list; online booking asks only for consent for care until opting in is built (8.2).

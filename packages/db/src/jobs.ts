@@ -9,6 +9,9 @@ import type { TenantTx } from './database.ts';
 const OUTBOX = 'outbox';
 /** Jobs that failed every retry wait here to be looked at. */
 const OUTBOX_DEAD = 'outbox-dead';
+/** Messages to hand to an outside service, tried again soon while it is out of reach. */
+const SEND = 'send';
+const SEND_RETRY_SECONDS = 30;
 
 // A hub may be switched off for weeks; waiting work must still be there afterwards.
 const KEEP_SECONDS = 365 * 24 * 60 * 60;
@@ -18,7 +21,16 @@ export interface OutboxJob {
   eventId: string;
 }
 
+export interface SendJob {
+  clinicId: string;
+  messageId: string;
+}
+
 export interface Jobs {
+  /** Queued only if the transaction commits. */
+  enqueueSend(tx: TenantTx, job: SendJob): Promise<void>;
+  /** A rejected handler is retried every half minute; the handler decides when to give up. */
+  workSends(handler: (job: SendJob) => Promise<void>): Promise<void>;
   /** Queued only if the transaction commits. */
   enqueueOutbox(tx: TenantTx, job: OutboxJob): Promise<void>;
   /** A rejected handler is retried later. */
@@ -45,6 +57,12 @@ export async function installJobs(
       retryDelay: 5,
       retryBackoff: true,
       retryDelayMax: 3600,
+      retentionSeconds: KEEP_SECONDS,
+    });
+    await boss.createQueue(SEND, {
+      // Enough to outlast the day; a message stops being worth sending long before.
+      retryLimit: 5000,
+      retryDelay: SEND_RETRY_SECONDS,
       retentionSeconds: KEEP_SECONDS,
     });
   } finally {
@@ -79,16 +97,19 @@ export async function startJobs(
   });
   boss.on('error', onError);
   await boss.start();
+  const enqueue = async (queue: string, tx: TenantTx, data: object) => {
+    const id = await boss.send(queue, data, {
+      db: fromDrizzle(tx as unknown as DrizzleTransactionLike, sql),
+    });
+    if (!id) throw new Error('Job was not queued');
+  };
   return {
-    async enqueueOutbox(tx, { clinicId, eventId }) {
-      const id = await boss.send(
-        OUTBOX,
-        { clinicId, eventId },
-        {
-          db: fromDrizzle(tx as unknown as DrizzleTransactionLike, sql),
-        },
-      );
-      if (!id) throw new Error('Job was not queued');
+    enqueueOutbox: (tx, { clinicId, eventId }) => enqueue(OUTBOX, tx, { clinicId, eventId }),
+    enqueueSend: (tx, { clinicId, messageId }) => enqueue(SEND, tx, { clinicId, messageId }),
+    async workSends(handler) {
+      await boss.work<SendJob>(SEND, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
+        for (const job of jobs) await handler(job.data);
+      });
     },
     async workOutbox(handler) {
       await boss.work<OutboxJob>(OUTBOX, { pollingIntervalSeconds: 0.5 }, async (jobs) => {

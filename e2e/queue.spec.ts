@@ -53,6 +53,8 @@ async function hub(page: Page) {
       token(4, 'Farida Shaikh', 'done'),
     ],
     writes: [] as { path: string; body: Record<string, unknown> }[],
+    // Nobody to tell, unless a test says so.
+    delays: { date: today, issuedHere: true, doctors: [] as unknown[] },
   };
   const booked = {
     id: '019b76da-a800-7000-8000-0000000000c1',
@@ -86,6 +88,7 @@ async function hub(page: Page) {
         entries: state.entries,
         expected: [booked],
       },
+      'queue/delays': state.delays,
       'patients/search': { patients: [person(6, 'Kavita Joshi')], more: false },
     };
     if (path in answers) return route.fulfill({ json: answers[path] });
@@ -96,6 +99,9 @@ async function hub(page: Page) {
         one.id === body['entryId'] ? { ...one, status: body['to'] as string } : one,
       );
       return route.fulfill({ json: { result: null } });
+    }
+    if (path === 'queue/tell-delay') {
+      return route.fulfill({ json: { result: { queued: 2, toPhone: 1 } } });
     }
     if (path === 'queue/priority') {
       // As the hub would answer for an emergency: first to be called.
@@ -292,4 +298,95 @@ test('a device made the waiting-room screen is signed out and shows it', async (
   const { secret } = JSON.parse(kept) as { secret: string };
   expect(JSON.stringify(state.writes)).not.toContain(secret);
   expect(await page.evaluate(() => localStorage.getItem('clinickel.identity'))).toBeNull();
+});
+
+const recipient = (id: number, name: string, status: string, why: string | null) => ({
+  id: `019b76da-a800-7000-8000-0000000000f${String(id)}`,
+  name,
+  phone: `+91555000100${String(id)}`,
+  appointmentTime: id === 3 ? null : '10:15',
+  number: id === 3 ? 3 : null,
+  status,
+  why,
+  minutes: 30,
+});
+
+const late = (session: object) => [
+  {
+    staffId,
+    name: doctor,
+    sessions: [
+      {
+        starts: '09:00',
+        ends: '13:00',
+        seemsLate: false,
+        booked: 2,
+        waiting: 1,
+        told: null,
+        recipients: [],
+        ...session,
+      },
+    ],
+  },
+];
+
+test('patients are told that a doctor is late, and who must be phoned', async ({ page }, info) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  state.delays.doctors = late({ seemsLate: true });
+  await page.goto('/#/queue');
+
+  const alerts = page.getByRole('region', { name: 'Running late' });
+  await expect(alerts).toContainText('This session has begun and nobody has been called.');
+  await alerts.getByRole('button', { name: `Tell patients of ${doctor}` }).click();
+  const dialog = page.getByRole('dialog', { name: `Tell patients of ${doctor}` });
+  await expect(dialog).toContainText('Booked, not arrived: 2. Waiting with a token: 1.');
+  // Nobody has heard of a delay, so there is none to take back.
+  await expect(dialog.getByRole('option', { name: 'On time again' })).toHaveCount(0);
+  await dialog.getByLabel('How late').selectOption('45');
+  await look(page, info, 'late-tell');
+
+  state.delays.doctors = late({
+    told: { minutes: 45, at: new Date().toISOString() },
+    recipients: [
+      recipient(1, 'Asha Patil', 'sent', null),
+      recipient(2, 'Lakshmi Venkataraghavan-Subramanian', 'not_sent', 'no_consent'),
+      recipient(3, 'Meena Kulkarni', 'queued', null),
+    ],
+  });
+  await dialog.getByRole('button', { name: 'Send alert' }).click();
+  await expect(dialog).toBeHidden();
+  expect(state.writes.at(-1)).toEqual({
+    path: 'queue/tell-delay',
+    body: { branchId, staffId, date: today, session: '09:00', minutes: 45 },
+  });
+  await expect(alerts.getByRole('status')).toHaveText(
+    'Alert saved. Texts to send: 2. To phone: 1.',
+  );
+  await expect(alerts).toContainText('There may be no internet');
+  await alerts.getByText('Patients told or to phone (3)').click();
+  await expect(alerts).toContainText('Phone them: has not agreed to messages');
+  await expect(alerts.getByRole('link', { name: '+915550001002' })).toHaveAttribute(
+    'href',
+    'tel:+915550001002',
+  );
+  await look(page, info, 'late-told');
+});
+
+test('no alert is sent while the hub is out of reach', async ({ page }) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  state.delays.doctors = late({ seemsLate: true });
+  await page.goto('/#/queue');
+  const alerts = page.getByRole('region', { name: 'Running late' });
+  const tell = alerts.getByRole('button', { name: `Tell patients of ${doctor}` });
+  await tell.click();
+  const dialog = page.getByRole('dialog', { name: `Tell patients of ${doctor}` });
+  state.reachable = false;
+  await dialog.getByRole('button', { name: 'Send alert' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Phone the patients');
+  await page.keyboard.press('Escape');
+
+  await expect(alerts).toContainText('Alerts cannot be sent', { timeout: 20_000 });
+  await expect(tell).toBeDisabled();
 });

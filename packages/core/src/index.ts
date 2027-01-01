@@ -37,6 +37,7 @@ export * from './identity/setup.ts';
 export * from './ids.ts';
 export * from './people.ts';
 export * from './permissions.ts';
+export * from './queue/delay.ts';
 export * from './queue/permissions.ts';
 export * from './queue/priority.ts';
 export * from './queue/queue.ts';

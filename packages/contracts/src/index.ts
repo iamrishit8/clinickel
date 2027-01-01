@@ -16,3 +16,4 @@ export * from './screen.ts';
 export * from './setup.ts';
 export * from './sync.ts';
 export * from './visit.ts';
+export * from './delay.ts';

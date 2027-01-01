@@ -454,6 +454,9 @@ export const en = {
       'queue.check_in': 'Gave a token',
       'queue.move': 'Moved a token along',
       'queue.prioritise': 'Changed a token’s priority',
+      'delay.list': 'Looked at late-doctor alerts',
+      'delay.tell': 'Told patients a doctor is late',
+      'delay.deliver': 'Sent or gave up on a late-doctor message',
       'screen.list': 'Looked at the waiting-room screens',
       'screen.add': 'Turned on a waiting-room screen',
       'screen.remove': 'Turned off a waiting-room screen',
@@ -506,6 +509,8 @@ export const en = {
       appointment: 'Appointment',
       queue_entry: 'Token',
       waiting_screen: 'Waiting-room screen',
+      delay_notice: 'Late-doctor alert',
+      delay_message: 'Late-doctor message',
       doctor_profile: 'Doctor’s fees',
       letterhead: 'Letterhead',
       clinic: 'Clinic',
@@ -530,6 +535,9 @@ export const en = {
       number: 'Token number',
       priority: 'Priority',
       priorityReason: 'Why that priority',
+      session: 'Session from',
+      minutes: 'Minutes late',
+      why: 'Why not sent',
       viewedOfflineAt: 'Seen on a device while offline',
       periods: 'Opening hours',
       sessions: 'Sessions',
@@ -575,6 +583,43 @@ export const en = {
       id: 'ID',
     },
     methods: { otp: 'Code by text', pin: 'PIN' },
+  },
+  late: {
+    title: 'Running late',
+    session: (starts: string, ends: string) => `Session ${starts} to ${ends}`,
+    noSession: 'No session set for today',
+    seemsLate: 'This session has begun and nobody has been called.',
+    expected: (booked: number, waiting: number) =>
+      `Booked, not arrived: ${String(booked)}. Waiting with a token: ${String(waiting)}.`,
+    told: (minutes: number, time: string) =>
+      minutes > 0
+        ? `Last told at ${time}: ${String(minutes)} minutes late.`
+        : `Last told at ${time}: on time again.`,
+    tell: 'Tell patients',
+    tellFor: (doctor: string) => `Tell patients of ${doctor}`,
+    minutes: 'How late',
+    minutesLate: (minutes: number) => `${String(minutes)} minutes`,
+    onTime: 'On time again',
+    who: 'A text goes to those who agreed to messages. The others are listed for you to phone.',
+    send: 'Send alert',
+    done: (queued: number, toPhone: number) =>
+      `Alert saved. Texts to send: ${String(queued)}. To phone: ${String(toPhone)}.`,
+    unreachable:
+      'Not sent: the clinic server cannot be reached. Phone the patients who need to know.',
+    notSent: 'Not sent. Close this and look again: the list may have changed.',
+    offline: 'Alerts cannot be sent until the clinic server answers.',
+    waitingToSend:
+      'Some texts have not gone yet. There may be no internet: phone anyone who cannot wait.',
+    list: (count: number) => `Patients told or to phone (${String(count)})`,
+    token: (number: number) => `Token ${String(number)}`,
+    status: {
+      queued: 'Waiting to send',
+      sent: 'Text sent',
+      no_consent: 'Phone them: has not agreed to messages',
+      expired: 'Phone them: the text could not be sent in time',
+      superseded: 'Not sent: replaced by a newer alert',
+      not_needed: 'Not sent: already arrived or cancelled',
+    },
   },
   tokens: {
     giveTitle: 'Give a token',

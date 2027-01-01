@@ -89,6 +89,10 @@ Use a computer, Android box or stick with a current browser, set up like any cli
 
 To stop a screen, turn it off from the same place.
 
+## A doctor is running late
+
+Queue, "Running late", "Tell patients". Choose how late. Only patients who agreed to messages (recorded on their page, under consent) get a text; phone the others from the list. "Waiting to send" means the message service cannot be reached: phone anyone who cannot wait. Choose "On time again" if the doctor catches up. **No real texts are sent yet** (INTEGRATIONS, SMS).
+
 ## Installing a hub
 
 A release is built on the kind of computer it is for (it carries that Node and Postgres):

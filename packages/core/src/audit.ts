@@ -4,7 +4,7 @@ import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import { isAllowed, type Actor, type Permission } from './permissions.ts';
-import { QUEUE_PERMISSIONS, SCREEN_PERMISSIONS } from './queue/permissions.ts';
+import { DELAY_PERMISSIONS, QUEUE_PERMISSIONS, SCREEN_PERMISSIONS } from './queue/permissions.ts';
 import { APPOINTMENT_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 
@@ -36,6 +36,8 @@ const DETAILS: Partial<Record<string, Permission>> = {
   appointment: APPOINTMENT_PERMISSIONS.list,
   queue_entry: QUEUE_PERMISSIONS.list,
   waiting_screen: SCREEN_PERMISSIONS.list,
+  delay_notice: DELAY_PERMISSIONS.list,
+  delay_message: DELAY_PERMISSIONS.list,
   consent: CONSENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
 };
@@ -57,6 +59,7 @@ const NOT_ABOUT_PATIENTS = new Set([
   'letterhead',
   'hub',
   'waiting_screen',
+  'delay_notice',
 ]);
 
 export const isPatientRecord = (entityType: string) => !NOT_ABOUT_PATIENTS.has(entityType);
