@@ -57,7 +57,7 @@ With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner 
 
 - Start: `scripts/autopilot.sh --background`. The Mac must stay powered, open and online.
 - Watch: `tail -f .autopilot/runner.log`; session transcripts are in `.autopilot/logs/`.
-- Stop: `scripts/autopilot.sh --stop` (after the current session) or `--pause` (immediately).
+- Stop: `scripts/autopilot.sh --stop` (after the current session) or `--pause` (immediately). `--background` also starts a watcher that pauses at 90% of the session limit; change it with `AUTOPILOT_PAUSE_AT=0.8`, then start again by hand when the limit resets.
 - Blocked package: read "Blockers" in STATUS.md and the log, fix the cause, reset its mark to `[ ]`, delete `.autopilot/state.json`, restart.
 - "not signed in": run the CLI once and `/login`.
 - "still fails after 3 repairs": fix `main` by hand, delete `.autopilot/state.json`, restart.
