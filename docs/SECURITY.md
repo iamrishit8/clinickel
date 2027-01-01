@@ -74,6 +74,10 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
 | `queue.move`          | yes   | yes    | yes          |            |     |            |        |
 | `queue.prioritise`    | yes   | yes    | yes          |            |     |            |        |
+| `screen.list`         | yes   | yes    | yes          |            |     |            |        |
+| `screen.add`          | yes   | yes    | yes          |            |     |            |        |
+| `screen.remove`       | yes   | yes    | yes          |            |     |            |        |
+| `screen.read`         |       |        |              |            |     |            | yes    |
 | `visit.read`          |       |        |              |            |     |            | yes    |
 | `visit.book`          |       |        |              |            |     |            | yes    |
 | `device.list`         | yes   |        |              |            |     |            |        |
@@ -142,6 +146,10 @@ Known gaps:
 - When messages cannot be sent, only a staff number is told so, which reveals that it is one.
 - Wrong codes and wrong PINs are counted but not audited until they lock.
 - Authenticator keys are readable by anyone who can read the database (D060).
+
+## Waiting-room screens
+
+`/api/tv/board` has no session: a screen proves itself with 256 random bits made on the display, kept there in local storage and on the server as a SHA-256 hash. It travels in the request body, not the address. It reads only today's token numbers, doctors' names, waits and (if on) a first name and initial, for one branch, and writes nothing. Wrong, unknown and turned-off screens get the same answer. Whoever copies the secret from the display can read the same until the screen is turned off (queue screen, "Waiting-room screen"). Reads are not in the activity log (D068); no rate limit yet (15.1). A browser voice that is not on the device may send the spoken words, a token number and a doctor's name, to its maker.
 
 ## Public pages
 

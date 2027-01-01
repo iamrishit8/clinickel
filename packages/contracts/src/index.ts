@@ -12,6 +12,7 @@ export * from './patients.ts';
 export * from './queue.ts';
 export * from './phone.ts';
 export * from './roles.ts';
+export * from './screen.ts';
 export * from './setup.ts';
 export * from './sync.ts';
 export * from './visit.ts';

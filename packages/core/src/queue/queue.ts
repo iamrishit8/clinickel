@@ -2,7 +2,7 @@
 import { QUEUE_STATUSES, type QueueStatus } from '@clinickel/contracts';
 import { AppError } from '../errors.ts';
 
-export { MAX_TOKEN } from '@clinickel/contracts';
+export { MAX_TOKEN, SCREEN_LANGUAGES, type ScreenLanguages } from '@clinickel/contracts';
 export { QUEUE_STATUSES, type QueueStatus };
 
 /** The usual next step first; the rest are skipping vitals, leaving and putting mistakes right. */

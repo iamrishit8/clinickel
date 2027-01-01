@@ -78,6 +78,17 @@ Prefer the `.local` name: it survives an address change. Android before version 
 
 The certificates are in `<data directory>/tls`. `authority.key` can vouch for this hub to every device that trusts it: never copy it off the computer except into an encrypted backup. If it is lost, the server refuses to start; restore it, or delete the whole `tls` folder, remove the old certificate from every device and set each up again.
 
+### Waiting-room screen
+
+Use a computer, Android box or stick with a current browser, set up like any clinic device (above), or a second display on the reception computer. Smart-TV browsers have not been tried and may refuse the hub's certificate.
+
+1. On the queue screen choose "Waiting-room screen", pick the language and whether names show.
+2. "This device is the screen" (signs you out there), or "Open in a new window" and drag it to the second display.
+3. On the screen press "Turn on sound", then "Full screen". Sound must be turned on again after every reload.
+4. After a restart open the clinic's address ending `#/tv`. Turn off the display's sleep setting.
+
+To stop a screen, turn it off from the same place.
+
 ## Installing a hub
 
 A release is built on the kind of computer it is for (it carries that Node and Postgres):

@@ -386,3 +386,15 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Waits on the cloud** (widens D066): shown while a hub has been in touch within a minute, so at most a sync round old. Otherwise the page says how old its copy is and gives no order or wait.
 - **Offline:** nothing is queued on the patient's phone, as with D062. A booking not answered says so and is safe to press again. A token page keeps the number, dated, and drops the order and wait. A page cannot be opened afresh with no internet.
 - **Limits:** a patient cannot move or cancel online; no confirmation or link is sent to them (phase 8); reads have no rate limit (15.1); the proof's key is per server process, so a cloud of several instances needs a shared one; the page loads the staff app's shared code, about 215 kB of script compressed (15.2).
+
+## D068 The waiting-room screen holds its own secret and speaks with the device's voices (2027-01-01)
+
+- **Not a sign-in.** A screen reads one branch's board with a secret made on the display device; the server keeps only its hash. Rejected: a staff member left signed in (anyone with the remote reaches patient records, and sessions end after 12 idle hours); a long address to type on a TV.
+- **Set up on the device that shows it**, from the queue screen: this device (signs the person out) or a new window for a second display. Who may turn screens on and off: owner, doctor, receptionist.
+- **Names:** first name and the initial of one other ("Sunita S."), with titles and relatives' names dropped; "Baby of …" shows no name. A screen can show numbers only. Never priority, phone or full name. Rejected: initials only (two people in a room often share them).
+- **Spoken:** token number and the doctor's name, never the patient's, on a call to the doctor or to vitals. Hindi then English by default, or one of the two. Other languages wait for reviewed phrases (PLAN 5.5).
+- **Voices:** the browser's own speech, preferring voices on the device. Rejected for now: a cloud voice (fails with no internet) and recorded clips (needs a speaker per language; doctors' names vary).
+- **No backlog:** calls older than 2 minutes, or made before the screen opened or its sound was turned on, are not spoken.
+- **Offline:** the screen needs only the hub. Without it the last queue stays with its time and no waits; one from an earlier day is taken down. A copy that only follows a hub serves no screen.
+- **Not logged as viewing records:** a display asks every few seconds and shows only what the room is told. Turning a screen on or off is logged.
+- **Not synced:** a screen belongs to the server it was set up on, like a signed-in device. Restoring an older backup can turn a removed screen back on, or forget a new one.

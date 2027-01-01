@@ -1,5 +1,5 @@
 /** Who has arrived and where they have got to. */
-import { PRIORITIES, QUEUE_STATUSES } from '@clinickel/core';
+import { PRIORITIES, QUEUE_STATUSES, SCREEN_LANGUAGES } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -75,5 +75,29 @@ export const queueEntries = pgTable(
       sql`${table.priority} <> 'emergency' or ${table.priorityReason} is not null`,
     ),
     check('queue_entries_number', sql`${table.number} > 0`),
+  ],
+);
+
+/**
+ * A display allowed to read one branch's board. It belongs to the server it was set up on, as a
+ * signed-in device does, and is not synced. Turned off, never removed.
+ */
+export const waitingScreens = pgTable(
+  'waiting_screens',
+  {
+    ...tenantColumns(),
+    branchId: uuid('branch_id').notNull(),
+    secretHash: text('secret_hash').notNull(),
+    languages: text('languages', { enum: SCREEN_LANGUAGES }).notNull(),
+    showNames: boolean('show_names').notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'waiting_screens_branch',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    check('waiting_screens_languages', sql`${table.languages} in (${oneOf(SCREEN_LANGUAGES)})`),
   ],
 );

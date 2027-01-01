@@ -33,6 +33,10 @@ Our own server, so no outside account. Tests run the cloud in the same process o
 
 No account or key. A hub with demo data serves them in the cloud's place; **no hosted cloud exists**, so a patient's phone cannot reach them yet. Go live (16.1): host the cloud over HTTPS, and check the door's code from a phone on mobile data. Booking codes go through the SMS adapter and need their own DLT template (16.2).
 
+## Speech for the waiting room
+
+The browser's `speechSynthesis` on the display; no account or key. Which voices exist depends on the device: Hindi often needs a language pack, and the screen says when one is missing. Browser tests use a stand-in that records what would be said (`e2e/tv.spec.ts`). **No real voice or TV has been listened to.** Go live (16.1): on the actual display device, install Hindi and English voices, turn on sound, call a token with the internet disconnected, and have a native speaker check the words.
+
 ## SMS
 
 `Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.

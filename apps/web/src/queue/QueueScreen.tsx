@@ -4,7 +4,13 @@
  * as earlier. Tokens asked for then wait on the device; steps are not saved.
  */
 import type { ClinicSetup, PublicSite, Queue, QueueEntry } from '@clinickel/contracts';
-import { isOpen, momentInIndia, QUEUE_PERMISSIONS, type StaffRole } from '@clinickel/core';
+import {
+  isOpen,
+  momentInIndia,
+  QUEUE_PERMISSIONS,
+  SCREEN_PERMISSIONS,
+  type StaffRole,
+} from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, DataView, SelectField, type DataState } from '@clinickel/ui';
 import { useEffect, useState } from 'react';
@@ -13,9 +19,11 @@ import { useOutbox } from '../device/outbox.ts';
 import { device } from '../device/store.ts';
 import { allows } from '../patients/allows.ts';
 import { useAnswer } from '../patients/useAnswer.ts';
+import type { SessionControls } from '../auth/session.ts';
 import type { Branch } from '../setup/useClinic.ts';
 import { patientHref } from '../shell/routes.ts';
 import { GiveToken } from './GiveToken.tsx';
+import { ScreenDialog } from './ScreenDialog.tsx';
 import { TokenRow } from './TokenRow.tsx';
 import { useCheckIn } from './useCheckIn.ts';
 import { useQueue } from './useQueue.ts';
@@ -230,7 +238,15 @@ function Today({
   );
 }
 
-export function QueueScreen({ roles, staffId }: { roles: readonly StaffRole[]; staffId: string }) {
+export function QueueScreen({
+  roles,
+  staffId,
+  signOut,
+}: {
+  roles: readonly StaffRole[];
+  staffId: string;
+  signOut: SessionControls['signOut'];
+}) {
   const { t } = useI18n();
   const words = t.tokens;
   const clinic = useAnswer('/api/identity/clinic', nothing, getClinic);
@@ -297,9 +313,14 @@ export function QueueScreen({ roles, staffId }: { roles: readonly StaffRole[]; s
               ]}
             />
           </div>
-          <a className="self-start underline" href={`#/door/${branchId}`}>
-            {t.door.open}
-          </a>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a className="underline" href={`#/door/${branchId}`}>
+              {t.door.open}
+            </a>
+            {queue?.issuedHere && allows(roles, SCREEN_PERMISSIONS.add) && (
+              <ScreenDialog key={branchId} branchId={branchId} signOut={signOut} />
+            )}
+          </div>
           <Today
             key={branchId}
             site={site}

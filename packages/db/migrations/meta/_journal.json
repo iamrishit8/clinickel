@@ -218,6 +218,13 @@
       "when": 1798796214011,
       "tag": "0030_online-consent",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798797614103,
+      "tag": "0031_waiting-screens",
+      "breakpoints": true
     }
   ]
 }

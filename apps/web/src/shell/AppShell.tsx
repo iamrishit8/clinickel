@@ -82,7 +82,8 @@ function Screen({
   // Kept by the shell, which is made afresh for each person.
   const patientSearch = useRef('');
   const hash = useHash();
-  if (section === 'queue') return <QueueScreen roles={roles} staffId={staffId} />;
+  if (section === 'queue')
+    return <QueueScreen roles={roles} staffId={staffId} signOut={controls.signOut} />;
   if (section === 'appointments') return <AppointmentsScreen roles={roles} />;
   if (section === 'activity') return <ActivityLog />;
   if (section === 'hub') return <HubScreen identity={identity} controls={controls} />;

@@ -21,6 +21,7 @@ import { consentRoutes } from './consent/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
 import { appointmentRoutes } from './appointments/routes.ts';
 import { queueRoutes } from './queue/routes.ts';
+import { screenRoutes } from './queue/screen-routes.ts';
 import { scheduleRoutes } from './schedule/routes.ts';
 import { createPhoneProof } from './visit/phone.ts';
 import { siteRoutes, visitRoutes } from './visit/routes.ts';
@@ -164,6 +165,7 @@ export function createApp({
     app.route('/api/schedule', scheduleRoutes(api.database, api.auth));
     app.route('/api/appointments', appointmentRoutes(api.database, api.auth));
     app.route('/api/queue', queueRoutes(api.database, api.auth));
+    app.route('/api/tv', screenRoutes(api.database));
     app.route('/api/audit', auditRoutes(api.database, api.auth));
     if (publicPages) {
       const phones = createPhoneProof({ database: api.database, sms: publicPages.sms, logger });

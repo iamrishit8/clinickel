@@ -35,7 +35,41 @@ export async function walkIn(
   await row.getByRole('button', { name: 'Vitals done' }).click();
   await expect(row).toContainText('Ready for the doctor');
   await look(page, info, 'queue-real');
+  await waitingRoom(page, info, look, { name, doctor });
   await row.getByRole('button', { name: 'Left', exact: true }).click();
   await page.getByText(/^Seen or left/).click();
   await expect(row).toContainText('Left');
+}
+
+/**
+ * Set up from the desk in a window of its own, on the real hub: it shows the token just sent to
+ * vitals by a short name, and stops once turned off.
+ */
+async function waitingRoom(
+  page: Page,
+  info: TestInfo,
+  look: Look,
+  { name, doctor }: { name: string; doctor: string },
+) {
+  await page.getByRole('button', { name: 'Waiting-room screen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Waiting-room screen' });
+  await dialog.getByLabel('Write and speak in').selectOption('en');
+  await look(page, info, 'screen-setup');
+  const opened = page.waitForEvent('popup');
+  await dialog.getByRole('button', { name: 'Open in a new window' }).click();
+  const tv = await opened;
+  const card = tv.getByRole('region', { name: doctor });
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText(name);
+  await expect(card).toContainText(name.split(' ')[0] ?? name);
+  await look(tv, info, 'tv-real');
+
+  await dialog
+    .getByRole('button', { name: /^Turn off the screen/ })
+    .last()
+    .click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
+  await expect(tv.getByRole('status')).toContainText('turned off', { timeout: 15_000 });
+  await tv.close();
+  await dialog.getByRole('button', { name: 'Close' }).click();
 }

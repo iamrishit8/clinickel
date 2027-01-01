@@ -5,6 +5,7 @@ import { Connect } from './connect/Connect.tsx';
 import { DoorPoster } from './queue/DoorPoster.tsx';
 import { AppShell } from './shell/AppShell.tsx';
 import { useHash } from './shell/routes.ts';
+import { TvScreen } from './tv/TvScreen.tsx';
 
 // Its own file, so a clinic's screens do not carry it. The service worker still keeps it.
 const Gallery = lazy(() => import('./gallery/Gallery.tsx'));
@@ -25,6 +26,8 @@ export function App() {
   const hash = useHash();
   // Over plain HTTP from another device the hub serves nothing but this screen's needs.
   if (hash === '#/connect' || !window.isSecureContext) return <Connect />;
+  // A waiting-room screen is nobody's session: it is not signed in, and nobody is asked to.
+  if (hash === '#/tv') return <TvScreen />;
   return hash === '#/gallery' ? (
     <Suspense>
       <Gallery />

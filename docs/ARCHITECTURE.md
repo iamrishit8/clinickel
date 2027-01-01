@@ -102,6 +102,10 @@ Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/a
 - The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen; the age rule is applied when the hub gives the token. The queue stays on screen, marked as earlier with its last order and no waits, and moves and priority changes are not saved. A request sent after its day is refused.
 
+## Waiting-room screen
+
+`#/tv` (`apps/web/src/tv`) is outside sign-in: it holds a screen secret in local storage and asks `POST /api/tv/board` every 3 seconds (`server/src/queue/screens.ts`). The server builds the board from today's queue: short names (`core/queue/screen-name.ts`), the order of calling, waits, and the calls (a token with the doctor or at vitals, identified by when it was sent, so calling again is a new call). The screen speaks new ones with the browser's voices in its own language, not the device's. `waiting_screens` is tenant-protected, never deleted from, and not synced (D068).
+
 ## Public pages
 
 `apps/server/src/visit` serves `/api/public` (cloud; a hub only with demo data) and `/api/site`; rules are in `core/visit`, the pages in `apps/web/src/visit` (`visit.html`), the door poster and token codes in `apps/web/src/queue` (D067).

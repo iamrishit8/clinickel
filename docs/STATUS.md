@@ -53,7 +53,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
 - [x] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
 - [x] 4.6 Public booking page and QR at the door, live token page on the patient's phone
-- [ ] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
+- [x] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
 - [ ] 4.8 Doctor-running-late alerts, sent to affected patients
 - [ ] 4.9 Reception day view, printed tokens
 - [ ] 4.R Phase 4 review and exit test
@@ -207,6 +207,7 @@ None.
 
 ## Handoff notes
 
+- **4.7:** The waiting-room screen is in (D068; ARCHITECTURE "Waiting-room screen"; RUNBOOK). Migration 0031: hub and cloud update together. `pnpm check` passes. The full browser run had 5 failures: 4 were the new sign-out test's own stand-in, and 1 the iPhone patients test at registration (`patients.spec.ts:113`, before anything of this package). After the fix the queue, TV and patients specs passed; the full run was not repeated, and CI has not run it. No real TV, voice or second display has been tried; voices and most answers are stand-ins. 4.9: the queue screen's links row now also holds this button. 4.R: listen on real hardware and run a screen through the 80-patient day. Hindi words need native review.
 - **4.6:** Public booking and token pages are in (D067; ARCHITECTURE "Public pages"). Migration 0030 (consent `online`): hub and cloud update together. Owner: Queue has the door's code to print; each open token has the patient's code. `pnpm check` passes; browser tests were run on macOS only, not by CI. No real phone, scanner or hosted cloud has been used, and the token stages in the browser tests are given answers. 4.7: the TV needs its own read; do not reuse the public one, which names no patient. 4.8: online patients have a number on file but nothing is sent to them. 4.9: print the token's code on the slip (`publicAddress`, `visitHref`). 8.x: send the link after booking. Hindi words need native review.
 - **4.4:** Priority is in (D065; ARCHITECTURE "Walk-in tokens and the queue"). 4.5, 4.6, 4.7: count patients ahead by `turn`, not token number, and allow for it changing; do not show `priorityReason` on the TV or patient pages. 4.9: show priority in the day view. 4.R: the 80-patient day should include priorities. Migration 0029: hub and cloud must both update. Hindi words need native review. Seen once: the WebKit patients spec timed out on a page reload (`e2e/offline.ts:45`) in the full browser run, and passed alone.
 - **4.2:** Appointments are in (D062; ARCHITECTURE "Appointments"). Migrations 0025-0026: hub and cloud update together. 4.3: check-in should start from `appointments` (no "attended" status yet). 4.6: `channel: 'online'` and the online quota are counted by `openSlots`, but nothing books online. The iPhone patients browser test, now longer, failed twice (at different offline assertions) in part runs with all four profiles in parallel, and passed four times out of four alone; cause not confirmed. Hindi words need native review.

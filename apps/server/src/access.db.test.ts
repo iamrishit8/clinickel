@@ -29,6 +29,7 @@ import * as appointments from './appointments/commands.ts';
 import * as appointmentQueries from './appointments/queries.ts';
 import * as queue from './queue/commands.ts';
 import * as queueQueries from './queue/queries.ts';
+import * as screens from './queue/screens.ts';
 import * as schedule from './schedule/commands.ts';
 import * as visit from './visit/commands.ts';
 import * as visitQueries from './visit/queries.ts';
@@ -66,6 +67,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/queue/check-in': desk,
   'POST /api/queue/move': desk,
   'POST /api/queue/priority': desk,
+  'POST /api/queue/screens': desk,
+  'POST /api/queue/add-screen': desk,
+  'POST /api/queue/remove-screen': desk,
   'GET /api/site': desk,
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
@@ -191,6 +195,8 @@ describe('routes', () => {
       // Sign-in has no permission to hold yet, and the message inbox is for development.
       .filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/'))
       .filter(({ path }) => !path.startsWith('/api/auth/') && !path.startsWith('/api/dev/'))
+      // A waiting-room screen proves itself with its own secret: `queue/screens.db.test.ts`.
+      .filter(({ path }) => !path.startsWith('/api/tv/'))
       // The public pages have no session: `visit/visit.db.test.ts` covers them.
       .filter(({ path }) => !path.startsWith('/api/public/'))
       .map(({ method, path }) => `${method} ${path}`);
@@ -205,6 +211,7 @@ describe('routes', () => {
       readDay: appointmentQueries.readDay,
       readToMove: appointmentQueries.readToMove,
       readQueue: queueQueries.readQueue,
+      readScreens: screens.readScreens,
       readPatientAppointments: appointmentQueries.readPatientAppointments,
       findPatients: patientQueries.findPatients,
       findExisting: patientQueries.findExisting,
@@ -227,6 +234,8 @@ describe('routes', () => {
       checkIn: queue.checkIn,
       moveToken: queue.moveToken,
       prioritise: queue.prioritise,
+      addScreen: screens.addScreen,
+      removeScreen: screens.removeScreen,
       ...consentCommands,
       ...visit,
       addHub: hubs.addHub,
@@ -315,6 +324,7 @@ describe('another clinic', () => {
     holidayId: '',
     appointmentId: '',
     entryId: '',
+    screenId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -361,6 +371,14 @@ describe('another clinic', () => {
         date: todayInIndia(new Date()),
       })
     ).result.entryId;
+    theirs.screenId = (
+      await body<{ result: { screenId: string } }>(owner, 'POST /api/queue/add-screen', {
+        branchId: theirs.branchId,
+        languages: 'hi-en',
+        showNames: true,
+        secretHash: 'b'.repeat(64),
+      })
+    ).result.screenId;
     theirs.hubId = (
       await body<{ result: { hubId: string } }>(owner, 'POST /api/hubs/add', {
         name: 'Front desk computer',
@@ -444,6 +462,7 @@ describe('another clinic', () => {
       ['POST /api/appointments/patient', { patientId }],
       ['GET /api/appointments/to-move'],
       ['POST /api/queue/day', { branchId: theirs.branchId }],
+      ['POST /api/queue/screens', { branchId: theirs.branchId }],
       ['POST /api/patients/search', { search: 'Contractor' }],
       ['POST /api/patients/search', { search: '5550002400' }],
       ['POST /api/patients/existing', person],
@@ -458,7 +477,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|\/book|\/move|\/mark/.test(
+        !/set-|add-|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -479,7 +498,7 @@ describe('another clinic', () => {
 
   it('can change nothing in this one', async () => {
     const { patientId, otherPatientId, branchId, staffId, deviceId, hubId, holidayId } = theirs;
-    const { appointmentId, entryId } = theirs;
+    const { appointmentId, entryId, screenId } = theirs;
     const seen = { appointmentId, seen: booked };
     const person = {
       fullName: 'Changed',
@@ -541,6 +560,11 @@ describe('another clinic', () => {
       ],
       ['POST /api/queue/move', { entryId, from: 'waiting', to: 'left' }],
       ['POST /api/queue/priority', { entryId, from: 'none', to: 'emergency', reason: 'Fainted' }],
+      [
+        'POST /api/queue/add-screen',
+        { branchId, languages: 'en', showNames: true, secretHash: 'a'.repeat(64) },
+      ],
+      ['POST /api/queue/remove-screen', { screenId }],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],

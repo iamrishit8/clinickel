@@ -250,3 +250,46 @@ test('a copy in the cloud is only read where a hub gives the tokens', async ({ p
   await expect(page.getByRole('region', { name: 'Give a token' })).toBeHidden();
   await expect(row(page, 'Token 1 Asha Patil').getByRole('button')).toHaveCount(0);
 });
+
+test('a device made the waiting-room screen is signed out and shows it', async ({ page }) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  const ended: unknown[] = [];
+  await page.route('**/api/auth/end', (route) => {
+    ended.push(route.request().postDataJSON());
+    // From here the hub knows of nobody signed in on this device.
+    void page.route('**/api/auth/session', (next) =>
+      next.fulfill({ json: { identity: null, people: [] } }),
+    );
+    return route.fulfill({ json: { status: 'ended' } });
+  });
+  await page.route('**/api/queue/screens', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/queue/add-screen', (route) => {
+    state.writes.push({ path: 'add-screen', body: route.request().postDataJSON() as never });
+    return route.fulfill({ json: { result: { screenId: 's', clinicId: 'c' } } });
+  });
+  await page.route('**/api/tv/board', (route) =>
+    route.fulfill({
+      json: {
+        clinicName: 'Clinic',
+        branchName: 'K',
+        date: today,
+        now: new Date().toISOString(),
+        languages: 'en',
+        doctors: [],
+        calls: [],
+      },
+    }),
+  );
+  await page.goto('/#/queue');
+  await page.getByRole('button', { name: 'Waiting-room screen' }).click();
+  await page.getByRole('button', { name: 'This device is the screen' }).click();
+
+  await expect(page.getByText('No one is waiting.')).toBeVisible();
+  await expect.poll(() => ended).toEqual([{ forget: true }]);
+  // The secret stays on the device: the hub is given only its hash.
+  const kept = await page.evaluate(() => localStorage.getItem('clinickel.screen') ?? '');
+  const { secret } = JSON.parse(kept) as { secret: string };
+  expect(JSON.stringify(state.writes)).not.toContain(secret);
+  expect(await page.evaluate(() => localStorage.getItem('clinickel.identity'))).toBeNull();
+});
