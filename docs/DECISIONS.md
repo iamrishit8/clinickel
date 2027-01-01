@@ -322,3 +322,12 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Choice:** PLAN 2.4 asks for the hub database to be encrypted at rest. The operating system does it (FileVault, BitLocker, LUKS), turned on at setup as RUNBOOK says. Backups are encrypted by Clinickel (D057).
 - **Why:** the embedded Postgres has no encryption of its own, and a key that lets the hub start unattended would sit on the same disk as the data.
 - **Limit:** nothing checks that it is on, and it protects a computer that is switched off, not one that is running. 15.1 to revisit: report it in hub health.
+
+## D061 A doctor's week is one record; quotas are counts, not particular slots (2027-01-01)
+
+- **One row per doctor and branch** holds the week. It is saved, synced and conflict-resolved as a whole, so two sides cannot leave overlapping sessions that need repair. Rejected: a row per session (needs the repair opening hours have).
+- **Slots are worked out, never stored.** A booking is to keep its date, time, doctor and branch, not a session's ID, so that changing a week does not orphan it.
+- **Walk-in places** are a number held back from booking ahead; **online** is the most patients may book themselves; the desk may book any place not held. Rejected: marking particular slots (more to set up, and wasted when the wrong kind of patient comes).
+- **Holidays** are date ranges. Changing one day's hours, or working on a holiday, is not offered yet.
+- **Who:** the owner sets weeks; the owner and reception add and cancel holidays; all staff see them.
+- **Limits:** sessions are not held to the branch's opening hours. Hub and cloud saving the same doctor at two branches apart could overlap them until either is saved again.

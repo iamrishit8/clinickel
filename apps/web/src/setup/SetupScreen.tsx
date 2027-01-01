@@ -2,6 +2,7 @@ import { SETUP_STEPS, setupProgress, type SetupStep } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, Tabs } from '@clinickel/ui';
 import { useState } from 'react';
+import { ScheduleStep } from '../schedule/ScheduleStep.tsx';
 import { ClinicData } from './ClinicData.tsx';
 import { ClinicStep } from './ClinicStep.tsx';
 import { FeesStep } from './FeesStep.tsx';
@@ -31,6 +32,7 @@ function Wizard({
     hours: <HoursStep clinic={clinic} refresh={refresh} />,
     doctors: <StaffList clinic={clinic} staffId={staffId} refresh={refresh} doctorsOnly />,
     fees: <FeesStep clinic={clinic} refresh={refresh} />,
+    schedule: <ScheduleStep clinic={clinic} refresh={refresh} />,
     letterhead: <LetterheadStep clinic={clinic} refresh={refresh} />,
   };
   return (

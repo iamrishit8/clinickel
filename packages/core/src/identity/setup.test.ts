@@ -53,9 +53,10 @@ describe('setup progress', () => {
       branches,
       hours: [{ branchId: 'a' }],
       doctors: [
-        { active: true, profile: {} },
-        { active: false, profile: null },
+        { staffId: 'x', active: true, profile: {} },
+        { staffId: 'y', active: false, profile: null },
       ],
+      schedules: [{ staffId: 'x', sessions: [{}] }],
       letterhead: null,
     });
     expect(progress).toEqual({
@@ -63,12 +64,19 @@ describe('setup progress', () => {
       hours: true,
       doctors: true,
       fees: true,
+      schedule: true,
       letterhead: false,
     });
   });
 
   it('does not call an empty list done', () => {
-    const progress = setupProgress({ branches, hours: [], doctors: [], letterhead: {} });
-    expect(progress).toMatchObject({ hours: false, doctors: false, fees: false });
+    const progress = setupProgress({
+      branches,
+      hours: [],
+      doctors: [],
+      schedules: [],
+      letterhead: {},
+    });
+    expect(progress).toMatchObject({ hours: false, doctors: false, fees: false, schedule: false });
   });
 });

@@ -11,6 +11,42 @@ export const setOpeningHoursInput = z.strictObject({
     .max(28),
 });
 
+const count = z.int().min(0).max(200);
+
+export const setDoctorScheduleInput = z.strictObject({
+  staffId: z.uuid(),
+  branchId: z.uuid(),
+  /** The doctor's whole week at this branch. */
+  sessions: z
+    .array(
+      z.strictObject({
+        day: z.int().min(1).max(7),
+        starts: time,
+        ends: time,
+        slotMinutes: z.int().min(5).max(120),
+        walkInQuota: count,
+        onlineQuota: count,
+      }),
+    )
+    .max(28),
+});
+
+const date = z.iso.date('Enter a date.');
+
+export const addHolidayInput = z.strictObject({
+  /** `null` for every branch. */
+  branchId: z.uuid().nullable(),
+  /** `null` for every doctor. */
+  staffId: z.uuid().nullable(),
+  from: date,
+  to: date,
+  reason: z.string().trim().min(1, 'Give a reason.').max(100),
+});
+
+export const cancelHolidayInput = z.strictObject({ holidayId: z.uuid() });
+
+export type SessionInput = z.output<typeof setDoctorScheduleInput>['sessions'][number];
+
 const optionalText = (max: number) =>
   z
     .string()
@@ -65,6 +101,8 @@ export interface ClinicSetup {
     active: boolean;
     profile: DoctorProfile | null;
   }[];
+  /** One for each doctor and branch that has been saved. */
+  schedules: { staffId: string; branchId: string; sessions: SessionInput[] }[];
   /** `null` until it is first saved. */
   letterhead: LetterheadDetails | null;
 }

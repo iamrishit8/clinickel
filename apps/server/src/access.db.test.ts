@@ -22,6 +22,7 @@ import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
+import * as schedule from './schedule/commands.ts';
 import * as hubHealth from './sync/health.ts';
 import * as hubs from './sync/hubs.ts';
 import { createLogger } from './logger.ts';
@@ -41,6 +42,10 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'GET /api/identity/staff': ownerOnly,
   'GET /api/identity/devices': ownerOnly,
   'GET /api/identity/setup': anyStaff,
+  'GET /api/schedule/holidays': anyStaff,
+  'POST /api/schedule/set-doctor-schedule': ownerOnly,
+  'POST /api/schedule/add-holiday': ['owner', 'receptionist'],
+  'POST /api/schedule/cancel-holiday': ['owner', 'receptionist'],
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
   'POST /api/identity/set-letterhead': ownerOnly,
@@ -173,6 +178,7 @@ describe('routes', () => {
     const reads = {
       ...queries,
       readSetup: setup.readSetup,
+      readHolidays: schedule.readHolidays,
       findPatients: patientQueries.findPatients,
       findExisting: patientQueries.findExisting,
       readPatient: patientQueries.readPatient,
@@ -186,6 +192,9 @@ describe('routes', () => {
       setOpeningHours: setup.setOpeningHours,
       setDoctorProfile: setup.setDoctorProfile,
       setLetterhead: setup.setLetterhead,
+      setDoctorSchedule: schedule.setDoctorSchedule,
+      addHoliday: schedule.addHoliday,
+      cancelHoliday: schedule.cancelHoliday,
       ...consentCommands,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -270,6 +279,7 @@ describe('another clinic', () => {
     staffId: '',
     deviceId: '',
     hubId: '',
+    holidayId: '',
   };
   const secrets: string[] = [];
   let outsider: Person;
@@ -311,12 +321,22 @@ describe('another clinic', () => {
       })
     ).result.hubId;
     theirs.staffId = as('doctor').identity.staffId;
+    theirs.holidayId = (
+      await body<{ result: { id: string } }>(owner, 'POST /api/schedule/add-holiday', {
+        staffId: null,
+        branchId: null,
+        from: '2099-01-01',
+        to: '2099-01-01',
+        reason: 'Zubin family function',
+      })
+    ).result.id;
     theirs.deviceId = as('doctor').identity.deviceId;
     secrets.push(
       clinic.name,
       patient.fullName,
       'Front desk computer',
       'Perizad',
+      'Zubin family function',
       '5550002400',
       ...Object.values(theirs),
     );
@@ -355,6 +375,7 @@ describe('another clinic', () => {
       ['GET /api/identity/staff'],
       ['GET /api/identity/devices'],
       ['GET /api/identity/setup'],
+      ['GET /api/schedule/holidays'],
       ['POST /api/patients/search', { search: 'Contractor' }],
       ['POST /api/patients/search', { search: '5550002400' }],
       ['POST /api/patients/existing', person],
@@ -368,7 +389,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed/.test(
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel-/.test(
           route,
         ),
     );
@@ -388,7 +409,7 @@ describe('another clinic', () => {
   });
 
   it('can change nothing in this one', async () => {
-    const { patientId, otherPatientId, branchId, staffId, deviceId, hubId } = theirs;
+    const { patientId, otherPatientId, branchId, staffId, deviceId, hubId, holidayId } = theirs;
     const person = {
       fullName: 'Changed',
       phone: '+915550002499',
@@ -430,6 +451,12 @@ describe('another clinic', () => {
         { ...membership('doctor', ['doctor']), staffId, branches: 'all', active: false },
       ],
       ['POST /api/identity/revoke-device', { deviceId }],
+      ['POST /api/schedule/set-doctor-schedule', { staffId, branchId, sessions: [] }],
+      [
+        'POST /api/schedule/add-holiday',
+        { staffId, branchId: null, from: '2099-02-01', to: '2099-02-01', reason: 'Changed' },
+      ],
+      ['POST /api/schedule/cancel-holiday', { holidayId }],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],

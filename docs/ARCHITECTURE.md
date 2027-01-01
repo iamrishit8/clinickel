@@ -68,6 +68,15 @@ The owner's Settings screen walks through clinic and branches, opening hours, do
 - `GET /api/identity/setup` is for all staff and holds no phone numbers.
 - **Offline:** read from and written to the hub, so it works with no internet. A device that cannot reach the hub saves nothing and says so, keeping what was typed; the same save sent again is made once. Nothing is kept on the device. Between hub and cloud, the later save of a profile or the letterhead wins as a whole; hours follow the rules below.
 
+## Doctors' schedules
+
+Rules are in `core/scheduling`, commands in `apps/server/src/schedule` (`/api/schedule`), screens in `apps/web/src/schedule`: the owner sets weeks in Settings, and Appointments shows a date's slots and the holidays (D061).
+
+- `doctor_schedules`: one row per doctor and branch holding the whole week as sessions (day, start, end, minutes per patient, walk-in places, online limit). Read with the rest of the clinic's setup. A week at a closed branch, or one its doctor has left, is kept but not in force (`schedulesInForce`).
+- `holidays`: first to last day, for the whole clinic, a branch, a doctor, or both. Cancelled, never removed.
+- `doctorDay` gives a date's slots and `placesLeft` applies the quotas. **Bookings (4.2, 4.6) must use both on the server**, with the clinic row locked.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub saves nothing and keeps what was typed; a resent save is made once. The day view already loaded stays, marked as earlier; nothing is kept on the device. Between hub and cloud a week wins as a whole by the later save, and holidays are merged record by record.
+
 ## Roles and permissions
 
 A `Permission` is one action and the roles that may do it; `execute` and `query` refuse anyone else. Sets live in `core/<module>/permissions.ts` and are gathered in `core/access-matrix.ts` (the matrix is in SECURITY.md, D043). A new set goes into `ALL_PERMISSIONS`, a new route into `apps/server/src/access.db.test.ts`. The app uses `sectionsFor` and `usableRoles` only to choose what to show.
@@ -111,7 +120,7 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
-- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads. The audit log too, as below.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
 - **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.

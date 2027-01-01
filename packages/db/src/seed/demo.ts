@@ -3,6 +3,7 @@ import {
   branches,
   clinics,
   doctorProfiles,
+  doctorSchedules,
   letterheads,
   openingPeriods,
   patients,
@@ -101,8 +102,37 @@ const demoSetup: Seed = {
   },
 };
 
-/** Later phases append their own seeds here (schedules, medicines, bills). */
-export const DEMO_SEEDS: readonly Seed[] = [clinic, staff, demoPatients, demoSetup];
+/** Each demo doctor's week, within the branch's opening hours. */
+const demoSchedules: Seed = {
+  name: 'demo-schedules',
+  async run(tx, { clinicId, id }) {
+    const sessions = [1, 2, 3, 4, 5, 6].flatMap((day) =>
+      [
+        ['10:00', '13:00'],
+        ['17:30', '20:00'],
+      ].map(([starts = '', ends = '']) => ({
+        day,
+        starts,
+        ends,
+        slotMinutes: 10,
+        walkInQuota: 6,
+        onlineQuota: 5,
+      })),
+    );
+    await tx
+      .insert(doctorSchedules)
+      .values(
+        DEMO_STAFF.flatMap(([, role], index) =>
+          role === 'owner' || role === 'doctor'
+            ? [{ clinicId, membershipId: id(`staff:${index}`), branchId: id('branch:1'), sessions }]
+            : [],
+        ),
+      );
+  },
+};
+
+/** Later phases append their own seeds here (medicines, bills). */
+export const DEMO_SEEDS: readonly Seed[] = [clinic, staff, demoPatients, demoSetup, demoSchedules];
 
 export function seedDemoClinic(database: Database): Promise<string[]> {
   return runSeeds(database, DEMO_CLINIC_ID, DEMO_SEEDS);

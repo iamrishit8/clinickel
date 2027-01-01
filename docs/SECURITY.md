@@ -61,6 +61,10 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `hours.set`           | yes   |        |              |            |     |            |        |
 | `doctor.set_profile`  | yes   |        |              |            |     |            |        |
 | `letterhead.set`      | yes   |        |              |            |     |            |        |
+| `schedule.set`        | yes   |        |              |            |     |            |        |
+| `holiday.list`        | yes   | yes    | yes          | yes        | yes | yes        |        |
+| `holiday.add`         | yes   |        | yes          |            |     |            |        |
+| `holiday.cancel`      | yes   |        | yes          |            |     |            |        |
 | `device.list`         | yes   |        |              |            |     |            |        |
 | `device.revoke`       | yes   |        |              |            |     |            |        |
 | `second_factor.reset` | yes   |        |              |            |     |            |        |

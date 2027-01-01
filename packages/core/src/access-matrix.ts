@@ -4,6 +4,7 @@ import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
 import type { Permission } from './permissions.ts';
+import { SCHEDULE_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 
 /**
@@ -17,4 +18,5 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   CLINICAL_PERMISSIONS,
   AUDIT_PERMISSIONS,
   SYNC_PERMISSIONS,
+  SCHEDULE_PERMISSIONS,
 ].flatMap((set) => Object.values(set));

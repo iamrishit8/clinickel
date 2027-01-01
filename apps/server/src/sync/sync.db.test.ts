@@ -8,6 +8,7 @@ import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
+import { addHoliday, cancelHoliday, setDoctorSchedule } from '../schedule/commands.ts';
 import { mergePatients } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { syncOnce, type CloudLink } from './exchange.ts';
@@ -363,6 +364,54 @@ describe('changes made on both sides while apart', () => {
     const found = await hub.asOwner('select opens, closes from opening_periods where day = 3');
     expect(found).toEqual([{ opens: '09:00', closes: '13:00' }]);
     expect(await systemEntries(branchId)).not.toEqual([]);
+  });
+
+  it('carries schedules and holidays, the later week winning as a whole', async () => {
+    const [branch] = await hub.asOwner<{ id: string }>('select id from branches limit 1');
+    const [doctor] = await hub.asOwner<{ id: string }>(
+      `select id from memberships where active and 'doctor' = any(roles) order by id limit 1`,
+    );
+    const where = { branchId: branch?.id ?? '', staffId: doctor?.id ?? '' };
+    const week = (at: TestDatabase, day: number) =>
+      execute(at.database, setDoctorSchedule, {
+        actor: owner,
+        input: {
+          ...where,
+          sessions: [
+            {
+              day,
+              starts: '09:00',
+              ends: '10:00',
+              slotMinutes: 10,
+              walkInQuota: 0,
+              onlineQuota: 0,
+            },
+          ],
+        },
+      });
+    const { id } = (await execute(hub.database, addHoliday, {
+      actor: owner,
+      input: { staffId: null, branchId: null, from: '2099-01-01', to: '2099-01-02', reason: 'Off' },
+    })) as { id: string };
+    await week(hub, 1);
+    await week(cloud, 2);
+    await settle();
+    const days = async (at: TestDatabase) =>
+      at.asOwner<{ day: number }>(
+        `select (s -> 'day')::int as day from doctor_schedules,
+           jsonb_array_elements(sessions) s where membership_id = $1`,
+        [where.staffId],
+      );
+    expect(await days(hub)).toEqual([{ day: 2 }]);
+    expect(await days(cloud)).toEqual([{ day: 2 }]);
+
+    await execute(cloud.database, cancelHoliday, { actor: owner, input: { holidayId: id } });
+    await settle();
+    for (const at of [hub, cloud]) {
+      expect(await at.asOwner('select active from holidays where id = $1', [id])).toEqual([
+        { active: false },
+      ]);
+    }
   });
 
   it('never leaves the clinic without an owner', async () => {

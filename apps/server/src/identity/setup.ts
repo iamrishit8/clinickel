@@ -6,12 +6,19 @@ import {
   type ClinicSetup,
   type DoctorProfile,
 } from '@clinickel/contracts';
-import { AppError, checkOpeningHours, IDENTITY_PERMISSIONS as may } from '@clinickel/core';
+import {
+  AppError,
+  checkOpeningHours,
+  IDENTITY_PERMISSIONS as may,
+  schedulesInForce,
+} from '@clinickel/core';
 import {
   findBranch,
   findLetterhead,
   findMembership,
   listDoctorProfiles,
+  listBranches,
+  listDoctorSchedules,
   listMemberships,
   listOpeningPeriods,
   lockClinic,
@@ -31,7 +38,8 @@ export const readSetup = defineQuery({
     const profiles = new Map(
       (await listDoctorProfiles(tx)).map(({ staffId, ...profile }) => [staffId, profile]),
     );
-    const doctors = (await listMemberships(tx))
+    const members = await listMemberships(tx);
+    const doctors = members
       .filter((member) => member.roles.includes('doctor'))
       .map(({ id, fullName, registrationNumber, active }) => ({
         staffId: id,
@@ -43,6 +51,7 @@ export const readSetup = defineQuery({
     const result: ClinicSetup = {
       hours: await listOpeningPeriods(tx),
       doctors,
+      schedules: schedulesInForce(await listDoctorSchedules(tx), members, await listBranches(tx)),
       letterhead: (await findLetterhead(tx)) ?? null,
     };
     // No patient record is shown.

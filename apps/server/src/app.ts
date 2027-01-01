@@ -19,6 +19,7 @@ import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
+import { scheduleRoutes } from './schedule/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
@@ -150,6 +151,7 @@ export function createApp({
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
+    app.route('/api/schedule', scheduleRoutes(api.database, api.auth));
     app.route('/api/audit', auditRoutes(api.database, api.auth));
   }
   if (smsInbox) app.get('/api/dev/messages', (c) => c.json(smsInbox.sent()));

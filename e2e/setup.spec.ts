@@ -73,6 +73,7 @@ const setup = {
       profile: null,
     },
   ],
+  schedules: [],
   letterhead: null,
 };
 
@@ -102,7 +103,7 @@ test('walks through hours, doctors, fees and letterhead', async ({ page }, info)
   const state = await hub(page);
   await page.goto('/#/settings');
   await expect(
-    page.getByText('Still to do: Hours, Fees, Letterhead.', { exact: true }),
+    page.getByText('Still to do: Hours, Fees, Schedule, Letterhead.', { exact: true }),
   ).toBeVisible();
   await look(page, info, 'clinic');
 
@@ -177,6 +178,10 @@ test('walks through hours, doctors, fees and letterhead', async ({ page }, info)
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
 
+  // The week itself is covered in `schedule.spec.ts`.
+  await page.getByRole('button', { name: 'Next: Schedule' }).click();
+  await expect(page.getByRole('button', { name: 'Save schedule' })).toBeVisible();
+
   await page.getByRole('button', { name: 'Next: Letterhead' }).click();
   await page.getByLabel('Line under the clinic name').fill('Family medicine for all ages');
   await page.getByLabel('Logo').setInputFiles({
@@ -216,7 +221,7 @@ test.describe('on a device set to Hindi', () => {
   test('the steps are in Hindi and fit a phone', async ({ page }, info) => {
     await hub(page);
     await page.goto('/#/settings');
-    for (const step of ['क्लिनिक', 'समय', 'डॉक्टर', 'फ़ीस', 'लेटरहेड']) {
+    for (const step of ['क्लिनिक', 'समय', 'डॉक्टर', 'फ़ीस', 'कार्यक्रम', 'लेटरहेड']) {
       await page.getByRole('tab', { name: step }).click();
       await expect(page.getByRole('tab', { name: step })).toHaveAttribute('aria-selected', 'true');
     }

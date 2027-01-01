@@ -47,7 +47,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 4: Front desk
 
-- [ ] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
+- [x] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
 - [ ] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
 - [ ] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
 - [ ] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
@@ -208,6 +208,10 @@ None.
 ## Handoff notes
 
 Newest first, a few lines per package.
+
+- **4.1:** Doctor schedules, slots, holidays and quotas are in (D061; ARCHITECTURE "Doctors' schedules"). Owner: Settings, Schedule. Appointments shows a date's slots and the holidays. Migrations 0023-0024: hub and cloud update together. The browser tests use given answers; the screens were not run against a real hub. Hindi words need native review.
+  - 4.2: book by date, time, doctor and branch; use `doctorDay` and `placesLeft` on the server under the clinic lock. Nothing yet stops a week or a holiday changing under booked appointments: show those affected. Two sides can fill the same slot while apart.
+  - 4.3: walk-in quota only limits booking ahead; decide whether tokens are limited. 4.6: public page needs its own read of slots, and must enforce the online limit.
 
 - **3.R:** Exit test, run 2027-01-01:
   - With internet cut, three devices share patient changes; on reconnection the hub and cloud match exactly: **pass, simulated.** `server/src/faults/offline-clinic.db.test.ts`: three people signed in separately register, rename and find patients through the hub's routes while its line to the cloud fails and the cloud takes changes of its own; afterwards every synced table and the audit log are equal on both. It is one process with in-memory databases, and the three devices are three cookie jars.
