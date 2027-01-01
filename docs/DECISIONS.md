@@ -430,3 +430,12 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Free text:** the medicine catalogue is 5.3, so names are typed. 5.6 must treat a typed name it cannot match as "Not checked".
 - **Place:** the top of the patient's page, which the queue's names already open. The Consultations screen waits for visit notes (5.2).
 - **Offline:** nothing clinical is stored on devices. The hub is on the clinic's network, so internet loss changes nothing; with the hub out of reach the screen says "Not checked". Rejected: caching summaries on devices, which puts allergy and medicine lists on phones and can show a stale list as current.
+
+## D073 Visit notes save as typed, and wait on the device until the hub has them (2027-01-01)
+
+- **Shape:** one row a section, keyed by patient, doctor and date. Two servers writing apart meet section by section without new merge machinery. One note for each doctor and date: a second visit the same day continues it. Not tied to a token, as a doctor may write about someone who never took one.
+- **Whose:** doctors read every note of the patient and write only their own.
+- **Draft, not signed:** editable on its date and the next (for one finished or sent late), read only after. Signing and versions are 5.7. Every save is in the audit log with the text before and after.
+- **No lost updates:** a save carries what was seen, as patient edits do (D053). A clash is refused whole and the doctor picks; sections they never touched keep the saved text.
+- **On the device:** unsent text is stored in IndexedDB, unencrypted, and removed when the hub has it. This narrows D072's "nothing clinical on devices" to nothing the hub already holds. Rejected: memory only, which loses a consultation's typing to a reload or a flat battery while the hub is away.
+- **Own queue:** not outbox entries, because a note changes while it waits. A request that may have arrived is repeated unchanged under its key before anything newer is sent.

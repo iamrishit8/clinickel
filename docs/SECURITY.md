@@ -105,6 +105,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
 - The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
+- Visit notes (D073) use the same permissions; readings and each save are logged against the patient, and the table refuses delete. A note typed on a device stays there until the hub has it.
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.
@@ -118,7 +119,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 
 ## Data kept on devices
 
-- IndexedDB holds recently shown patients (200 at most, 72 hours) and entries not yet sent. Neither is encrypted: clinic devices need a screen lock.
+- IndexedDB holds recently shown patients (200 at most, 72 hours), entries not yet sent, and visit notes not yet saved on the hub (kept through sign-out, sent only as their writer, removed once saved). None is encrypted: clinic devices need a screen lock.
 - Kept records are removed on sign-out, on a change of person or role, on a refusal, and when the hub says the session has ended. A device that cannot reach the hub does not learn it was signed out, so it keeps them until they expire.
 - Entries not yet sent survive sign-out and remote sign-out, including a lost device's. Only their maker can see or send them in the app.
 - The service worker still stores no API answer.

@@ -9,6 +9,7 @@ import {
   NOTICE_VERSION,
   STAFF_ROLES,
   type StaffRole,
+  emptyNote,
   todayInIndia,
   weekdayOf,
 } from '@clinickel/core';
@@ -97,6 +98,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/summary': ['doctor'],
   'POST /api/clinical/add': ['doctor'],
   'POST /api/clinical/end': ['doctor'],
+  'POST /api/clinical/notes': ['doctor'],
+  'POST /api/clinical/save-note': ['doctor'],
   'POST /api/consent/overview': lookUp,
   'POST /api/consent/record': desk,
   'POST /api/consent/withdraw': desk,
@@ -481,6 +484,7 @@ describe('another clinic', () => {
       ['POST /api/patients/existing', person],
       ['POST /api/patients/profile', { patientId }],
       ['POST /api/clinical/summary', { patientId }],
+      ['POST /api/clinical/notes', { patientId }],
       ['POST /api/consent/overview', { patientId }],
       [`GET /api/audit/entries?entityId=${patientId}`],
       ['GET /api/audit/entries'],
@@ -491,7 +495,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|save-note|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -500,7 +504,7 @@ describe('another clinic', () => {
     for (const [route, input] of reads) {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
-      const missing = /profile|overview|summary|appointments\/patient/.test(route);
+      const missing = /profile|overview|summary|notes|appointments\/patient/.test(route);
       expect(response.status, route).toBe(missing ? 404 : 200);
       // What was asked about may be echoed in the log of the asking, so look for the rest.
       const text = await response.text();
@@ -595,6 +599,10 @@ describe('another clinic', () => {
       ['POST /api/consent/withdraw', decision],
       ['POST /api/clinical/add', { patientId, kind: 'allergy', name: 'Penicillin' }],
       ['POST /api/clinical/end', { entryId: patientId, reason: 'mistake' }],
+      [
+        'POST /api/clinical/save-note',
+        { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },
+      ],
       ['POST /api/hubs/revoke', { hubId }],
     ];
     for (const [route, input] of writes) {

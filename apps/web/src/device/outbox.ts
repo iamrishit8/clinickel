@@ -4,8 +4,9 @@ import { newId } from '@clinickel/core';
 import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { post } from '../auth/api.ts';
-import { mine, sendWaiting } from './send.ts';
-import { device, type Entry, type NewEntry } from './store.ts';
+import { sendNote as sendDraft } from './notes.ts';
+import { mine, sendWaiting, type Send } from './send.ts';
+import { device, type Entry, type NewEntry, type NoteDraft } from './store.ts';
 
 const TRY_EVERY_MS = 10_000;
 
@@ -18,6 +19,11 @@ export interface Outbox {
   entries: Entry[];
   /** Waiting entries of other people who used this device, which only they can send. */
   others: Entry[];
+  /** The signed-in person's visit notes that the hub does not have yet. */
+  notes: NoteDraft[];
+  otherNotes: NoteDraft[];
+  /** Sends one note now. */
+  sendNote(id: string): void;
   /** Grows each time entries reach the hub, so screens can read again. */
   sent: number;
   /** Keeps an entry to send. False when this browser cannot keep anything. */
@@ -34,12 +40,28 @@ export function useOutbox() {
   return outbox;
 }
 
+const sendNow: Send = (path, body, key, staffId) => post(path, body, key, staffId);
+
 // One round at a time: a second start would send the same entries again.
 let round: Promise<number> | undefined;
 
 export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
   const [all, setAll] = useState<Entry[]>([]);
   const [sent, setSent] = useState(0);
+  const [drafts, setDrafts] = useState<NoteDraft[]>([]);
+
+  useEffect(() => {
+    const watched = liveQuery(() => device.db.notes.toArray()).subscribe({
+      next: setDrafts,
+      error: () => setDrafts([]),
+    });
+    return () => watched.unsubscribe();
+  }, []);
+
+  const sendNote = useCallback(
+    (id: string) => void sendDraft(device, owner, id, sendNow, newId).catch(() => undefined),
+    [owner],
+  );
 
   useEffect(() => {
     const watched = liveQuery(() => device.entries()).subscribe({
@@ -51,12 +73,7 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
 
   const send = useCallback(() => {
     if (round) return;
-    round = sendWaiting(
-      device,
-      owner,
-      (path, body, key, staffId) => post(path, body, key, staffId),
-      newId,
-    );
+    round = sendWaiting(device, owner, sendNow, newId);
     void round
       .then((count) => count > 0 && setSent((total) => total + count))
       .catch(() => undefined)
@@ -91,10 +108,13 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
       owner,
       entries: all.filter(mine(owner)),
       others: all.filter((entry) => !mine(owner)(entry)),
+      notes: drafts.filter(mine(owner)),
+      otherNotes: drafts.filter((draft) => !mine(owner)(draft)),
+      sendNote,
       sent,
       add,
       send,
     }),
-    [owner, all, sent, add, send],
+    [owner, all, drafts, sendNote, sent, add, send],
   );
 }

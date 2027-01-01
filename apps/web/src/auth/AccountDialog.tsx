@@ -125,7 +125,8 @@ function OwnerLock({ identity, controls }: PartProps) {
 /** Said before someone leaves a device that still holds their entries. */
 function Unsent() {
   const { t } = useI18n();
-  const count = useOutbox().entries.length;
+  const { entries, notes } = useOutbox();
+  const count = entries.length + notes.length;
   return count > 0 ? <p className="text-warning">{t.device.signOutNote(count)}</p> : null;
 }
 

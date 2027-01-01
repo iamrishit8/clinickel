@@ -43,6 +43,7 @@ import {
   syncHeld,
   syncHubs,
   syncState,
+  visitNotes,
 } from './schema/index.ts';
 
 interface SyncedTable {
@@ -87,6 +88,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: appointments, key: ['id'] },
   { table: queueEntries, key: ['id'] },
   { table: clinicalEntries, key: ['id'], appendOnly: true },
+  { table: visitNotes, key: ['clinic_id', 'patient_id', 'membership_id', 'date', 'section'] },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

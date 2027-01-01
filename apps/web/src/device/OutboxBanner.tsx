@@ -1,6 +1,6 @@
 /** What has not reached the hub yet: said on every screen, and dealt with here. */
 import type { PatientMatch, PatientSummary } from '@clinickel/contracts';
-import { PATIENT_LANGUAGES } from '@clinickel/contracts';
+import { NOTE_SECTIONS, PATIENT_LANGUAGES } from '@clinickel/contracts';
 import { formatDate, formatDateTime } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, Dialog } from '@clinickel/ui';
@@ -10,8 +10,9 @@ import { showPhone } from '../patients/describe.ts';
 import { detailsOf } from '../patients/details.ts';
 import { PatientList } from '../patients/PatientList.tsx';
 import { patientHref } from '../shell/routes.ts';
+import { discardNote, isStuck } from './notes.ts';
 import { useOutbox } from './outbox.ts';
-import { device, isPatientEntry, type Entry, type PatientEntry } from './store.ts';
+import { device, isPatientEntry, type Entry, type NoteDraft, type PatientEntry } from './store.ts';
 
 /** A registration refused as a duplicate: who the hub means, and the way past for someone else. */
 function Matches({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void }) {
@@ -159,18 +160,66 @@ function Item({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void }) {
   );
 }
 
+/** A visit note the hub does not have. All of it is shown, so that nothing need be lost. */
+function NoteItem({ draft, onOpen }: { draft: NoteDraft; onOpen: () => void }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const reason =
+    draft.code === 'conflict'
+      ? words.reasons.noteClash
+      : draft.code === 'validation_failed'
+        ? words.reasons.noteOld
+        : draft.code === 'forbidden'
+          ? words.reasons.forbidden
+          : words.reasons.other;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.visitNote}: <span className="ck-user-text">{draft.patientName}</span>
+      </p>
+      <p className="text-muted">{formatDate(locale, draft.date)}</p>
+      <dl>
+        {NOTE_SECTIONS.filter((section) => draft.text[section]).map((section) => (
+          <div key={section}>
+            <dt className="text-muted">{t.clinical.sections[section]}</dt>
+            <dd className="ck-user-text whitespace-pre-wrap">{draft.text[section]}</dd>
+          </div>
+        ))}
+      </dl>
+      {draft.status === 'refused' && <p className="text-danger">{reason}</p>}
+      <div className="flex flex-col items-start gap-2">
+        <a href={patientHref(draft.patientId)} onClick={onOpen} className="underline">
+          {words.openRecord}
+        </a>
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(draft.patientName)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void discardNote(device, draft.id)}
+        />
+      </div>
+    </li>
+  );
+}
+
 export function OutboxBanner() {
   const { t } = useI18n();
   const words = t.device;
-  const { entries, others, send } = useOutbox();
+  const { entries, others: otherEntries, notes, otherNotes, send } = useOutbox();
   const [open, setOpen] = useState(false);
-  const refused = entries.filter((entry) => entry.status === 'refused').length;
-  const waiting = entries.length - refused;
+  // A note being typed is on its way; only one that is stuck is spoken of.
+  const stuck = notes.filter(isStuck);
+  const held = [...entries, ...stuck];
+  const others = [...otherEntries, ...otherNotes];
+  const refused = held.filter((one) => one.status === 'refused').length;
+  const waiting = held.length - refused;
   const names = [...new Set(others.map((entry) => entry.staffName))].join(', ');
   // The live region is always there, so a screen reader hears entries wait and go.
   return (
     <div role="status">
-      {(entries.length > 0 || others.length > 0 || open) && (
+      {(held.length > 0 || others.length > 0 || open) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1">
           <p className={refused > 0 ? 'text-danger' : 'text-warning'}>
             {[
@@ -186,11 +235,11 @@ export function OutboxBanner() {
             description={words.help}
             open={open}
             onOpenChange={setOpen}
-            {...(entries.length > 0 && {
+            {...(held.length > 0 && {
               trigger: <Button variant="quiet">{words.review}</Button>,
             })}
           >
-            {entries.length === 0 ? (
+            {held.length === 0 ? (
               <p>{words.none}</p>
             ) : (
               <>
@@ -202,6 +251,9 @@ export function OutboxBanner() {
                       <TokenItem key={entry.key} entry={entry} />
                     ),
                   )}
+                  {stuck.map((draft) => (
+                    <NoteItem key={draft.id} draft={draft} onOpen={() => setOpen(false)} />
+                  ))}
                 </ul>
                 {waiting > 0 && <Button onClick={send}>{words.sendNow}</Button>}
               </>

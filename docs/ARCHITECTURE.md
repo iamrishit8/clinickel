@@ -146,8 +146,17 @@ Rules in `core/encounters/summary.ts`, commands in `apps/server/src/encounters` 
 - `clinical_entries` is a ledger of allergies, conditions, medicines and "no known allergies". Taking an entry off adds a row naming it (`ends_id`, `stopped` or `mistake`); `clinicalStanding` works out what stands.
 - Allergies are `listed`, `none_known` or `not_recorded`. A listed allergy outweighs "none known", which lapses once an allergy is added or taken off after it.
 - Entries of merged records show together and part again when separated. A new entry goes on the record in use.
-- The last visit is the latest token marked done. Notes (5.2) and prescriptions (5.4) are not in the summary yet, and the screen says so.
+- The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Prescriptions (5.4) are not in it yet, and the screen says so.
 - **Offline:** read and written on the hub, with no internet. Nothing is kept on the device: a summary already on screen stays, marked as earlier; one not loaded, or the device's copy of a patient, says "Not checked". A save that cannot reach the hub saves nothing and keeps what was typed.
+
+## Visit notes
+
+Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/api/clinical/notes`, `/save-note`), screen `apps/web/src/patients/VisitNote.tsx` under the summary, device side `apps/web/src/device/notes.ts` (D073).
+
+- `visit_notes` holds one row for each section (complaints, examination, diagnosis, plan) of one doctor's note on one patient and date. Each doctor writes their own and reads all.
+- A save sends the note as the doctor had it (`seen`) and as it is now. Only changed sections are written; one changed elsewhere meanwhile refuses the save, and the doctor chooses.
+- A note can be written on its date and the next. Signing and versions are 5.7.
+- **Offline:** every change is written to the device (`notes` in IndexedDB) before it is sent, and removed once the hub has it. With the hub out of reach it waits, survives reloads and sign-out, and goes when its writer is next signed in and connected. Saved text the device never loaded reads "Not loaded".
 
 ## Sign-in
 
@@ -188,6 +197,7 @@ What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules a
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Patient                        | Each field's later change wins (`field_times`, stamped by a trigger). Date of birth and its estimate go together, as do the two merge columns. Both values are in the audit log |
 | Clinical entries               | Every entry from both sides is kept. Both may have added the same name; the doctor takes one off                                                                                |
+| Visit notes                    | A row a section, so sections written apart are all kept; of one section changed on both sides, the later. Both texts are in the audit log                                       |
 | Consent                        | Both decisions are kept; a withdrawal stands unless an agreement was made knowing of it                                                                                         |
 | Merges forming a ring          | The earliest merge in the ring is undone                                                                                                                                        |
 | Opening periods                | Both sides' periods stay; of two that overlap, the one set later                                                                                                                |
@@ -205,13 +215,14 @@ A new clinic-owned table either syncs or says why not. To sync it: add it to `TA
 
 ## Device outbox and recent records
 
-In `apps/web/src/device` (D054). IndexedDB database `clinickel`: `outbox` (entries to send), `records` (patients recently shown), `views` (records shown while the hub was away), `meta` (who the records belong to).
+In `apps/web/src/device` (D054). IndexedDB database `clinickel`: `outbox` (entries to send), `notes` (visit notes the hub does not have yet, D073), `records` (patients recently shown), `views` (records shown while the hub was away), `meta` (who the records belong to).
 
 | With the hub out of reach        | Behaviour                                                                                                                                         |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Register a patient, edit details | Kept, shown as waiting on every screen, sent oldest first when the hub answers. The duplicate check is shown as "Not checked" and runs on the hub |
 | Open or search patients          | The device's copies, marked with their age; only those recently shown                                                                             |
 | Ask for a token                  | Kept and sent after any registration before it; no number is shown until the hub gives one                                                        |
+| Type a visit note                | Kept and sent when the hub answers; a clash with a change made meanwhile is put to the doctor                                                     |
 | Consent, merge, separate         | Not offered; consent reads "Not checked"                                                                                                          |
 | Anything else                    | Not saved, and the banner says so                                                                                                                 |
 

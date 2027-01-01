@@ -21,6 +21,7 @@ import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { allows } from './allows.ts';
 import { useAnswer } from './useAnswer.ts';
+import { NoteLines } from './NoteLines.tsx';
 
 /** The clinic's date on which something was saved. */
 const dayOf = (at: string) => todayInIndia(new Date(at));
@@ -339,7 +340,7 @@ export function ClinicalSummary({
         empty={{ title: words.title }}
         onRetry={refresh}
       >
-        {({ allergies, medicines, conditions, ended, lastVisit, visits }) => (
+        {({ allergies, medicines, conditions, ended, lastVisit, visits, lastNote }) => (
           <div className="flex flex-col gap-3">
             <Allergies
               allergies={allergies}
@@ -380,6 +381,14 @@ export function ClinicalSummary({
                 </p>
               ) : (
                 <p className="text-muted">{words.noVisit}</p>
+              )}
+              {lastNote && (
+                <div className="flex flex-col gap-1">
+                  <p className="ck-user-text font-medium">
+                    {signed(words.lastNote(formatDate(locale, lastNote.date)), lastNote.doctor)}
+                  </p>
+                  <NoteLines text={lastNote.text} />
+                </div>
               )}
               <p className="text-muted">{words.visitLimits}</p>
             </section>

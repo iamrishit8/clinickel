@@ -2,6 +2,7 @@
 import type { ErrorCode, PatientDetails } from '@clinickel/contracts';
 import { ApiError } from '../auth/api.ts';
 import { detailsOf } from '../patients/details.ts';
+import { sendNotes } from './notes.ts';
 import { isPatientEntry, type Entry, type Owner, type PatientEntry, type Store } from './store.ts';
 
 export type Send = (path: string, body: unknown, key: string, staffId: string) => Promise<unknown>;
@@ -80,6 +81,7 @@ export async function sendWaiting(
     sent++;
     await applyToKept(store, owner, entry);
   }
+  await sendNotes(store, owner, send, newKey);
   await sendViews(store, owner, send, newKey);
   return sent;
 }

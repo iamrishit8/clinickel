@@ -253,6 +253,20 @@
       "when": 1798821178397,
       "tag": "0035_protect-and-record-clinical",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798822620062,
+      "tag": "0036_visit-notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798822620775,
+      "tag": "0037_protect-visit-notes",
+      "breakpoints": true
     }
   ]
 }

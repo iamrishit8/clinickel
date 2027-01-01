@@ -1,6 +1,7 @@
 import type { AuditPage } from '@clinickel/contracts';
 import {
   dateOfBirthFromAge,
+  emptyNote,
   newId,
   todayInIndia,
   type Actor,
@@ -14,8 +15,8 @@ import { readAudit } from '../audit/queries.ts';
 import { createClinic } from '../identity/commands.ts';
 import { mergePatients, registerPatient, unmergePatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
-import { addClinicalEntry, endClinicalEntry } from './commands.ts';
-import { readClinicalSummary } from './queries.ts';
+import { addClinicalEntry, endClinicalEntry, saveVisitNote } from './commands.ts';
+import { readClinicalSummary, readVisitNotes } from './queries.ts';
 
 let test: TestDatabase;
 
@@ -186,5 +187,111 @@ describe('the clinical summary', () => {
       test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
     await expect(attempt(sql`delete from clinical_entries`)).rejects.toThrow();
     await expect(attempt(sql`update clinical_entries set name = 'x'`)).rejects.toThrow();
+  });
+});
+
+describe('visit notes', () => {
+  const today = todayInIndia(new Date());
+  const daysAgo = (days: number) => todayInIndia(new Date(Date.now() - days * 86_400_000));
+  const note = (parts: Partial<ReturnType<typeof emptyNote>>) => ({ ...emptyNote(), ...parts });
+  const save = (
+    patientId: string,
+    next: Parameters<typeof note>[0],
+    { seen = {}, actor = doctor, date = today }: Record<string, never> | SaveOptions = {},
+    idempotencyKey?: string,
+  ) =>
+    execute(test.database, saveVisitNote, {
+      actor,
+      input: { patientId, date, seen: note(seen), note: note(next) },
+      ...(idempotencyKey && { idempotencyKey }),
+    });
+  interface SaveOptions {
+    seen?: Parameters<typeof note>[0];
+    actor?: Actor;
+    date?: string;
+  }
+  const notes = (patientId: string, actor = doctor) =>
+    query(test.database, readVisitNotes, { actor, input: { patientId } });
+
+  it('saves what is typed, section by section, and gives it back', async () => {
+    const id = await patient();
+    expect(await notes(id)).toEqual({ today, mine: emptyNote(), earlier: [] });
+    await save(id, { complaints: 'Fever ' });
+    await save(id, { complaints: 'Fever ', plan: 'Rest' }, { seen: { complaints: 'Fever ' } });
+    expect((await notes(id)).mine).toEqual(note({ complaints: 'Fever ', plan: 'Rest' }));
+    await save(id, { complaints: 'Fever ' }, { seen: { complaints: 'Fever ', plan: 'Rest' } });
+    expect((await notes(id)).mine.plan).toBe('');
+  });
+
+  it('refuses to overwrite what was changed elsewhere, and repeats a lost answer', async () => {
+    const id = await patient();
+    const key = newId();
+    await save(id, { diagnosis: 'Viral fever' }, {}, key);
+    await save(id, { diagnosis: 'Viral fever' }, {}, key);
+    // Another screen that never saw it.
+    await expect(save(id, { diagnosis: 'Typhoid' })).rejects.toThrow('changed elsewhere');
+    // Its other sections were not saved either.
+    await expect(save(id, { diagnosis: 'Typhoid', plan: 'Admit' })).rejects.toThrow('elsewhere');
+    expect((await notes(id)).mine).toEqual(note({ diagnosis: 'Viral fever' }));
+  });
+
+  it('gives each doctor their own note, and shows the others’', async () => {
+    const id = await patient();
+    const other = as('doctor');
+    await save(id, { plan: 'Mine' });
+    await save(id, { plan: 'Theirs' }, { actor: other });
+    const result = await notes(id);
+    expect(result.mine.plan).toBe('Mine');
+    expect(result.earlier).toMatchObject([{ date: today, text: { plan: 'Theirs' } }]);
+  });
+
+  it('takes a note on its day and the next, and shows the last one in the summary', async () => {
+    const id = await patient();
+    await save(id, { diagnosis: 'Migraine' }, { date: daysAgo(1) });
+    await expect(save(id, { plan: 'Late' }, { date: daysAgo(2) })).rejects.toThrow('too long ago');
+    await expect(save(id, { plan: 'Early' }, { date: daysAgo(-1) })).rejects.toThrow();
+    await save(id, { diagnosis: 'Today' });
+    expect((await summary(id)).lastNote).toMatchObject({
+      date: daysAgo(1),
+      text: { diagnosis: 'Migraine' },
+    });
+  });
+
+  it('follows a merged record, and is logged with what changed', async () => {
+    const kept = await patient();
+    const other = await patient();
+    await save(other, { complaints: 'Cough' });
+    await execute(test.database, mergePatients, {
+      actor: as('doctor'),
+      input: { keepId: kept, duplicateId: other },
+    });
+    expect((await notes(kept)).earlier).toMatchObject([{ text: { complaints: 'Cough' } }]);
+    const log = (await query(test.database, readAudit, {
+      actor: as('owner', 'doctor'),
+      input: { entityType: 'clinical_note', entityId: other },
+    })) as AuditPage;
+    const written = log.entries.find((one) => one.action === 'clinical_note.write');
+    expect(written?.before).toEqual({ date: today, complaints: '' });
+    expect(written?.after).toEqual({ date: today, complaints: 'Cough' });
+  });
+
+  it('is for doctors alone, stays in its clinic and is never removed', async () => {
+    const id = await patient();
+    for (const role of ['owner', 'receptionist', 'pharmacist', 'lab', 'accountant'] as const) {
+      await expect(notes(id, as(role))).rejects.toThrow('permission');
+      await expect(save(id, { plan: 'No' }, { actor: as(role) })).rejects.toThrow('permission');
+    }
+    const stranger: Actor = {
+      kind: 'staff',
+      clinicId: newId(),
+      staffId: newId(),
+      roles: ['doctor'],
+    };
+    await expect(notes(id, stranger)).rejects.toThrow('not found');
+    await expect(save(id, { plan: 'No' }, { actor: stranger })).rejects.toThrow('not found');
+    await save(id, { plan: 'Yes' });
+    await expect(
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(sql`delete from visit_notes`)),
+    ).rejects.toThrow();
   });
 });

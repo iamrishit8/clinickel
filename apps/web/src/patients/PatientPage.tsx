@@ -24,6 +24,7 @@ import { CompareDialog, MergeOtherDialog } from './MergeDialog.tsx';
 import { PatientForm } from './PatientForm.tsx';
 import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
+import { VisitNote } from './VisitNote.tsx';
 
 function FormDialog({
   title,
@@ -142,6 +143,11 @@ function Profile({
           patient={patient}
           roles={roles}
         />
+      )}
+
+      {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
+        // Also on the device's own copy: what is typed waits here for the hub.
+        <VisitNote key={patient.id} patient={patient} />
       )}
 
       {duplicates.length > 0 && (

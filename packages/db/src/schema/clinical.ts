@@ -1,7 +1,7 @@
-/** Allergies, conditions and medicines a doctor has recorded for a patient. */
-import { CLINICAL_KINDS, END_REASONS } from '@clinickel/core';
+/** What doctors record about patients: the summary's lists and visit notes. */
+import { CLINICAL_KINDS, END_REASONS, NOTE_SECTIONS } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { tenantColumns } from './clinic.ts';
 import { patients } from './people.ts';
 import { oneOf } from './sql.ts';
@@ -42,5 +42,37 @@ export const clinicalEntries = pgTable(
       'clinical_entries_named',
       sql`(${table.kind} = 'no_known_allergies') = (${table.name} is null)`,
     ),
+  ],
+);
+
+/**
+ * One section of what a doctor wrote about a visit. A row a section, named by what it is about,
+ * so that two servers writing apart meet in one row and other sections are untouched.
+ */
+export const visitNotes = pgTable(
+  'visit_notes',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    /** The doctor who wrote it. Each writes their own. */
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    section: text('section', { enum: NOTE_SECTIONS }).notNull(),
+    text: text('text').notNull(),
+  },
+  (table) => [
+    unique('visit_notes_one').on(
+      table.clinicId,
+      table.patientId,
+      table.membershipId,
+      table.date,
+      table.section,
+    ),
+    foreignKey({
+      name: 'visit_notes_patient',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    check('visit_notes_section', sql`${table.section} in (${oneOf(NOTE_SECTIONS)})`),
   ],
 );

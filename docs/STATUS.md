@@ -61,7 +61,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 ## Phase 5: Doctor's screen
 
 - [x] 5.1 One-page patient summary: history, allergies, current medicines, last visit
-- [ ] 5.2 Visit notes: complaints, examination, diagnosis, plan, autosave
+- [x] 5.2 Visit notes: complaints, examination, diagnosis, plan, autosave
 - [ ] 5.3 Medicine catalogue: brand, salt, strength, form; fast search that tolerates misspelling
 - [ ] 5.4 Prescription writer: dose, timing, duration, instructions, keyboard-first
 - [ ] 5.5 One-tap templates, the doctor's favourites and usual doses, "repeat last prescription"
@@ -207,6 +207,7 @@ None.
 
 ## Handoff notes
 
+- **5.2:** Visit notes are in (D073; ARCHITECTURE "Visit notes"): on the patient's page, under the summary, autosaved, kept on the device while the hub is away. Migrations 0036, 0037: hub and cloud must both update. 5.4: put the prescription writer beside the note. 5.7: signing makes versions of the note; until then it is editable on its day and the next. The Consultations screen is still a placeholder (no package names it; 5.R should decide). `apps/hub/src/release.db.test.ts` gave up waiting once on a heavily loaded Mac and passed alone. Not covered: a real phone or hub; yesterday's note with a clash can only be read and thrown away in "Waiting to be sent". Hindi words need native review.
 - **5.1:** The patient summary is in (D072; ARCHITECTURE "Patient summary"), at the top of the patient's page for doctors. Migrations 0034, 0035: hub and cloud must both update. 5.2: "last visit" is only date, doctor and branch; add the visit's notes there. 5.4/5.7: prescriptions should feed "current medicines" (`clinical_entries` holds only what a doctor typed). 5.6: names are free text; say "Not checked" for any not matched, and for `not_recorded` allergies. `pnpm check` (702) and the full browser run on macOS (368 passed, 16 skipped) pass; CI has not run them. Not covered: a real phone or hub. "Saved" notices stack over the screen on a phone after several entries. Hindi words need native review.
 - **4.R:** Phase 4 is reviewed. **Exit test passes** (`faults/busy-day.db.test.ts`, D071): 80 patients, three doctors, internet then hub out of the desks' reach, lost answers, a hub restart and redelivery; one token each, no number repeated or skipped, hub and cloud equal. It is a simulation at the hub's routes: no browser, real network or hub computer. Fixed: asking again for a token still waiting no longer queues a second request; the booking page and late alerts no longer say "not booked" or "not sent" when only the answer was lost. `pnpm check` (689) and the full browser run on macOS (364, 16 skipped) pass; CI has not run them. The review read the server, rules and main screens closely; schedule and appointment screens, dialogs and translations were not read line by line. Still not tried: a real TV, voice, printer, phone or SMS (16.1, 16.2). Hindi words, including the two changed here, need native review.
 

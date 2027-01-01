@@ -4,8 +4,14 @@ import {
   type ClinicalEntry,
   type ClinicalSummary,
   type ListedKind,
+  type VisitNotes,
 } from '@clinickel/contracts';
-import { AppError, CLINICAL_PERMISSIONS as may, clinicalStanding } from '@clinickel/core';
+import {
+  AppError,
+  CLINICAL_PERMISSIONS as may,
+  clinicalStanding,
+  todayInIndia,
+} from '@clinickel/core';
 import {
   currentPatients,
   listBranches,
@@ -14,6 +20,7 @@ import {
   visitsSeen,
 } from '@clinickel/db';
 import { defineQuery } from '../pipeline/command.ts';
+import { noteOf, notesOf, visitsWritten } from './notes.ts';
 import { factsOf } from './standing.ts';
 
 export const readClinicalSummary = defineQuery({
@@ -41,6 +48,9 @@ export const readClinicalSummary = defineQuery({
     });
     const none = standing.noKnownAllergies;
     const [last] = visits;
+    const today = todayInIndia(new Date());
+    const written = visitsWritten(await notesOf(tx, patient.id));
+    const lastNote = written.find((one) => one.date < today);
     const result: ClinicalSummary = {
       allergies: {
         state: standing.allergyState,
@@ -67,6 +77,39 @@ export const readClinicalSummary = defineQuery({
           }
         : null,
       visits: visits.length,
+      lastNote: lastNote
+        ? {
+            date: lastNote.date,
+            doctor: staff.get(lastNote.membershipId) ?? null,
+            text: lastNote.text,
+          }
+        : null,
+    };
+    return { result, viewed: [{ entityType: 'clinical_note', entityId: patient.id }] };
+  },
+});
+
+/** Today's note of the doctor asking, and every other note of the patient. */
+export const readVisitNotes = defineQuery({
+  permission: may.readNotes,
+  input: patientInput,
+  async run({ tx, actor, input }) {
+    const [patient] = await currentPatients(tx, [input.patientId]);
+    if (!patient) throw new AppError('not_found', 'That patient was not found.');
+    const today = todayInIndia(new Date());
+    const author = actor.kind === 'staff' ? actor.staffId : '';
+    const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
+    const rows = await notesOf(tx, patient.id);
+    const isMine = (row: (typeof rows)[number]) =>
+      row.patientId === patient.id && row.membershipId === author && row.date === today;
+    const result: VisitNotes = {
+      today,
+      mine: noteOf(rows.filter(isMine)),
+      earlier: visitsWritten(rows.filter((row) => !isMine(row))).map((one) => ({
+        date: one.date,
+        doctor: staff.get(one.membershipId) ?? null,
+        text: one.text,
+      })),
     };
     return { result, viewed: [{ entityType: 'clinical_note', entityId: patient.id }] };
   },

@@ -1,4 +1,4 @@
-/** The one-page patient summary: allergies, history, current medicines and the last visit. */
+/** The one-page patient summary (allergies, history, medicines, last visit) and visit notes. */
 import { z } from 'zod';
 
 /** `no_known_allergies` is a person saying they asked and there are none. */
@@ -78,4 +78,47 @@ export interface ClinicalSummary {
   /** The last visit on which the patient was seen, and how many there have been. */
   lastVisit: LastVisit | null;
   visits: number;
+  /** The latest visit note from before today. */
+  lastNote: VisitNote | null;
+}
+
+/** What a doctor writes about one visit. */
+export const NOTE_SECTIONS = ['complaints', 'examination', 'diagnosis', 'plan'] as const;
+export type NoteSection = (typeof NOTE_SECTIONS)[number];
+export type NoteText = Record<NoteSection, string>;
+
+export const MAX_NOTE_SECTION = 4000;
+
+// Kept exactly as typed: the device compares what it sent with what it holds.
+const section = z.string().max(MAX_NOTE_SECTION);
+const noteText = z.strictObject({
+  complaints: section,
+  examination: section,
+  diagnosis: section,
+  plan: section,
+});
+
+export const saveVisitNoteInput = z.strictObject({
+  patientId,
+  /** The clinic's date of the visit. */
+  date: z.iso.date(),
+  /** The note as the doctor had it before changing it. */
+  seen: noteText,
+  note: noteText,
+});
+export type SaveVisitNote = z.infer<typeof saveVisitNoteInput>;
+
+export interface VisitNote {
+  date: string;
+  doctor: string | null;
+  text: NoteText;
+}
+
+export interface VisitNotes {
+  /** The clinic's date, on which `mine` is written. */
+  today: string;
+  /** This doctor's note of today. Empty sections where nothing is written. */
+  mine: NoteText;
+  /** Every other note of this person, latest first. */
+  earlier: VisitNote[];
 }

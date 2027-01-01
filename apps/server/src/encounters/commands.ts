@@ -1,21 +1,30 @@
 /** Recording what a patient is allergic to, has, and takes. Run these through `execute`. */
-import { addClinicalEntryInput, endClinicalEntryInput } from '@clinickel/contracts';
+import {
+  addClinicalEntryInput,
+  endClinicalEntryInput,
+  saveVisitNoteInput,
+} from '@clinickel/contracts';
 import {
   AppError,
   CLINICAL_PERMISSIONS as may,
   clinicalStanding,
   newId,
+  noteChanges,
+  noteStillOpen,
   sameClinicalName,
+  todayInIndia,
   type Actor,
 } from '@clinickel/core';
 import {
   currentPatients,
   findClinicalEntry,
   insertClinicalEntry,
+  saveNoteSection,
   type TenantTx,
 } from '@clinickel/db';
 import { holdPatients, mustBeCurrent } from '../patients/commands.ts';
 import { defineCommand } from '../pipeline/command.ts';
+import { noteOf, notesOf } from './notes.ts';
 import { factsOf } from './standing.ts';
 
 const recorder = (actor: Actor) => {
@@ -113,6 +122,54 @@ export const endClinicalEntry = defineCommand({
           entityId: patient.id,
           before: { kind, name, note },
           after: { kind, name, note, endedReason: input.reason },
+        },
+      ],
+    };
+  },
+});
+
+export const saveVisitNote = defineCommand({
+  permission: may.writeNotes,
+  input: saveVisitNoteInput,
+  async run({ tx, actor, input }) {
+    const author = recorder(actor);
+    // Also makes saves of one note wait for each other.
+    await holdPatients(tx);
+    const patient = await inUse(tx, input.patientId);
+    const { date, seen, note } = input;
+    if (!noteStillOpen(date, todayInIndia(new Date()))) {
+      throw new AppError('validation_failed', 'That visit is too long ago to write its note.');
+    }
+    const rows = await notesOf(tx, patient.id);
+    const current = noteOf(
+      rows.filter(
+        (row) => row.patientId === patient.id && row.membershipId === author && row.date === date,
+      ),
+    );
+    const { changed, conflicts } = noteChanges(current, seen, note);
+    if (conflicts.length > 0) {
+      throw new AppError('conflict', 'The note was changed elsewhere.');
+    }
+    for (const section of changed) {
+      await saveNoteSection(tx, {
+        clinicId: actor.clinicId,
+        patientId: patient.id,
+        membershipId: author,
+        date,
+        section,
+        text: note[section],
+      });
+    }
+    const pick = (from: typeof note) =>
+      Object.fromEntries([['date', date], ...changed.map((section) => [section, from[section]])]);
+    return {
+      result: null,
+      audit: [
+        {
+          entityType: 'clinical_note',
+          entityId: patient.id,
+          before: pick(current),
+          after: pick(note),
         },
       ],
     };

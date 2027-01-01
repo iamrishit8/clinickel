@@ -1,11 +1,12 @@
 /**
- * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), the patient
- * records recently shown here, and which of them were shown with the hub out of reach.
+ * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), visit notes
+ * typed here and not yet saved on the hub, the patient records recently shown here, and which of
+ * them were shown with the hub out of reach.
  *
- * Records belong to one person with one set of roles, and go when that changes. Waiting entries stay
- * until they are sent or thrown away, and are sent only as the person who made them.
+ * Records belong to one person with one set of roles, and go when that changes. Waiting entries and notes
+ * stay until they are sent or thrown away, and are sent only as the person who made them.
  */
-import type { Identity, PatientProfile, PatientSummary } from '@clinickel/contracts';
+import type { Identity, NoteText, PatientProfile, PatientSummary } from '@clinickel/contracts';
 import type { ErrorCode } from '@clinickel/contracts';
 import { newId } from '@clinickel/core';
 import Dexie, { type EntityTable, type Table } from 'dexie';
@@ -62,6 +63,29 @@ export const isPatientEntry = (entry: Entry): entry is PatientEntry =>
 
 export type NewEntry = Request & Pick<EntryBase, 'key' | 'clinicId' | 'staffId' | 'staffName'>;
 
+/** One visit note with changes the hub has not confirmed. Removed as soon as it has them. */
+export interface NoteDraft {
+  /** One for each writer, patient and date. */
+  id: string;
+  clinicId: string;
+  staffId: string;
+  staffName: string;
+  patientId: string;
+  /** To show while it waits. Not sent. */
+  patientName: string;
+  date: string;
+  /** The note as the hub is believed to have it. */
+  base: NoteText;
+  /** The note as it is on this screen. */
+  text: NoteText;
+  /** A request that may have reached the hub, repeated exactly until it answers. */
+  sending?: { key: string; seen: NoteText; note: NoteText } | undefined;
+  status: 'waiting' | 'refused';
+  code?: ErrorCode | undefined;
+  /** The last attempt got no answer. */
+  unreached?: boolean;
+}
+
 export interface Kept {
   patientId: string;
   savedAt: number;
@@ -89,6 +113,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     records: EntityTable<Kept, 'patientId'>;
     views: Table<Viewed, [string, string, number]>;
     meta: Table<{ name: string; value: string }, string>;
+    notes: Table<NoteDraft, string>;
   };
   db.version(1).stores({
     outbox: '++seq',
@@ -96,6 +121,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     views: '[staffId+patientId+hour]',
     meta: 'name',
   });
+  db.version(2).stores({ notes: 'id' });
 
   const holds = async (owner: Owner) => (await db.meta.get('holder'))?.value === holderOf(owner);
 

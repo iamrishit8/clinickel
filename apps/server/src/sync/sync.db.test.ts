@@ -1,13 +1,13 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
-import { newId, todayInIndia, weekdayOf, type StaffRole } from '@clinickel/core';
+import { emptyNote, newId, todayInIndia, weekdayOf, type StaffRole } from '@clinickel/core';
 import { findBrokenAuditEntries, SCHEMA_VERSION, searchAudit } from '@clinickel/db';
 import type { TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
-import { addClinicalEntry, endClinicalEntry } from '../encounters/commands.ts';
-import { readClinicalSummary } from '../encounters/queries.ts';
+import { addClinicalEntry, endClinicalEntry, saveVisitNote } from '../encounters/commands.ts';
+import { readClinicalSummary, readVisitNotes } from '../encounters/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
 import { bookAppointment, cancelAppointment, markAppointment } from '../appointments/commands.ts';
@@ -165,6 +165,33 @@ describe('sync between a hub and the cloud', () => {
         });
         expect(allergies.entries.map((one) => one.name).sort()).toEqual(['Penicillin', 'Sulfa']);
         expect(ended).toHaveLength(1);
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    'joins the sections of a visit note written on both sides',
+    async () => {
+      const patientId = await register(hub, 'Noted Twice', '+915550003091');
+      await sync();
+      const date = todayInIndia(new Date());
+      const save = (at: TestDatabase, part: Partial<ReturnType<typeof emptyNote>>) =>
+        execute(at.database, saveVisitNote, {
+          actor: owner,
+          input: { patientId, date, seen: emptyNote(), note: { ...emptyNote(), ...part } },
+        });
+      // Apart: each makes the row for a section, and both make one for the plan.
+      await save(hub, { complaints: 'Fever', plan: 'Rest' });
+      await save(cloud, { diagnosis: 'Viral', plan: 'Fluids' });
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      for (const at of [hub, cloud]) {
+        const { mine } = await query(at.database, readVisitNotes, {
+          actor: owner,
+          input: { patientId },
+        });
+        expect(mine).toMatchObject({ complaints: 'Fever', diagnosis: 'Viral', plan: 'Fluids' });
       }
     },
     SLOW,
