@@ -89,6 +89,10 @@ Use a computer, Android box or stick with a current browser, set up like any cli
 
 To stop a screen, turn it off from the same place.
 
+### Printing tokens
+
+Connect the printer to the reception computer and set it as the default. After giving a token press "Print token"; any open token in the queue can be printed again. The slip is 72 mm wide, for an 80 mm roll; on A4 it sits at the top of the page. In the print dialog turn off headers and footers, and for a roll set the margins to none. No printer has been tried yet.
+
 ## A doctor is running late
 
 Queue, "Running late", "Tell patients". Choose how late. Only patients who agreed to messages (recorded on their page, under consent) get a text; phone the others from the list. "Waiting to send" means the message service cannot be reached: phone anyone who cannot wait. Choose "On time again" if the doctor catches up. **No real texts are sent yet** (INTEGRATIONS, SMS).

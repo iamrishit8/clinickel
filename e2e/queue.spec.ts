@@ -390,3 +390,90 @@ test('no alert is sent while the hub is out of reach', async ({ page }) => {
   await expect(alerts).toContainText('Alerts cannot be sent', { timeout: 20_000 });
   await expect(tell).toBeDisabled();
 });
+
+/** The print dialog cannot be driven, so what was asked for is counted and read as paper. */
+const countPrints = (page: Page) =>
+  page.addInitScript(() => {
+    window.print = () => {
+      document.body.dataset['prints'] = String(Number(document.body.dataset['prints'] ?? 0) + 1);
+    };
+  });
+
+test('the desk sees the day, marks an arrival and prints the slip', async ({ page }, info) => {
+  await signInAs(page, ['receptionist']);
+  await countPrints(page);
+  const state = await hub(page);
+  state.entries = state.entries.map((one) =>
+    one.number === 2 ? { ...one, priority: 'emergency', turn: 1 } : one,
+  );
+  await page.goto('/#/today');
+
+  const card = page.getByRole('region', { name: doctor });
+  await expect(card).toContainText('With the doctor: Token 1 · Asha Patil');
+  await expect(card).toContainText('Next: Token 2 · Meena Kulkarni · Emergency');
+  await expect(card).toContainText('2 waiting · 1 seen · 1 not here yet');
+  await expect(card).toContainText('Emergencies waiting: 1');
+  await expect(page.getByRole('group', { name: 'Seen' })).toContainText('1');
+  await look(page, info, 'day');
+
+  await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
+  await expect(page.getByText(`Token 5: Sunita Rao, for ${doctor}.`)).toBeVisible();
+  expect(state.writes.map((one) => one.path)).toEqual(['queue/check-in']);
+
+  await page.getByRole('button', { name: 'Print token' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-prints', '1');
+  await page.emulateMedia({ media: 'print' });
+  const slip = page.locator('.ck-slip');
+  await expect(slip).toBeVisible();
+  await expect(slip).toContainText('Sunita R.');
+  await expect(slip).not.toContainText('Rao');
+  await expect(slip).toContainText(doctor);
+  await expect(slip).toContainText('Booked for 11:00');
+  await expect(slip.getByRole('img', { name: 'QR code' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeHidden();
+  await page.screenshot({ path: info.outputPath('slip.png'), fullPage: true });
+
+  await page.emulateMedia({ media: 'screen' });
+  await expect(slip).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(slip).toHaveCount(0);
+});
+
+test('with the hub away a slip can be printed again, and no new number is made up', async ({
+  page,
+}) => {
+  await signInAs(page, ['receptionist']);
+  await countPrints(page);
+  const state = await hub(page);
+  await page.goto('/#/queue');
+  await expect(row(page, 'Token 2 Meena Kulkarni')).toBeVisible();
+  state.reachable = false;
+
+  await expect(page.getByText(/Could not refresh/)).toBeVisible({ timeout: 15_000 });
+  await row(page, 'Token 2 Meena Kulkarni')
+    .getByRole('button', { name: 'Print token for Meena Kulkarni' })
+    .click();
+  await expect(page.locator('.ck-slip')).toContainText('Meena K.');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+
+  await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
+  await expect(page.getByText(/Saved on this device: Sunita Rao/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Print token', exact: true })).toHaveCount(0);
+});
+
+test('with the hub away the day stays, marked as earlier, and an arrival is kept', async ({
+  page,
+}) => {
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/today');
+  await expect(page.getByRole('region', { name: doctor })).toBeVisible();
+  state.reachable = false;
+
+  await expect(page.getByText(/Could not refresh/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: doctor })).toContainText('Asha Patil');
+  await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
+  await expect(page.getByText(/Saved on this device: Sunita Rao/)).toBeVisible();
+  await expect(page.getByText('Tokens waiting for a number: 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Print token', exact: true })).toHaveCount(0);
+});

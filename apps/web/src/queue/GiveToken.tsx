@@ -20,7 +20,9 @@ import { detailsOf } from '../patients/details.ts';
 import { PatientForm } from '../patients/PatientForm.tsx';
 import { PatientList } from '../patients/PatientList.tsx';
 import { useAnswer } from '../patients/useAnswer.ts';
+import { SaidLine } from './SaidLine.tsx';
 import type { useCheckIn } from './useCheckIn.ts';
+import type { SlipToken } from './useSlipPrinter.tsx';
 
 type Doctor = ClinicSetup['doctors'][number];
 
@@ -161,12 +163,14 @@ export function GiveToken({
   doctors,
   preferred,
   checkIn,
+  print,
 }: {
   roles: readonly StaffRole[];
   doctors: readonly Doctor[];
   /** The doctor whose queue is being looked at. */
   preferred: string;
   checkIn: ReturnType<typeof useCheckIn>;
+  print: (token: SlipToken) => void;
 }) {
   const { t } = useI18n();
   const words = t.tokens;
@@ -185,7 +189,8 @@ export function GiveToken({
     event.preventDefault();
     if (!picked || !doctor) return;
     const name = patient?.fullName ?? '';
-    const arrival = { patientId: picked.id, name, staffId, doctor: doctor.fullName };
+    const language = patient?.preferredLanguage ?? 'en';
+    const arrival = { patientId: picked.id, name, language, staffId, doctor: doctor.fullName };
     if (await checkIn.give(arrival)) setPicked(undefined);
   }
 
@@ -195,20 +200,7 @@ export function GiveToken({
       className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3"
     >
       <h2 className="text-heading">{words.giveTitle}</h2>
-      {checkIn.said && (
-        <p
-          role={checkIn.said.tone === 'refused' ? 'alert' : 'status'}
-          className={`ck-user-text font-medium ${
-            checkIn.said.tone === 'refused'
-              ? 'text-danger'
-              : checkIn.said.tone === 'kept'
-                ? 'text-warning'
-                : ''
-          }`}
-        >
-          {checkIn.said.text}
-        </p>
-      )}
+      <SaidLine said={checkIn.said} print={print} />
       {doctors.length === 0 ? (
         <p className="text-muted">{words.noDoctors}</p>
       ) : picked ? (

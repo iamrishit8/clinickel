@@ -3,7 +3,7 @@
  * from the hub and kept only in memory: with the hub out of reach what is on screen stays, marked
  * as earlier. Tokens asked for then wait on the device; steps are not saved.
  */
-import type { ClinicSetup, PublicSite, Queue, QueueEntry } from '@clinickel/contracts';
+import type { PublicSite, Queue, QueueEntry } from '@clinickel/contracts';
 import {
   DELAY_PERMISSIONS,
   isOpen,
@@ -13,30 +13,19 @@ import {
   type StaffRole,
 } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
-import { Button, DataView, SelectField, type DataState } from '@clinickel/ui';
-import { useEffect, useState } from 'react';
-import { get } from '../auth/api.ts';
+import { Button, DataView, SelectField } from '@clinickel/ui';
+import { useState } from 'react';
 import { useOutbox } from '../device/outbox.ts';
-import { device } from '../device/store.ts';
 import { allows } from '../patients/allows.ts';
-import { useAnswer } from '../patients/useAnswer.ts';
 import type { SessionControls } from '../auth/session.ts';
-import type { Branch } from '../setup/useClinic.ts';
 import { patientHref } from '../shell/routes.ts';
 import { GiveToken } from './GiveToken.tsx';
 import { LateAlerts } from './LateAlerts.tsx';
 import { ScreenDialog } from './ScreenDialog.tsx';
 import { TokenRow } from './TokenRow.tsx';
 import { useCheckIn } from './useCheckIn.ts';
-import { useQueue } from './useQueue.ts';
-import { useSite } from './useSite.ts';
-
-const nothing = {};
-// The same functions every time, as `useAnswer` requires.
-const getClinic = (path: string) => get<{ name: string; branches: Branch[] }>(path);
-const getSetup = (path: string) => get<ClinicSetup>(path);
-
-type Doctor = ClinicSetup['doctors'][number];
+import { useDesk, type Doctor } from './useDesk.ts';
+import { useSlipPrinter, type SlipToken } from './useSlipPrinter.tsx';
 
 /** The one with the doctor first, then the others in the order they are to be called. */
 const ORDER = { consulting: 0, ready: 1, vitals: 1, waiting: 1, done: 2, left: 3 } as const;
@@ -51,8 +40,10 @@ function DoctorQueue({
   current,
   changed,
   site,
+  print,
 }: {
   site: PublicSite | undefined;
+  print: ((token: SlipToken) => void) | undefined;
   doctor: Doctor;
   entries: QueueEntry[];
   canMove: boolean;
@@ -78,6 +69,19 @@ function DoctorQueue({
       current={current}
       changed={changed}
       site={site}
+      print={
+        print &&
+        (() =>
+          print({
+            entryId: entry.id,
+            number: entry.number,
+            doctor: doctor.fullName,
+            patientName: entry.patient.fullName,
+            language: entry.patient.preferredLanguage,
+            issuedAt: entry.checkedInAt,
+            appointmentTime: entry.appointmentTime,
+          }))
+      }
     />
   );
   return (
@@ -113,7 +117,11 @@ function Today({
   current,
   changed,
   site,
+  clinic,
+  branch,
 }: {
+  clinic: string;
+  branch: string;
   site: PublicSite | undefined;
   queue: Queue | undefined;
   doctors: readonly Doctor[];
@@ -125,14 +133,11 @@ function Today({
 }) {
   const { t } = useI18n();
   const words = t.tokens;
-  const { entries: waiting, sent } = useOutbox();
+  const { entries: waiting } = useOutbox();
+  const printer = useSlipPrinter({ clinic, branch, site });
   // The server's day where it has answered, as this device's clock may be wrong.
   const date = queue?.date ?? momentInIndia(new Date()).date;
   const checkIn = useCheckIn(branchId, date, changed);
-  useEffect(() => {
-    if (sent > 0) changed();
-  }, [sent, changed]);
-
   const issuedHere = queue?.issuedHere ?? true;
   const mayGive = issuedHere && allows(roles, QUEUE_PERMISSIONS.checkIn);
   const mayMove = issuedHere && allows(roles, QUEUE_PERMISSIONS.move);
@@ -165,6 +170,7 @@ function Today({
           doctors={doctors.filter((one) => one.active)}
           preferred={filter}
           checkIn={checkIn}
+          print={printer.print}
         />
       )}
       {pending.length > 0 && (
@@ -193,6 +199,7 @@ function Today({
             current={current}
             changed={changed}
             site={site}
+            print={mayGive ? printer.print : undefined}
           />
         ) : null;
       })}
@@ -223,6 +230,8 @@ function Today({
                       void checkIn.give({
                         patientId: one.patient.id,
                         name: one.patient.fullName,
+                        language: one.patient.preferredLanguage,
+                        appointmentTime: one.time,
                         staffId: one.staffId,
                         doctor: nameOf(one.staffId),
                       })
@@ -236,6 +245,7 @@ function Today({
           </ul>
         </section>
       )}
+      {printer.sheet}
     </div>
   );
 }
@@ -251,48 +261,13 @@ export function QueueScreen({
 }) {
   const { t } = useI18n();
   const words = t.tokens;
-  const clinic = useAnswer('/api/identity/clinic', nothing, getClinic);
-  const setup = useAnswer('/api/identity/setup', nothing, getSetup);
-  const [branch, setBranch] = useState('');
   // A doctor starts with their own queue.
   const [filter, setFilter] = useState(roles.includes('doctor') ? staffId : '');
-  const branches = clinic.answer?.branches.filter((one) => one.active) ?? [];
-  const branchId = branch || branches[0]?.id;
-  const sees = allows(roles, QUEUE_PERMISSIONS.list);
-  const { queue, stale, refresh } = useQueue(sees ? branchId : undefined);
-  const site = useSite();
-
-  const { owner } = useOutbox();
-  useEffect(() => {
-    if (!queue) return;
-    const patients = [...queue.entries, ...queue.expected].map((one) => one.patient);
-    void device.remember(owner, patients).catch(() => undefined);
-  }, [owner, queue]);
-
-  const refused = [clinic.problem, setup.problem, stale].includes('refused');
-  const data =
-    clinic.answer && setup.answer && branchId && !refused && (queue || stale === undefined)
-      ? { doctors: setup.answer.doctors, branchId }
-      : undefined;
-  const state: DataState<NonNullable<typeof data>> =
-    data && queue
-      ? { status: 'ready', data, ...(stale && { savedCopy: words.stale }) }
-      : (clinic.problem ?? setup.problem ?? stale)
-        ? {
-            status: 'error',
-            title: words.loadFailed,
-            ...(refused && { description: t.patients.refused }),
-          }
-        : { status: 'loading' };
-  const retry = () => {
-    clinic.refresh();
-    setup.refresh();
-    refresh();
-  };
+  const { state, retry, branches, setBranch, queue, current, refresh, site } = useDesk(roles);
 
   return (
     <DataView state={state} isEmpty={() => false} empty={{ title: words.empty }} onRetry={retry}>
-      {({ doctors, branchId }) => (
+      {({ doctors, branchId, clinic, branch }) => (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-3">
             {branches.length > 1 && (
@@ -329,12 +304,14 @@ export function QueueScreen({
           <Today
             key={branchId}
             site={site}
+            clinic={clinic}
+            branch={branch}
             queue={queue}
             doctors={doctors}
             filter={filter}
             roles={roles}
             branchId={branchId}
-            current={stale === undefined}
+            current={current}
             changed={refresh}
           />
         </div>

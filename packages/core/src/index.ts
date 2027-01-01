@@ -40,6 +40,7 @@ export * from './permissions.ts';
 export * from './queue/delay.ts';
 export * from './queue/permissions.ts';
 export * from './queue/priority.ts';
+export * from './queue/day.ts';
 export * from './queue/queue.ts';
 export * from './queue/screen-name.ts';
 export * from './queue/wait.ts';

@@ -101,6 +101,8 @@ Rules are in `core/queue`, commands and the read in `apps/server/src/queue` (`/a
 - **Wait** (D066; `core/queue/wait.ts`): the read gives each patient yet to be seen a `wait`, either `{ state: 'expected', from, to }` in minutes from now or the reason there is none (`not_started`, `paused`, `unknown`). Worked out at each read from the queue's own times; nothing is stored. Null where tokens are only read, and the screen drops it when its queue is not current.
 - The screen asks every 5 seconds. Each person is logged as seeing each patient through the queue at most once an hour.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub keeps token requests in its outbox, with no number until the hub gives one; patients registered meanwhile can be chosen; the age rule is applied when the hub gives the token. The queue stays on screen, marked as earlier with its last order and no waits, and moves and priority changes are not saved. A request sent after its day is refused.
+- **Day view** (D070; `web/queue/DayView.tsx`, `core/queue/day.ts`): a receptionist's Today page, per doctor: who is in, who is next, how many wait, and who is booked and not here. It reads `/api/queue/day` only; arrivals go through the same check-in as the queue screen.
+- **Token slip** (D070; `web/queue/useSlipPrinter.tsx`): drawn on the device and printed through the browser's print dialog, from the "given" message or a token's row. No server call, so a number already shown can be printed with the hub away.
 
 ## Late-doctor alerts
 

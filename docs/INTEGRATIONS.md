@@ -37,6 +37,10 @@ No account or key. A hub with demo data serves them in the cloud's place; **no h
 
 The browser's `speechSynthesis` on the display; no account or key. Which voices exist depends on the device: Hindi often needs a language pack, and the screen says when one is missing. Browser tests use a stand-in that records what would be said (`e2e/tv.spec.ts`). **No real voice or TV has been listened to.** Go live (16.1): on the actual display device, install Hindi and English voices, turn on sound, call a token with the internet disconnected, and have a native speaker check the words.
 
+## Token printer
+
+No integration: the slip goes through the browser's print dialog, so any installed printer works and there is nothing to simulate. Browser tests stand in for the dialog. No real printer has been tried. Printing without the dialog would need the browser's kiosk printing or a local print service.
+
 ## SMS
 
 `Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes and late-doctor alerts. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.

@@ -410,3 +410,10 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Sent means handed to the message service,** not read or delivered. A server stopped between sending and recording sends that text twice.
 - **Sent by the hub** (or the cloud for a clinic without one), like tokens (D063), and not synced: the audit log carries what happened to the cloud.
 - **Limits:** the public token page, the TV and the wait ranges do not show a delay. People booked after an alert are not told by it. A clinic whose patients have not agreed to messages gets only a call list; online booking asks only for consent for care until opting in is built (8.2).
+
+## D070 The desk's day is its start page; token slips print from the browser (2027-01-01)
+
+- **Day view:** Today for anyone with the receptionist role. Owners and doctors without it keep their start page for their own work; an owner who runs the desk takes the role too. Built from the queue's read, so no new permission, audit entry or endpoint.
+- **Slip:** clinic, branch, number, short name (as on the TV, D068), doctor, date and time, booked time, a note that urgent and elderly patients may go first, and the token's own code (D067) where patients can reach it. Never priority or phone, as slips get dropped. In the patient's language, English where there is no catalogue for it.
+- **Printing:** the browser's print dialog, on a button press. Rejected: printing by itself on each token (a dialog in the way where there is no printer) and driving a thermal printer directly (needs a local service per model).
+- **Offline:** slips are drawn on the device. A number already on screen prints with the hub away; a request still waiting has no number and cannot be printed.

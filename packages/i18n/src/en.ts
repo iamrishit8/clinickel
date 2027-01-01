@@ -623,6 +623,15 @@ export const en = {
   },
   tokens: {
     giveTitle: 'Give a token',
+    print: 'Print token',
+    printNamed: (name: string) => `Print token for ${name}`,
+    slip: {
+      token: 'Token',
+      booked: (time: string) => `Booked for ${time}`,
+      order: 'Urgent and elderly patients may be seen before their number.',
+      follow: 'Scan to follow your place in the queue.',
+      qr: 'QR code',
+    },
     findPatient: 'Patient’s phone number or name',
     anotherPatient: 'Another patient',
     give: 'Give token',
@@ -698,6 +707,24 @@ export const en = {
       reopen: 'Reopen',
       cameBack: 'Came back',
     },
+  },
+  /** The desk's start page. */
+  day: {
+    openQueue: 'Open the queue',
+    notHere: 'Booked, not here',
+    waiting: 'Waiting',
+    seen: 'Seen',
+    left: 'Left',
+    withDoctor: 'With the doctor:',
+    next: 'Next:',
+    nobody: 'Nobody',
+    counts: (waiting: number, seen: number, notHere: number) =>
+      `${String(waiting)} waiting · ${String(seen)} seen · ${String(notHere)} not here yet`,
+    emergencies: (count: number) => `Emergencies waiting: ${String(count)}`,
+    elderly: (count: number) => `Elderly waiting: ${String(count)}`,
+    timePassed: 'Their time has passed',
+    nobodyExpected: 'Nobody else is booked for today.',
+    kept: (count: number) => `Tokens waiting for a number: ${String(count)}`,
   },
   appointments: {
     bookByPhone: 'Book',

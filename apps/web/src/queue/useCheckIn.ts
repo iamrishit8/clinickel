@@ -8,17 +8,23 @@ import { ApiError, post } from '../auth/api.ts';
 import { useRepeatableKey } from '../auth/useRepeatablePost.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { highestSeen, sawNumbers } from './floor.ts';
+import type { SlipToken } from './useSlipPrinter.tsx';
 
 export interface Arrival {
   patientId: string;
   name: string;
   staffId: string;
   doctor: string;
+  /** The patient's language, for their slip. */
+  language: string;
+  appointmentTime?: string;
 }
 
 export interface Said {
   tone: 'given' | 'kept' | 'refused';
   text: string;
+  /** What to print, once the hub has given a number. */
+  token?: SlipToken;
 }
 
 export function useCheckIn(branchId: string, date: string, changed: () => void) {
@@ -28,7 +34,8 @@ export function useCheckIn(branchId: string, date: string, changed: () => void) 
   const [pending, setPending] = useState(false);
   const [said, setSaid] = useState<Said>();
 
-  async function give({ patientId, name, staffId, doctor }: Arrival): Promise<boolean> {
+  async function give(arrival: Arrival): Promise<boolean> {
+    const { patientId, name, staffId, doctor, language, appointmentTime } = arrival;
     if (pending) return false;
     setPending(true);
     setSaid(undefined);
@@ -37,16 +44,25 @@ export function useCheckIn(branchId: string, date: string, changed: () => void) 
     const body = { patientId, branchId, staffId, date, lastNumber };
     const key = keys.keyFor(path, body);
     try {
-      const answer = await post<{ result: { number: number } }>(
+      const answer = await post<{ result: { entryId: string; number: number } }>(
         path,
         body,
         key,
         outbox.owner.staffId,
       );
       keys.done();
-      const { number } = answer.result;
+      const { entryId, number } = answer.result;
       sawNumbers(date, branchId, [{ staffId, number }]);
-      setSaid({ tone: 'given', text: words.given(number, name, doctor) });
+      const token = {
+        entryId,
+        number,
+        doctor,
+        patientName: name,
+        language,
+        issuedAt: new Date().toISOString(),
+        appointmentTime: appointmentTime ?? null,
+      };
+      setSaid({ tone: 'given', text: words.given(number, name, doctor), token });
       changed();
       return true;
     } catch (thrown) {

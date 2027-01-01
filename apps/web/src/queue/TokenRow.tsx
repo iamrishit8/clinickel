@@ -44,6 +44,7 @@ export function TokenRow({
   current,
   changed,
   site,
+  print,
 }: {
   /** Where the public pages are, once known. */
   site: PublicSite | undefined;
@@ -55,6 +56,8 @@ export function TokenRow({
   /** The queue has just been read. A wait worked out earlier is no longer true. */
   current: boolean;
   changed: () => void;
+  /** Absent where tokens are not given from here. */
+  print: (() => void) | undefined;
 }) {
   const { locale, t } = useI18n();
   const words = t.tokens;
@@ -119,6 +122,11 @@ export function TokenRow({
       </div>
       {(canMove || canPrioritise) && (
         <div className="flex flex-wrap gap-2">
+          {print && isOpen(status) && (
+            <Button variant="quiet" aria-label={words.printNamed(patient.fullName)} onClick={print}>
+              {words.print}
+            </Button>
+          )}
           {site && isOpen(status) && <TokenCode entry={entry} site={site} />}
           {canPrioritise && isAwaiting(status) && (
             <PriorityDialog entry={entry} changed={changed} />

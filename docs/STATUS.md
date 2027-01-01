@@ -55,7 +55,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 4.6 Public booking page and QR at the door, live token page on the patient's phone
 - [x] 4.7 Waiting-room TV: tokens, privacy-safe names, spoken announcements in the local language
 - [x] 4.8 Doctor-running-late alerts, sent to affected patients
-- [ ] 4.9 Reception day view, printed tokens
+- [x] 4.9 Reception day view, printed tokens
 - [ ] 4.R Phase 4 review and exit test
 
 ## Phase 5: Doctor's screen
@@ -214,6 +214,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **4.9:** The desk's day view (receptionist's Today) and token slips are in (D070). No migration or new endpoint. `pnpm check` passes. Full browser run on macOS: 363 passed, 16 skipped, 1 failed (iPhone patients test at the consent step, `e2e/consent.ts:28`, before the walk-in; passed when rerun alone; cause not confirmed). CI has not run it. Screen tests use given answers and a stand-in print dialog: no real hub, printer or paper. A token kept while offline gets no slip prompt when its number arrives; print it from its row. 4.R: print on a real roll, and use the day view in the 80-patient day. Hindi words need native review.
 - **4.8:** Late-doctor alerts are in (D069; ARCHITECTURE "Late-doctor alerts"; RUNBOOK). Queue, "Running late". Migrations 0032-0033: hub and cloud update together. New `send` job queue for outside messages. `pnpm check` and the full browser run pass on macOS (352, 16 skipped); CI has not run it. A temporary browser step (not kept) showed the running server send one queued text to the SMS simulator. No real SMS; the screen tests use given answers. Hindi words need native review.
   - **Most patients will not get a text yet:** it needs `messages` consent, which online booking does not ask for and the demo data does not record. The rest are listed to phone. 8.2: add opting in.
   - 4.9: a day view could link to the panel. 4.R: send an alert during the 80-patient day's outage. 8.x: reuse `enqueueSend` for WhatsApp; show delays on the public page and TV if wanted (needs `delay_notices` synced).

@@ -78,3 +78,23 @@
 .ck-user-text {
   letter-spacing: normal;
 }
+
+/* A slip to be printed by itself: unseen on screen, and alone on the paper. */
+.ck-slip {
+  display: none;
+}
+
+@media print {
+  body:has(> .ck-slip) {
+    background: white;
+    color: black;
+  }
+
+  body:has(> .ck-slip) > :not(.ck-slip) {
+    display: none !important;
+  }
+
+  body > .ck-slip {
+    display: block;
+  }
+}
