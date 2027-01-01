@@ -51,7 +51,7 @@ test('a visit is booked from the door’s code', async ({ page }, info) => {
   // Out of reach: nothing is booked, and the page says so. Pressing again books once.
   await page.route('**/api/public/book', (route) => route.abort());
   await page.getByRole('button', { name: 'Book', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Not booked: no connection');
+  await expect(page.getByRole('alert')).toContainText('the booking is not confirmed');
   await page.unroute('**/api/public/book');
   await page.getByRole('button', { name: 'Book', exact: true }).click();
 

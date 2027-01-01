@@ -37,6 +37,21 @@ export function useCheckIn(branchId: string, date: string, changed: () => void) 
   async function give(arrival: Arrival): Promise<boolean> {
     const { patientId, name, staffId, doctor, language, appointmentTime } = arrival;
     if (pending) return false;
+    // Asked for already and still waiting: a second request would only come back refused.
+    const held = outbox.entries.some(
+      (one) =>
+        one.path === '/api/queue/check-in' &&
+        one.status === 'waiting' &&
+        one.body.patientId === patientId &&
+        one.body.staffId === staffId &&
+        one.body.branchId === branchId &&
+        one.body.date === date,
+    );
+    if (held) {
+      outbox.send();
+      setSaid({ tone: 'kept', text: words.kept(name) });
+      return true;
+    }
     setPending(true);
     setSaid(undefined);
     const lastNumber = highestSeen(date, branchId, staffId);

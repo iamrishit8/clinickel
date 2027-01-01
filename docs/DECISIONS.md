@@ -417,3 +417,7 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Slip:** clinic, branch, number, short name (as on the TV, D068), doctor, date and time, booked time, a note that urgent and elderly patients may go first, and the token's own code (D067) where patients can reach it. Never priority or phone, as slips get dropped. In the patient's language, English where there is no catalogue for it.
 - **Printing:** the browser's print dialog, on a button press. Rejected: printing by itself on each token (a dialog in the way where there is no printer) and driving a thermal printer directly (needs a local service per model).
 - **Offline:** slips are drawn on the device. A number already on screen prints with the hub away; a request still waiting has no number and cannot be printed.
+
+## D071 Phase 4's exit test runs at the hub's routes (2027-01-01)
+
+The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives the hub's HTTP routes with two desks and repeats the outbox's rules itself: same key, oldest first. Rejected: 80 arrivals through real browsers, which is slow and would add little to the outbox's own tests and the screen tests. So it does not prove the browser, a real network or a real hub computer; those wait for go live (16.1).

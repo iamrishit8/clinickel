@@ -384,7 +384,7 @@ test('no alert is sent while the hub is out of reach', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: `Tell patients of ${doctor}` });
   state.reachable = false;
   await dialog.getByRole('button', { name: 'Send alert' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Phone the patients');
+  await expect(dialog.getByRole('alert')).toContainText('phone the patients');
   await page.keyboard.press('Escape');
 
   await expect(alerts).toContainText('Alerts cannot be sent', { timeout: 20_000 });
@@ -472,6 +472,10 @@ test('with the hub away the day stays, marked as earlier, and an arrival is kept
 
   await expect(page.getByText(/Could not refresh/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('region', { name: doctor })).toContainText('Asha Patil');
+  await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
+  await expect(page.getByText(/Saved on this device: Sunita Rao/)).toBeVisible();
+  await expect(page.getByText('Tokens waiting for a number: 1')).toBeVisible();
+  // Tapped again while it waits: still one request.
   await page.getByRole('button', { name: 'Sunita Rao has arrived' }).click();
   await expect(page.getByText(/Saved on this device: Sunita Rao/)).toBeVisible();
   await expect(page.getByText('Tokens waiting for a number: 1')).toBeVisible();

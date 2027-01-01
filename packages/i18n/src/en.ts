@@ -605,7 +605,7 @@ export const en = {
     done: (queued: number, toPhone: number) =>
       `Alert saved. Texts to send: ${String(queued)}. To phone: ${String(toPhone)}.`,
     unreachable:
-      'Not sent: the clinic server cannot be reached. Phone the patients who need to know.',
+      'No answer from the clinic server, so it may not have been sent. Try again: nobody is messaged twice. Or phone the patients who need to know.',
     notSent: 'Not sent. Close this and look again: the list may have changed.',
     offline: 'Alerts cannot be sent until the clinic server answers.',
     waitingToSend:
@@ -1130,7 +1130,8 @@ export const en = {
     agree: 'I agree to this',
     book: 'Book',
     incomplete: 'Choose a time, fill in every box and tick that you agree.',
-    notBooked: 'Not booked: no connection. Check your internet and press Book again.',
+    notBooked:
+      'No answer, so the booking is not confirmed. Check your internet and press Book again: it will not be made twice.',
     taken: 'Not booked: that time may just have gone, or you are already booked that day.',
     proveAgain: 'Please prove your phone number again.',
     failed: 'Not booked. Check what you entered, or call the clinic.',
