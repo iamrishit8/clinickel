@@ -43,7 +43,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 3.5 Hub packaging: installer, start on boot, automatic updates with rollback, encrypted local backup
 - [x] 3.6 Pairing a device by QR; hub health in the owner's screen
 - [x] 3.7 Fault-injection tests: outage mid-write, wrong clocks, duplicate delivery, week-long outage, hub replacement
-- [ ] 3.R Phase 3 review and exit test
+- [x] 3.R Phase 3 review and exit test
 
 ## Phase 4: Front desk
 
@@ -209,6 +209,12 @@ None.
 
 Newest first, a few lines per package.
 
+- **3.R:** Exit test, run 2027-01-01:
+  - With internet cut, three devices share patient changes; on reconnection the hub and cloud match exactly: **pass, simulated.** `server/src/faults/offline-clinic.db.test.ts`: three people signed in separately register, rename and find patients through the hub's routes while its line to the cloud fails and the cloud takes changes of its own; afterwards every synced table and the audit log are equal on both. It is one process with in-memory databases, and the three devices are three cookie jars.
+  - All tests: **pass** on macOS (`pnpm check` 539; browser 256, 16 skipped).
+  - **Not checked:** the exit test on three real devices, over Wi-Fi, with a real connection pulled (add to 16.1b); GitHub CI and Linux for Phase 3 (not pushed yet).
+  - Review: fixed a patient's page being able to show, for a moment offline, the device's copy of the patient opened before it. SECURITY promised database encryption from 3.5 that was not built; D060 records that the computer's disk encryption does it.
+  - Not fixed: a device whose person loses the right to read patients keeps its unsent "viewed offline" entries and retries them for ever (15.8). The open points under 3.1 to 3.7 below.
 - **3.7:** Fault tests are in `apps/server/src/faults` (TESTING.md). They found, and this fixed: a restored cloud silently missed new changes; a database lost during a write crashed the server; a late copy could replace a newer held change. A wrong hub clock is now shown to the owner (D059; migration 0022, so hub and cloud update together). `pnpm check` and all browser tests pass on macOS; CI has not run it (the new tests send signals to Postgres and will not run on Windows).
   - **Not checked:** a real power cut or pulled cable; power cut during a real update (only `hub.test.ts` covers rollback); a browser clearing its storage (entries waiting on that device are lost); the 3.5 iPhone "0 of 2 patients" failure did not recur in one full browser run and was not explained.
   - A hub replaced from backup does not know requests made after the backup. A device resending one after the hub has synced is told it is a duplicate; before that first sync it would register the patient twice.

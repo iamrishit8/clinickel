@@ -15,7 +15,8 @@ export function PatientsScreen({
   remembered: RefObject<string>;
 }) {
   return patientId ? (
-    <PatientPage patientId={patientId} roles={roles} />
+    // Nothing of one patient's page, such as the copy kept here, may show on another's.
+    <PatientPage key={patientId} patientId={patientId} roles={roles} />
   ) : (
     <PatientSearch roles={roles} remembered={remembered} offline={offline} />
   );

@@ -316,3 +316,9 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Wrong clock:** measured each round against the cloud and shown to the owner above two minutes. Nothing is blocked or rewritten: stopping work would be worse than a stamp that is wrong, and corrected times would no longer match on the two sides. A change made over a value still beats it whatever the clocks say (D053). A hub without cloud sync has nothing to compare with, and is not checked.
 - **Late copies:** a change held back is no longer replaced by an older copy of the same record.
 - **Lost connections** to Postgres are now reported on every connection, not only idle ones: one dropped during a write ended the server process.
+
+## D060 The hub's database is protected by the computer's disk encryption (2027-01-01)
+
+- **Choice:** PLAN 2.4 asks for the hub database to be encrypted at rest. The operating system does it (FileVault, BitLocker, LUKS), turned on at setup as RUNBOOK says. Backups are encrypted by Clinickel (D057).
+- **Why:** the embedded Postgres has no encryption of its own, and a key that lets the hub start unattended would sit on the same disk as the data.
+- **Limit:** nothing checks that it is on, and it protects a computer that is switched off, not one that is running. 15.1 to revisit: report it in hub health.

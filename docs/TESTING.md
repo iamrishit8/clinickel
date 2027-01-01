@@ -13,7 +13,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 
 - `createTestDatabase()` from `@clinickel/db/testing` gives PGlite as the application role; `freePort()` is there too. A few tests start the real embedded Postgres.
 - PGlite has one connection, so anything about concurrent writers needs the embedded Postgres (`jobs.db.test.ts`).
-- Faults: `apps/server/src/faults`. `sync-faults.db.test.ts` is a week apart, power and line lost at every step of catching up, redelivery, a wrong clock and a restored cloud; `hub-faults.db.test.ts` uses a real Postgres for a power cut mid-write and a hub replaced from backup; the outbox's cases are in `web/src/device/device.test.ts`. `sync/testing.ts` sets up a hub and cloud for any test. The power cut stops Postgres at once: it does not lose what the disk had only cached.
+- Faults: `apps/server/src/faults`. `sync-faults.db.test.ts` is a week apart, power and line lost at every step of catching up, redelivery, a wrong clock and a restored cloud; `hub-faults.db.test.ts` uses a real Postgres for a power cut mid-write and a hub replaced from backup; the outbox's cases are in `web/src/device/device.test.ts`. `offline-clinic.db.test.ts` is Phase 3's exit test: three signed-in devices on a hub with the cloud cut off, then hub and cloud compared. `sync/testing.ts` sets up a hub and cloud for any test. The power cut stops Postgres at once: it does not lose what the disk had only cached.
 - Hub: `apps/hub/src/release.db.test.ts` builds real releases, installs one, and drives update, rollback, restore and a killed supervisor (about a minute, several GB of temporary disk). `backup.db.test.ts` compares every row after a restore; `hub.test.ts` covers signatures, interrupted rollback and service definitions. **Not tested:** registering with launchd, systemd or Task Scheduler; anything on Windows.
 - `scripts/autopilot/run.test.mjs` drives the runner against a fake CLI and a local remote.
 
@@ -25,7 +25,7 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - Projects: desktop light, desktop dark, Android light, iPhone dark (WebKit).
 - Most tests are handed a signed-in owner by stubbing `/api/auth/session` (`signInAs`). `auth.spec.ts` turns that off and signs in for real; codes are limited per number, so each project uses its own staff member.
 - Import `test` and `expect` from `e2e/fixtures.ts`. It cuts off the internet (only the hub answers) and fails a test on any uncaught page error.
-- The device outbox and kept records: `apps/web/src/device/device.test.ts` (fake IndexedDB) and `e2e/offline.ts`, run inside the patients test. Offline fault cases arrive in 3.7.
+- The device outbox and kept records: `apps/web/src/device/device.test.ts` (fake IndexedDB) and `e2e/offline.ts`, run inside the patients test.
 - Who sees what: `access.db.test.ts` calls every route as each role, and as another clinic holding the first one's record IDs. A new route fails it until listed. `isolation.db.test.ts` checks every table's row-level security.
 
 `owner-hub.spec.ts` gives the "Hub and devices" screen its answers itself (a healthy hub, an unwell one, the cloud) and runs axe in both themes at phone and desktop width; the real answers are tested in `apps/server`. The QR code is decoded again in `ui`'s `qr.test.ts`; no phone camera has scanned it.
