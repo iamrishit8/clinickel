@@ -48,7 +48,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 ## Phase 4: Front desk
 
 - [x] 4.1 Doctor schedules, slots, holidays, online and walk-in quotas
-- [ ] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
+- [x] 4.2 Appointments: phone booking screen, reschedule, cancel, no-show
 - [ ] 4.3 Walk-in tokens and live queue: check-in, vitals, in consultation, done
 - [ ] 4.4 Priority for emergencies and the elderly, with a fairness rule and a recorded reason
 - [ ] 4.5 Wait-time estimate from each doctor's actual pace, shown as a range
@@ -206,6 +206,8 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 None.
 
 ## Handoff notes
+
+- **4.2:** Appointments are in (D062; ARCHITECTURE "Appointments"). Migrations 0025-0026: hub and cloud update together. 4.3: check-in should start from `appointments` (no "attended" status yet). 4.6: `channel: 'online'` and the online quota are counted by `openSlots`, but nothing books online. The iPhone patients browser test, now longer, failed twice (at different offline assertions) in part runs with all four profiles in parallel, and passed four times out of four alone; cause not confirmed. Hindi words need native review.
 
 Newest first, a few lines per package.
 

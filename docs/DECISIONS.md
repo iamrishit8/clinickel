@@ -331,3 +331,12 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Holidays** are date ranges. Changing one day's hours, or working on a holiday, is not offered yet.
 - **Who:** the owner sets weeks; the owner and reception add and cancel holidays; all staff see them.
 - **Limits:** sessions are not held to the branch's opening hours. Hub and cloud saving the same doctor at two branches apart could overlap them until either is saved again.
+
+## D062 Appointments are booked only through the hub; clashes are listed, not prevented (2027-01-01)
+
+- **Choice:** booking, moving, cancelling and marking need the hub (or the cloud). A device that cannot reach it queues nothing and shows no slot as free. Rejected: a device outbox for bookings, which would promise a caller a time nobody had checked.
+- **No database constraint on a slot:** hub and cloud apart may fill the same one, and neither booking may be refused when they meet. Both are listed under To move, as are bookings under a new holiday or a changed week. Nothing is moved or cancelled automatically.
+- **One booking a day per patient with each doctor.**
+- **Attendance:** only not coming is recorded, by hand, once the time has come. "Attended" comes with the queue (4.3).
+- **Limits:** 180 days ahead; no booking of a slot already begun; two sides apart can also take more places than a session offers in different slots (using walk-in places), which is not flagged. Patients are not told of a change until messages exist (phase 8). Online booking is 4.6.
+- **Who:** owner, doctor and receptionist.

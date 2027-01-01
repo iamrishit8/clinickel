@@ -32,11 +32,14 @@ export function PatientForm({
   patient,
   start,
   onDone,
+  onPicked,
 }: {
   /** The record being changed; none to register a new one. */
   patient?: PatientSummary;
   start?: { phone?: string; fullName?: string };
   onDone: () => void;
+  /** Takes the new or matched record instead of opening its page. */
+  onPicked?: (patientId: string) => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.patients;
@@ -142,7 +145,8 @@ export function PatientForm({
       if (!answer) return;
       toast.show({ tone: 'success', title: words.registered });
       onDone();
-      window.location.hash = patientHref(answer.result.patientId);
+      if (onPicked) onPicked(answer.result.patientId);
+      else window.location.hash = patientHref(answer.result.patientId);
     } catch (thrown) {
       const code = thrown instanceof ApiError ? thrown.code : 'internal';
       setError(
@@ -162,6 +166,16 @@ export function PatientForm({
     if (!pending) void save([]);
   }
 
+  const choose = onPicked
+    ? (one: PatientSummary) => (
+        <Button
+          aria-label={t.appointments.chooseNamed(one.fullName)}
+          onClick={() => onPicked(one.id)}
+        >
+          {t.appointments.choose}
+        </Button>
+      )
+    : undefined;
   const problem = (field: Wrong, text: string) => (wrong.includes(field) ? text : undefined);
   const onNumber =
     family.answer?.patients ??
@@ -183,7 +197,9 @@ export function PatientForm({
       {onNumber.length > 0 && matches.length === 0 && (
         <section className="flex flex-col gap-1">
           <h3 className="font-medium">{words.onThisNumber}</h3>
-          <PatientList label={words.onThisNumber} patients={onNumber} onOpen={onDone} />
+          <PatientList label={words.onThisNumber} patients={onNumber} onOpen={onDone}>
+            {choose}
+          </PatientList>
         </section>
       )}
       <TextField
@@ -239,7 +255,9 @@ export function PatientForm({
         <section role="alert" className="flex flex-col gap-2">
           <h3 className="font-medium text-warning">{words.mayExist}</h3>
           <p>{words.mayExistHelp}</p>
-          <PatientList label={words.mayExist} patients={matches} onOpen={onDone} />
+          <PatientList label={words.mayExist} patients={matches} onOpen={onDone}>
+            {choose}
+          </PatientList>
           <Button disabled={pending} onClick={() => void save(matches.map((one) => one.id))}>
             {words.registerAnyway}
           </Button>

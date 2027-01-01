@@ -30,6 +30,7 @@ import {
   clinics,
   consentEvents,
   doctorProfiles,
+  appointments,
   doctorSchedules,
   holidays,
   letterheads,
@@ -81,6 +82,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: letterheads, key: ['clinic_id'] },
   { table: doctorSchedules, key: ['clinic_id', 'membership_id', 'branch_id'] },
   { table: holidays, key: ['id'] },
+  { table: appointments, key: ['id'] },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

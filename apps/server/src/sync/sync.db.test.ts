@@ -1,5 +1,5 @@
 /** A hub and a cloud, each with its own database, speaking over the cloud's real routes. */
-import { newId, type StaffRole } from '@clinickel/core';
+import { newId, todayInIndia, weekdayOf, type StaffRole } from '@clinickel/core';
 import { findBrokenAuditEntries, SCHEMA_VERSION, searchAudit } from '@clinickel/db';
 import type { TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
 import { setOpeningHours } from '../identity/setup.ts';
+import { bookAppointment, cancelAppointment, markAppointment } from '../appointments/commands.ts';
 import { addHoliday, cancelHoliday, setDoctorSchedule } from '../schedule/commands.ts';
 import { mergePatients } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
@@ -412,6 +413,52 @@ describe('changes made on both sides while apart', () => {
         { active: false },
       ]);
     }
+  });
+
+  it('carries appointments, the later change to one standing', async () => {
+    const [branch] = await hub.asOwner<{ id: string }>('select id from branches limit 1');
+    const [doctor] = await hub.asOwner<{ id: string }>(
+      `select id from memberships where active and 'doctor' = any(roles) order by id limit 1`,
+    );
+    const [person] = await hub.asOwner<{ id: string }>(
+      'select id from patients where merged_into_id is null limit 1',
+    );
+    // The week left by the test above sits on Tuesdays.
+    let date = '';
+    for (let days = 1; !date && days < 9; days += 1) {
+      const next = todayInIndia(new Date(Date.now() + days * 86_400_000));
+      if (weekdayOf(next) === 2) date = next;
+    }
+    const { appointmentId } = (await execute(hub.database, bookAppointment, {
+      actor: owner,
+      input: {
+        patientId: person?.id,
+        branchId: branch?.id,
+        staffId: doctor?.id,
+        date,
+        time: '09:00',
+        channel: 'phone',
+      },
+    })) as { appointmentId: string };
+    await settle();
+    const status = async (at: TestDatabase) =>
+      at.asOwner<{ status: string }>('select status from appointments where id = $1', [
+        appointmentId,
+      ]);
+    expect(await status(cloud)).toEqual([{ status: 'booked' }]);
+
+    await execute(cloud.database, cancelAppointment, {
+      actor: owner,
+      input: { appointmentId, seen: { date, time: '09:00' }, reason: 'patient' },
+    });
+    await settle();
+    expect(await status(hub)).toEqual([{ status: 'cancelled' }]);
+    await expect(
+      execute(hub.database, markAppointment, {
+        actor: owner,
+        input: { appointmentId, seen: { date, time: '09:00' }, noShow: true },
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 
   it('never leaves the clinic without an owner', async () => {

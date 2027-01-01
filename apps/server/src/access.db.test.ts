@@ -1,3 +1,4 @@
+import type { ClinicSetup } from '@clinickel/contracts';
 /** Each role, over HTTP, can do exactly what is written here and nothing else. */
 import { createSmsSimulator } from '@clinickel/adapters';
 import type { Identity } from '@clinickel/contracts';
@@ -8,6 +9,8 @@ import {
   NOTICE_VERSION,
   STAFF_ROLES,
   type StaffRole,
+  todayInIndia,
+  weekdayOf,
 } from '@clinickel/core';
 import { seedDemoClinic } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
@@ -22,6 +25,8 @@ import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
+import * as appointments from './appointments/commands.ts';
+import * as appointmentQueries from './appointments/queries.ts';
 import * as schedule from './schedule/commands.ts';
 import * as hubHealth from './sync/health.ts';
 import * as hubs from './sync/hubs.ts';
@@ -46,6 +51,13 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/schedule/set-doctor-schedule': ownerOnly,
   'POST /api/schedule/add-holiday': ['owner', 'receptionist'],
   'POST /api/schedule/cancel-holiday': ['owner', 'receptionist'],
+  'POST /api/appointments/day': desk,
+  'POST /api/appointments/patient': desk,
+  'GET /api/appointments/to-move': desk,
+  'POST /api/appointments/book': desk,
+  'POST /api/appointments/move': desk,
+  'POST /api/appointments/cancel': desk,
+  'POST /api/appointments/mark': desk,
   'POST /api/identity/set-opening-hours': ownerOnly,
   'POST /api/identity/set-doctor-profile': ownerOnly,
   'POST /api/identity/set-letterhead': ownerOnly,
@@ -179,6 +191,9 @@ describe('routes', () => {
       ...queries,
       readSetup: setup.readSetup,
       readHolidays: schedule.readHolidays,
+      readDay: appointmentQueries.readDay,
+      readToMove: appointmentQueries.readToMove,
+      readPatientAppointments: appointmentQueries.readPatientAppointments,
       findPatients: patientQueries.findPatients,
       findExisting: patientQueries.findExisting,
       readPatient: patientQueries.readPatient,
@@ -195,6 +210,7 @@ describe('routes', () => {
       setDoctorSchedule: schedule.setDoctorSchedule,
       addHoliday: schedule.addHoliday,
       cancelHoliday: schedule.cancelHoliday,
+      ...appointments,
       ...consentCommands,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -280,7 +296,9 @@ describe('another clinic', () => {
     deviceId: '',
     hubId: '',
     holidayId: '',
+    appointmentId: '',
   };
+  const booked = { date: '', time: '' };
   const secrets: string[] = [];
   let outsider: Person;
 
@@ -331,6 +349,23 @@ describe('another clinic', () => {
       })
     ).result.id;
     theirs.deviceId = as('doctor').identity.deviceId;
+    const setup = await body<ClinicSetup>(owner, 'GET /api/identity/setup');
+    const week = setup.schedules.find((one) => one.branchId === theirs.branchId);
+    // The first day from tomorrow that this doctor sits.
+    for (let days = 1; !booked.date && days < 9; days += 1) {
+      const date = todayInIndia(new Date(Date.now() + days * 86_400_000));
+      const session = week?.sessions.find((one) => one.day === weekdayOf(date));
+      if (session) Object.assign(booked, { date, time: session.starts });
+    }
+    theirs.appointmentId = (
+      await body<{ result: { appointmentId: string } }>(owner, 'POST /api/appointments/book', {
+        patientId: theirs.patientId,
+        branchId: theirs.branchId,
+        staffId: week?.staffId,
+        ...booked,
+        channel: 'phone',
+      })
+    ).result.appointmentId;
     secrets.push(
       clinic.name,
       patient.fullName,
@@ -376,6 +411,9 @@ describe('another clinic', () => {
       ['GET /api/identity/devices'],
       ['GET /api/identity/setup'],
       ['GET /api/schedule/holidays'],
+      ['POST /api/appointments/day', { branchId: theirs.branchId, date: booked.date }],
+      ['POST /api/appointments/patient', { patientId }],
+      ['GET /api/appointments/to-move'],
       ['POST /api/patients/search', { search: 'Contractor' }],
       ['POST /api/patients/search', { search: '5550002400' }],
       ['POST /api/patients/existing', person],
@@ -389,7 +427,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel-/.test(
+        !/set-|add-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -398,7 +436,7 @@ describe('another clinic', () => {
     for (const [route, input] of reads) {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
-      const missing = /profile|overview/.test(route);
+      const missing = /profile|overview|appointments\/patient/.test(route);
       expect(response.status, route).toBe(missing ? 404 : 200);
       // What was asked about may be echoed in the log of the asking, so look for the rest.
       const text = await response.text();
@@ -410,6 +448,8 @@ describe('another clinic', () => {
 
   it('can change nothing in this one', async () => {
     const { patientId, otherPatientId, branchId, staffId, deviceId, hubId, holidayId } = theirs;
+    const { appointmentId } = theirs;
+    const seen = { appointmentId, seen: booked };
     const person = {
       fullName: 'Changed',
       phone: '+915550002499',
@@ -457,6 +497,13 @@ describe('another clinic', () => {
         { staffId, branchId: null, from: '2099-02-01', to: '2099-02-01', reason: 'Changed' },
       ],
       ['POST /api/schedule/cancel-holiday', { holidayId }],
+      [
+        'POST /api/appointments/book',
+        { patientId, branchId, staffId, ...booked, channel: 'phone' },
+      ],
+      ['POST /api/appointments/move', { ...seen, branchId, staffId, ...booked }],
+      ['POST /api/appointments/cancel', { ...seen, reason: 'clinic' }],
+      ['POST /api/appointments/mark', { ...seen, noShow: true }],
       ['POST /api/identity/reset-second-factor', { staffId }],
       ['POST /api/patients/update', { patientId, ...person, seen: person }],
       ['POST /api/patients/merge', { keepId: patientId, duplicateId: otherPatientId }],

@@ -20,6 +20,18 @@ flowchart TD
 
 With the hub out of reach the app goes on showing who was signed in, and signing out takes effect at once and is sent when the hub returns. With the internet down but the hub up, PINs and authenticator codes work; a new code by text does not.
 
+## Appointment
+
+```mermaid
+stateDiagram-v2
+  [*] --> booked : phone or desk
+  booked --> booked : moved
+  booked --> cancelled : patient, clinic or mistake
+  booked --> no_show : once its time has come
+  no_show --> booked : they did come
+  cancelled --> [*]
+```
+
 ## Build loop
 
 ```mermaid

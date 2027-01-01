@@ -51,6 +51,19 @@ async function currentIds(tx: TenantTx, ids: string[]): Promise<Map<string, stri
   return new Map(result.rows.map((row) => [row.start, row.current]));
 }
 
+/** The record in use for each of these, keyed by the ID asked about. */
+export async function currentPatientsById(tx: TenantTx, ids: string[]) {
+  if (ids.length === 0) return new Map<string, PatientRow>();
+  const belongsTo = await currentIds(tx, ids);
+  const current = new Map((await currentPatients(tx, ids)).map((row) => [row.id, row]));
+  return new Map(
+    ids.flatMap((id) => {
+      const row = current.get(belongsTo.get(id) ?? '');
+      return row ? [[id, row] as const] : [];
+    }),
+  );
+}
+
 /** The record and every record merged into it, however indirectly. */
 export function patientGroup(tx: TenantTx, patientId: string): Promise<PatientRow[]> {
   const down = sql`(

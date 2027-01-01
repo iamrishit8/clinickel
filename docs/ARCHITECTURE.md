@@ -77,6 +77,17 @@ Rules are in `core/scheduling`, commands in `apps/server/src/schedule` (`/api/sc
 - `doctorDay` gives a date's slots and `placesLeft` applies the quotas. **Bookings (4.2, 4.6) must use both on the server**, with the clinic row locked.
 - **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub saves nothing and keeps what was typed; a resent save is made once. The day view already loaded stays, marked as earlier; nothing is kept on the device. Between hub and cloud a week wins as a whole by the later save, and holidays are merged record by record.
 
+## Appointments
+
+Rules are in `core/scheduling/appointment.ts`, commands and reads in `apps/server/src/appointments` (`/api/appointments`), screens in `apps/web/src/appointments` inside the Appointments section: Day, Book, To move, Holidays (D062).
+
+- `appointments`: patient, branch, doctor, date, time, status (`booked`, `cancelled`, `no_show`), channel (`phone`, `desk`, `online`) and cancel reason. Never removed. No unique constraint on a slot.
+- Booking and moving lock the clinic row, then check the slot with `openSlots` and that the patient is not already booked with that doctor that day, across merged records.
+- A change names the date and time the person saw; one moved since is refused.
+- `appointmentProblem` finds bookings that a holiday, a changed week or two sides booking apart have left without a place. They are worked out when read, and listed under To move.
+- Each read records which patients were shown.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub queues nothing: no slot is called free, and a change is not made and says so. Between hub and cloud each appointment is merged as one record.
+
 ## Roles and permissions
 
 A `Permission` is one action and the roles that may do it; `execute` and `query` refuse anyone else. Sets live in `core/<module>/permissions.ts` and are gathered in `core/access-matrix.ts` (the matrix is in SECURITY.md, D043). A new set goes into `ALL_PERMISSIONS`, a new route into `apps/server/src/access.db.test.ts`. The app uses `sectionsFor` and `usableRoles` only to choose what to show.

@@ -1,6 +1,7 @@
 /** Shared validation schemas and API types. */
 export const API_VERSION = 'v1';
 
+export * from './appointments.ts';
 export * from './audit.ts';
 export * from './auth.ts';
 export * from './errors.ts';

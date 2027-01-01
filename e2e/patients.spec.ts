@@ -5,6 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
+import { bookingForACaller } from './booking.ts';
 import { consentForAChild } from './consent.ts';
 import { expect, test } from './fixtures.ts';
 import { throughAnOutage } from './offline.ts';
@@ -14,11 +15,15 @@ test.use({ stubSignIn: false });
 const PROJECTS: Partial<
   Record<
     string,
-    Record<'doctor' | 'family' | 'phone' | 'child' | 'childPhone' | 'away' | 'awayPhone', string>
+    Record<
+      'doctor' | 'doctorName' | 'family' | 'phone' | 'child' | 'childPhone' | 'away' | 'awayPhone',
+      string
+    >
   >
 > = {
   'desktop-light': {
     doctor: '5550000101',
+    doctorName: 'Dr. Arjun Deshpande',
     family: 'Gokhale',
     phone: '55500 07001',
     child: 'Ira Kelkar',
@@ -28,6 +33,7 @@ const PROJECTS: Partial<
   },
   'iphone-dark': {
     doctor: '5550000102',
+    doctorName: 'Dr. Farida Shaikh',
     family: 'Sathe',
     phone: '55500 07002',
     child: 'Neel Barve',
@@ -158,6 +164,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await expect(results.getByRole('link')).toHaveCount(3);
 
   await page.unroute('**/api/patients/**');
+  await bookingForACaller(page, info, look, { phone, name: son, doctor: project.doctorName });
+  await page.goto('/#/patients');
   const { child, childPhone } = project;
   await consentForAChild(page, info, look, { child, phone: childPhone });
   const { away, awayPhone } = project;

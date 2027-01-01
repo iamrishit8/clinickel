@@ -66,10 +66,11 @@ async function hub(page: Page, schedules: unknown[] = [{ staffId: doctorId, bran
     holidays: [] as object[],
     writes: [] as { path: string; body: Record<string, unknown>; key: string }[],
   };
-  await page.route('**/api/{identity,schedule}/**', async (route) => {
+  await page.route('**/api/{identity,schedule,appointments}/**', async (route) => {
     const request = route.request();
     if (!state.reachable) return route.abort();
     const path = new URL(request.url()).pathname.replace('/api/', '');
+    if (path === 'appointments/day') return route.fulfill({ json: [] });
     if (request.method() === 'GET') {
       const answers: Record<string, unknown> = {
         'identity/clinic': clinic,
@@ -82,6 +83,8 @@ async function hub(page: Page, schedules: unknown[] = [{ staffId: doctorId, bran
         },
         'schedule/holidays': state.holidays,
       };
+      // Nothing booked.
+      if (path.startsWith('appointments/')) return route.fulfill({ json: [] });
       return route.fulfill({ json: answers[path] ?? null });
     }
     const body = request.postDataJSON() as Record<string, unknown>;
@@ -146,6 +149,10 @@ test('the desk sees the day’s slots, and a holiday closes them', async ({ page
   const state = await hub(page);
   await page.goto('/#/appointments');
   const doctor = page.getByRole('region', { name: 'Dr. Arjun Deshpande' });
+  const later = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+    new Date(Date.now() + 2 * 86_400_000),
+  );
+  await page.getByLabel('Date').fill(later);
   await expect(doctor.getByText('4 places · 1 held for walk-ins · up to 2 online')).toBeVisible();
   await expect(doctor.getByRole('listitem')).toHaveText(['10:00', '10:15', '10:30', '10:45']);
   await look(page, info, 'slots');
@@ -156,6 +163,7 @@ test('the desk sees the day’s slots, and a holiday closes them', async ({ page
   expect(state.writes).toEqual([]);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   await page.getByLabel(/^First day/).fill(today);
+  await page.getByLabel(/^Last day/).fill(later);
   await page.getByLabel(/^Reason/).fill('Festival');
   await page.getByRole('button', { name: 'Add holiday' }).click();
   await expect(page.getByRole('list', { name: 'Holidays' })).toContainText('Festival');
@@ -163,12 +171,12 @@ test('the desk sees the day’s slots, and a holiday closes them', async ({ page
     staffId: null,
     branchId: null,
     from: today,
-    to: today,
+    to: later,
     reason: 'Festival',
   });
   await look(page, info, 'holidays');
 
-  await page.getByRole('tab', { name: 'Slots' }).click();
+  await page.getByRole('tab', { name: 'Day', exact: true }).click();
   await expect(doctor.getByText('No appointments: Festival')).toBeVisible();
   await expect(doctor.getByRole('listitem')).toHaveCount(0);
 

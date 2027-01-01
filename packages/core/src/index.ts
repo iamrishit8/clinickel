@@ -38,6 +38,7 @@ export * from './ids.ts';
 export * from './people.ts';
 export * from './permissions.ts';
 export * from './scheduling/permissions.ts';
+export * from './scheduling/appointment.ts';
 export * from './scheduling/schedule.ts';
 export * from './sections.ts';
 export * from './patients/age.ts';

@@ -30,7 +30,7 @@ export function PatientList({
   /** For a list inside a dialog, which opening the page already behind it would not close. */
   onOpen?: () => void;
   /** What can be done with one of them. */
-  children?: (patient: PatientSummary) => ReactNode;
+  children?: ((patient: PatientSummary) => ReactNode) | undefined;
 }) {
   return (
     <ul aria-label={label} className="flex flex-col gap-2">
