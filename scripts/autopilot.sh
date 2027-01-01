@@ -25,6 +25,8 @@ case "$1" in
   --background)
     # caffeinate keeps the Mac awake while the runner lives.
     nohup caffeinate -is node scripts/autopilot/run.mjs >>.autopilot/runner.log 2>&1 &
+    # Pauses the runner at 90% of the session limit (AUTOPILOT_PAUSE_AT).
+    nohup node scripts/autopilot/usage-guard.mjs >>.autopilot/runner.log 2>&1 &
     echo "Started. Follow with: tail -f .autopilot/runner.log" ;;
   *)
     exec caffeinate -is node scripts/autopilot/run.mjs ;;
