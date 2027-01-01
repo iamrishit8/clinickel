@@ -97,6 +97,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
+| `medicine.read`       | yes   | yes    |              | yes        |     |            |        |
+| `medicine.add`        |       | yes    |              | yes        |     |            |        |
+| `medicine.remove`     |       | yes    |              | yes        |     |            |        |
 | `hub.add`             | yes   |        |              |            |     |            |        |
 | `hub_health.read`     | yes   |        |              |            |     |            |        |
 | `hub.list`            | yes   |        |              |            |     |            |        |
@@ -106,6 +109,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
 - The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
 - Visit notes (D073) use the same permissions; readings and each save are logged against the patient, and the table refuses delete. A note typed on a device stays there until the hub has it.
+- The medicine catalogue names no patient (D074): doctors and pharmacists keep it, the owner reads it. Searches are not logged; additions and removals are. The table refuses delete.
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.

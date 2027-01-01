@@ -37,6 +37,7 @@ export {
   type TextFieldProps,
 } from './components/Field.tsx';
 export { QrCode } from './components/QrCode.tsx';
+export { SearchPicker, type SearchPickerProps } from './components/SearchPicker.tsx';
 export { StatTile, type StatTileProps } from './components/StatTile.tsx';
 export {
   DataView,

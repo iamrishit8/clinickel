@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
+import { medicineOperations } from '../prescribing/medicines.ts';
+import { referenceFor } from '../prescribing/reference.ts';
 import { addClinicalEntry, endClinicalEntry, saveVisitNote } from '../encounters/commands.ts';
 import { readClinicalSummary, readVisitNotes } from '../encounters/queries.ts';
 import { addStaff, updateStaff } from '../identity/commands.ts';
@@ -192,6 +194,32 @@ describe('sync between a hub and the cloud', () => {
           input: { patientId },
         });
         expect(mine).toMatchObject({ complaints: 'Fever', diagnosis: 'Viral', plan: 'Fluids' });
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    'carries the medicines a clinic adds, and one taken off, both ways',
+    async () => {
+      const { add, remove, list } = medicineOperations(referenceFor(undefined));
+      const addAt = async (at: TestDatabase, brand: string) =>
+        (
+          await execute(at.database, add, {
+            actor: owner,
+            input: { brand, salts: [{ name: 'Salt', strength: '5 mg' }], form: 'tablet' },
+          })
+        ).id;
+      const atHub = await addAt(hub, 'Hubmade');
+      await addAt(cloud, 'Cloudmade');
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      await execute(cloud.database, remove, { actor: owner, input: { medicineId: atHub } });
+      await sync();
+      await expectSame();
+      for (const at of [hub, cloud]) {
+        const { medicines } = await query(at.database, list, { actor: owner, input: {} });
+        expect(medicines.map((one) => one.brand)).toEqual(['Cloudmade']);
       }
     },
     SLOW,

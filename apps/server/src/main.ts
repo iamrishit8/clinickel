@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSmsSimulator } from '@clinickel/adapters';
+import { createDemoDrugCatalogue, createSmsSimulator } from '@clinickel/adapters';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { startBackups } from './backup/backup.ts';
@@ -76,6 +76,8 @@ async function start(): Promise<void> {
     config.tls && (await createSecureListener({ ...config.tls, host: config.host, logger }));
   const app = createApp({
     api: { database, auth: createAuth({ database, sms, logger }) },
+    // Invented medicines go with invented people. No real medicine database is connected yet.
+    ...(config.seedDemo && { drugs: createDemoDrugCatalogue() }),
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
     ...(config.seedDemo && { smsInbox: sms }),
     ...((config.mode === 'cloud' || config.seedDemo) && { publicPages: { sms } }),

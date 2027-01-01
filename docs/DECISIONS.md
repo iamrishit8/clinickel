@@ -439,3 +439,13 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **No lost updates:** a save carries what was seen, as patient edits do (D053). A clash is refused whole and the doctor picks; sections they never touched keep the saved text.
 - **On the device:** unsent text is stored in IndexedDB, unencrypted, and removed when the hub has it. This narrows D072's "nothing clinical on devices" to nothing the hub already holds. Rejected: memory only, which loses a consultation's typing to a reload or a flat battery while the hub is away.
 - **Own queue:** not outbox entries, because a note changes while it waits. A request that may have arrived is repeated unchanged under its key before anything newer is sent.
+
+## D074 The catalogue is a drug database plus the clinic's own list, searched by our own rules (2027-01-01)
+
+- **Two sources:** the licensed database stays behind an adapter and is indexed in memory; only what a clinic adds is in Postgres, with row-level security and sync. Rejected: loading the database into every clinic's tables, which multiplies a few hundred thousand rows by clinic and makes each update a sync.
+- **Demonstration data:** invented brands over real salt names. Offered only with demo data on and to the demo clinic, so it cannot reach a live one. A live clinic has only its own list until a database is licensed, and the screen says so.
+- **Search in `core`:** edit distance over the distinct words, the same on hub and cloud. Rejected: `pg_trgm`, which is weak on short words and swapped letters and needs an extension in both Postgres and PGlite.
+- **Safety:** figures are never respelt, so 500 cannot find 650. A respelt match says "Check the name" and Enter alone does not take it, because look-alike names are common.
+- **No editing:** a wrong entry is taken off and added again. Doctors and pharmacists add and remove; the owner can read, so the activity log shows them what changed.
+- **Listed in the page:** matches appear under the box, not in a pop-up, which hid the rest of the screen from screen readers.
+- **Offline:** not cached on devices; the hub is on the clinic's network.

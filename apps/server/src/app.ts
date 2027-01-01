@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@clinickel/core';
-import type { Sms, SmsSimulator } from '@clinickel/adapters';
+import type { DrugCatalogue, Sms, SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
 import { MAX_LOGO_URL_LENGTH } from '@clinickel/contracts';
@@ -19,6 +19,7 @@ import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { clinicalRoutes } from './encounters/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
+import { medicineRoutes } from './prescribing/routes.ts';
 import { patientRoutes } from './patients/routes.ts';
 import { appointmentRoutes } from './appointments/routes.ts';
 import { queueRoutes } from './queue/routes.ts';
@@ -54,6 +55,8 @@ export interface AppOptions {
   publicPages?: { sms: Sms };
   /** The hub computer's facts, for the owner's screen. Absent in the cloud. */
   hubMachine?: HubMachine;
+  /** The connected medicine database. Without one, only a clinic's own medicines are listed. */
+  drugs?: DrugCatalogue;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -79,6 +82,7 @@ export function createApp({
   localTls,
   hubMachine,
   publicPages,
+  drugs,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -163,6 +167,7 @@ export function createApp({
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));
+    app.route('/api/medicines', medicineRoutes(api.database, api.auth, drugs));
     app.route('/api/patients', patientRoutes(api.database, api.auth));
     app.route('/api/schedule', scheduleRoutes(api.database, api.auth));
     app.route('/api/appointments', appointmentRoutes(api.database, api.auth));

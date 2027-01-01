@@ -27,6 +27,8 @@ import * as consentCommands from './consent/commands.ts';
 import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
+import { medicineOperations } from './prescribing/medicines.ts';
+import { referenceFor } from './prescribing/reference.ts';
 import * as setup from './identity/setup.ts';
 import * as appointments from './appointments/commands.ts';
 import * as appointmentQueries from './appointments/queries.ts';
@@ -100,6 +102,10 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/end': ['doctor'],
   'POST /api/clinical/notes': ['doctor'],
   'POST /api/clinical/save-note': ['doctor'],
+  'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
+  'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
+  'POST /api/medicines/add': ['doctor', 'pharmacist'],
+  'POST /api/medicines/remove': ['doctor', 'pharmacist'],
   'POST /api/consent/overview': lookUp,
   'POST /api/consent/record': desk,
   'POST /api/consent/withdraw': desk,
@@ -215,7 +221,10 @@ describe('routes', () => {
   });
 
   it('are behind a permission from the matrix', () => {
+    const medicines = medicineOperations(referenceFor(undefined));
     const reads = {
+      searchMedicines: medicines.search,
+      listMedicines: medicines.list,
       ...queries,
       readSetup: setup.readSetup,
       readHolidays: schedule.readHolidays,
@@ -252,6 +261,8 @@ describe('routes', () => {
       removeScreen: screens.removeScreen,
       ...consentCommands,
       ...clinicalCommands,
+      addMedicine: medicines.add,
+      removeMedicine: medicines.remove,
       ...visit,
       addHub: hubs.addHub,
       revokeHub: hubs.revokeHub,
@@ -340,6 +351,7 @@ describe('another clinic', () => {
     appointmentId: '',
     entryId: '',
     screenId: '',
+    medicineId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -428,7 +440,15 @@ describe('another clinic', () => {
         channel: 'phone',
       })
     ).result.appointmentId;
+    theirs.medicineId = (
+      await body<{ result: { id: string } }>(as('doctor'), 'POST /api/medicines/add', {
+        brand: 'Zubinol',
+        salts: [{ name: 'Zubinamide', strength: '5 mg' }],
+        form: 'tablet',
+      })
+    ).result.id;
     secrets.push(
+      'Zubinamide',
       clinic.name,
       patient.fullName,
       'Front desk computer',
@@ -485,6 +505,8 @@ describe('another clinic', () => {
       ['POST /api/patients/profile', { patientId }],
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
+      ['POST /api/medicines/search', { text: 'zubinol' }],
+      ['POST /api/medicines/own', {}],
       ['POST /api/consent/overview', { patientId }],
       [`GET /api/audit/entries?entityId=${patientId}`],
       ['GET /api/audit/entries'],
@@ -495,7 +517,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|save-note|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -604,6 +626,7 @@ describe('another clinic', () => {
         { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },
       ],
       ['POST /api/hubs/revoke', { hubId }],
+      ['POST /api/medicines/remove', { medicineId: theirs.medicineId }],
     ];
     for (const [route, input] of writes) {
       expect((await outsider.send(route, input)).status, route).toBe(404);

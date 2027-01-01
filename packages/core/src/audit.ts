@@ -3,6 +3,7 @@ import { CONSENT_PERMISSIONS } from './consent/permissions.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
 import { PATIENT_PERMISSIONS } from './patients/permissions.ts';
+import { MEDICINE_PERMISSIONS } from './prescribing/permissions.ts';
 import { isAllowed, type Actor, type Permission } from './permissions.ts';
 import { DELAY_PERMISSIONS, QUEUE_PERMISSIONS, SCREEN_PERMISSIONS } from './queue/permissions.ts';
 import { APPOINTMENT_PERMISSIONS } from './scheduling/permissions.ts';
@@ -40,6 +41,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   delay_message: DELAY_PERMISSIONS.list,
   consent: CONSENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
+  medicine: MEDICINE_PERMISSIONS.readMedicines,
 };
 
 export function canSeeAuditDetails(actor: Actor, entityType: string): boolean {
@@ -58,6 +60,7 @@ const NOT_ABOUT_PATIENTS = new Set([
   'doctor_profile',
   'letterhead',
   'hub',
+  'medicine',
   'waiting_screen',
   'delay_notice',
 ]);

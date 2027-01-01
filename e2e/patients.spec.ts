@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
 import { bookingForACaller } from './booking.ts';
 import { consentForAChild } from './consent.ts';
+import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
 import { visitNotes } from './notes.ts';
 import { patientSummary } from './summary.ts';
@@ -92,8 +93,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
   const project = PROJECTS[info.project.name];
   test.skip(!project, 'one desktop and one phone');
   if (!project) return;
-  // Two journeys on one sign-in, with several accessibility scans.
-  test.slow();
+  // Several journeys on one sign-in, with many accessibility scans: long on a busy machine.
+  test.setTimeout(180_000);
   const { doctor, family, phone } = project;
   const [mother, son] = [`Vidya ${family}`, `Tanmay ${family}`];
   const dialog = page.getByRole('dialog', { name: FORMS });
@@ -187,6 +188,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await consentForAChild(page, info, look, { child, phone: childPhone });
   await patientSummary(page, info);
   await visitNotes(page, info);
+  await medicineCatalogue(page, info);
+  await page.goto('/#/patients');
   const { away, awayPhone } = project;
   await page.keyboard.press('Escape');
   await throughAnOutage(page, info, look, { family: away, phone: awayPhone });

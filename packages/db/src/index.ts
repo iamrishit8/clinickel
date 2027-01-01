@@ -35,6 +35,7 @@ export * from './consent.ts';
 export * from './patients.ts';
 export * from './appointments.ts';
 export * from './delay.ts';
+export * from './medicines.ts';
 export * from './queue.ts';
 export * from './schedule.ts';
 export * from './setup.ts';

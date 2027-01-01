@@ -36,6 +36,7 @@ import {
   holidays,
   letterheads,
   membershipBranches,
+  medicines,
   memberships,
   openingPeriods,
   patients,
@@ -87,6 +88,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: holidays, key: ['id'] },
   { table: appointments, key: ['id'] },
   { table: queueEntries, key: ['id'] },
+  { table: medicines, key: ['id'] },
   { table: clinicalEntries, key: ['id'], appendOnly: true },
   { table: visitNotes, key: ['clinic_id', 'patient_id', 'membership_id', 'date', 'section'] },
 ];

@@ -158,6 +158,15 @@ Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/a
 - A note can be written on its date and the next. Signing and versions are 5.7.
 - **Offline:** every change is written to the device (`notes` in IndexedDB) before it is sent, and removed once the hub has it. With the hub out of reach it waits, survives reloads and sign-out, and goes when its writer is next signed in and connected. Saved text the device never loaded reads "Not loaded".
 
+## Medicine catalogue
+
+Two sources searched as one (D074): the connected drug database (`packages/adapters/src/drugs`) and `medicines`, those a clinic added. Ranking is in `core/prescribing/search.ts`, the server in `apps/server/src/prescribing` (`/api/medicines/search`, `/own`, `/add`, `/remove`), screens in `apps/web/src/medicines` (on Consultations).
+
+- A medicine is a brand (or none), one to eight salts each with a strength, and a form. Added ones are taken off the list, never deleted or edited. A prescription must copy the words, not only point at the row.
+- Search: every word typed must be found, by its beginning. Words of four letters or more may be respelt by one (two from six letters); figures never. A match that needed respelling is marked `exact: false`, ranked after the others, and not picked by Enter alone.
+- `MedicineSearch` is the picker for the prescription writer (`SearchPicker` in `ui`).
+- **Offline:** the hub holds both sources, so search and changes work with no internet. A device that cannot reach the hub says it cannot search or save; nothing of the catalogue is kept on it, and typed input stays. Added medicines sync both ways; the later change wins.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.
@@ -183,7 +192,7 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
-- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries, clinical entries. The audit log too, as below.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries, clinical entries, visit notes, medicines. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
 - **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.

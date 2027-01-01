@@ -267,6 +267,20 @@
       "when": 1798822620775,
       "tag": "0037_protect-visit-notes",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798823605864,
+      "tag": "0038_medicines",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798823606564,
+      "tag": "0039_protect-medicines",
+      "breakpoints": true
     }
   ]
 }

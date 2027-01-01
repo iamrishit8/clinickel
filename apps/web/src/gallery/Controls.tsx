@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogClose,
   Menu,
+  SearchPicker,
   SelectField,
   Tabs,
   TextArea,
@@ -14,6 +15,29 @@ import {
 } from '@clinickel/ui';
 import { useState, type FormEvent } from 'react';
 import { GallerySection } from './GallerySection.tsx';
+
+const SALTS = ['Amoxicillin', 'Amlodipine', 'Paracetamol'];
+
+function PickerSample() {
+  const [query, setQuery] = useState('');
+  const typed = query.trim().toLowerCase();
+  const items = typed ? SALTS.filter((salt) => salt.toLowerCase().startsWith(typed)) : [];
+  return (
+    <SearchPicker<string>
+      label="Search picker"
+      hint="Try “am”."
+      query={query}
+      onQueryChange={setQuery}
+      items={items}
+      itemKey={(salt) => salt}
+      itemLabel={(salt) => salt}
+      renderItem={(salt) => salt}
+      onPick={setQuery}
+      status={typed && items.length === 0 ? 'Nothing matches.' : undefined}
+      pickFirst
+    />
+  );
+}
 
 export function Controls() {
   const { show } = useToast();
@@ -66,6 +90,7 @@ export function Controls() {
         <TextArea label="Complaint" />
         <TextField label="Age" defaultValue="640" error="Enter an age from 0 to 120." />
         <Checkbox label="Send reminders on WhatsApp" />
+        <PickerSample />
       </div>
 
       <div className="flex flex-wrap gap-3">

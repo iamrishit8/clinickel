@@ -18,3 +18,4 @@ export * from './sync.ts';
 export * from './visit.ts';
 export * from './delay.ts';
 export * from './clinical.ts';
+export * from './medicines.ts';

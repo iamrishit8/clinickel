@@ -50,6 +50,7 @@ React components exported by `@clinickel/ui`. Use them instead of styling bare e
 | `Button`                                   | `primary` once per view; `secondary` (default), `quiet`, `danger`. Set `pending` while it works   |
 | `TextField`, `TextArea`, `SelectField`     | Always labelled. `error` says what to fix. Select is the device's own list, for short fixed lists |
 | `Checkbox`, `RadioGroup`                   | Native controls                                                                                   |
+| `SearchPicker`                             | A long list found by typing. Matches list under the box. `pickFirst` only when it is no guess     |
 | `Dialog`, `DialogClose`                    | A short task. A tap outside does not close it. A bottom sheet on phones                           |
 | `ConfirmDialog`                            | Before something that matters. Name the action on the button; focus starts on the safe choice     |
 | `Menu`                                     | Actions, not values                                                                               |

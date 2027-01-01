@@ -11,7 +11,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | WhatsApp            | 8              | pending   | business account, number, sender registration |
 | Hub updates         | 3.5            | in place  | a web address for files; a signing key        |
 | Video               | 8              | pending   | provider key                                  |
-| Drug database       | 5              | pending   | licence (e.g. MIMS/CIMS)                      |
+| Drug database       | 5.3            | in place  | licence (e.g. MIMS/CIMS)                      |
 | Labs                | 11             | pending   | partner agreements                            |
 | ABDM / ABHA         | 14             | pending   | sandbox access, certification                 |
 
@@ -40,6 +40,12 @@ The browser's `speechSynthesis` on the display; no account or key. Which voices 
 ## Token printer
 
 No integration: the slip goes through the browser's print dialog, so any installed printer works and there is nothing to simulate. Browser tests stand in for the dialog. No real printer has been tried. Printing without the dialog would need the browser's kiosk printing or a local print service.
+
+## Drug database
+
+`DrugCatalogue` in `packages/adapters/src/drugs`: a name, whether it is demonstration data, and `medicines()` (brand, salts with strengths, form, a stable ID). The server indexes it once in memory (D074). The simulator is about 120 entries of real salt names under invented brands, unchecked by anyone qualified. It is used only with demo data on, and only for the demo clinic, so a live clinic sees only the medicines it added. It has no interactions data; 5.6 extends it.
+
+Go live: license a database; add an adapter that reads a copy kept on the hub, so that search works with no internet; set `demonstration: false`; map its forms to `MEDICINE_FORMS`. Measure memory and search time on a reception PC with the full set. A clinic medicine that the database also has is shown once.
 
 ## SMS
 

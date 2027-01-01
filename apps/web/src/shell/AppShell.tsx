@@ -10,6 +10,7 @@ import type { SessionControls } from '../auth/session.ts';
 import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
 import { OutboxBanner } from '../device/OutboxBanner.tsx';
 import { HubScreen } from '../hub/HubScreen.tsx';
+import { MedicinesScreen } from '../medicines/MedicinesScreen.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
 import { DayView } from '../queue/DayView.tsx';
 import { QueueScreen } from '../queue/QueueScreen.tsx';
@@ -96,6 +97,7 @@ function Screen({
   if (section === 'settings') return <SetupScreen staffId={staffId} />;
   // Attendance and pay, which the accountant's screen is for, come later.
   if (section === 'staff' && roles.includes('owner')) return <StaffScreen staffId={staffId} />;
+  if (section === 'consultations') return <MedicinesScreen roles={roles} />;
   if (section === 'patients') {
     const patientId = patientFromHash(hash);
     // A new page for each patient, so nothing open about one is left for the next.
