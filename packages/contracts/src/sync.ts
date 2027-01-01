@@ -48,6 +48,51 @@ export const syncPushLogInput = z.strictObject({
 
 export const syncPushLogOutput = z.object({ written: z.int().nonnegative() });
 
+/** A hub's key is `<clinic ID>.<secret>`. */
+export const HUB_KEY_PATTERN =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+
+/** A hub the owner has let into the cloud. */
+export interface SyncHub {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+/** A change from the other side that could not yet be applied. */
+export interface HeldChange {
+  table: string;
+  /** The database's error code: what kind of obstacle, never the values. */
+  errorCode: string;
+  heldAt: string;
+  /** Given for people on the staff only. */
+  name: string | null;
+}
+
+/** How the clinic's hub is doing, or what the cloud can say about its own side. */
+export interface HubHealth {
+  server: 'hub' | 'cloud';
+  /** The server's clock, against which the ages below are judged. */
+  checkedAt: string;
+  version: string;
+  held: { count: number; changes: HeldChange[] };
+  /** Facts about the hub computer. Null in the cloud. */
+  machine: null | {
+    /** Null when this hub offers no HTTPS, so no device can be set up. */
+    pairing: { addresses: string[]; fingerprint: string } | null;
+    backup: {
+      on: boolean;
+      secondPlace: boolean;
+      last: { at: string; copied: boolean } | null;
+    };
+    /** Null when the hub was not installed with its updater. */
+    update: { staged: string | null; failed: string | null } | null;
+    freeBytes: number | null;
+    sync: { on: boolean; lastSyncedAt: string | null; unsent: number };
+  };
+}
+
 /** The device makes the secret and sends only its SHA-256, so the cloud never holds the key. */
 export const addHubInput = z.strictObject({
   name: z.string().trim().min(1).max(80),

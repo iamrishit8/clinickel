@@ -36,6 +36,7 @@ export {
   type TextAreaProps,
   type TextFieldProps,
 } from './components/Field.tsx';
+export { QrCode } from './components/QrCode.tsx';
 export { StatTile, type StatTileProps } from './components/StatTile.tsx';
 export {
   DataView,

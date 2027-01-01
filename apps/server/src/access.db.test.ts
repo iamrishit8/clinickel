@@ -22,6 +22,7 @@ import * as consentQueries from './consent/queries.ts';
 import * as commands from './identity/commands.ts';
 import * as queries from './identity/queries.ts';
 import * as setup from './identity/setup.ts';
+import * as hubHealth from './sync/health.ts';
 import * as hubs from './sync/hubs.ts';
 import { createLogger } from './logger.ts';
 import { execute } from './pipeline/command.ts';
@@ -63,6 +64,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/consent/withdraw': desk,
   'GET /api/audit/entries': ownerOnly,
   'GET /api/audit/check': ownerOnly,
+  'GET /api/hubs/health': ownerOnly,
   'GET /api/hubs/list': ownerOnly,
   'POST /api/hubs/add': ownerOnly,
   'POST /api/hubs/revoke': ownerOnly,
@@ -177,6 +179,7 @@ describe('routes', () => {
       readAudit: auditQueries.readAudit,
       readConsent: consentQueries.readConsent,
       readHubs: hubs.readHubs,
+      readHealth: hubHealth.readHealth(undefined),
     };
     const writes = {
       ...commands,
@@ -360,6 +363,7 @@ describe('another clinic', () => {
       [`GET /api/audit/entries?entityId=${patientId}`],
       ['GET /api/audit/entries'],
       ['GET /api/audit/check'],
+      ['GET /api/hubs/health'],
       ['GET /api/hubs/list'],
     ];
     const listed = Object.keys(ROUTES).filter(

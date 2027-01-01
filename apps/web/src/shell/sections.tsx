@@ -4,6 +4,7 @@ import {
   FlaskIcon,
   HistoryIcon,
   HomeIcon,
+  HubIcon,
   MessageIcon,
   NotesIcon,
   PeopleIcon,
@@ -32,5 +33,6 @@ export const sectionIcons: Record<Section, ComponentType> = {
   staff: StaffIcon,
   reports: ReportIcon,
   activity: HistoryIcon,
+  hub: HubIcon,
   settings: SettingsIcon,
 };

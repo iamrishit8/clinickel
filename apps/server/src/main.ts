@@ -78,6 +78,17 @@ async function start(): Promise<void> {
     ...(config.seedDemo && { smsInbox: sms }),
     ...(webBuilt && { webDir }),
     ...(secure && { localTls: secure }),
+    // Only a hub has TLS of its own, and its data directory with it.
+    ...(config.tls && {
+      hubMachine: {
+        dataDir: config.tls.dataDir,
+        httpPort: config.port,
+        tls: secure || undefined,
+        backup: config.backup && { secondPlace: config.backup.copyDir !== undefined },
+        statePath: config.hubState,
+        syncs: config.sync !== undefined,
+      },
+    }),
     config,
     logger,
     healthChecks: [{ name: 'database', check: () => database.ping() }],

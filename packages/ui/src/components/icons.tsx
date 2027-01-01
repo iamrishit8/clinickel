@@ -18,6 +18,7 @@ const icon = (path: string) =>
     );
   };
 
+export const HubIcon = icon('M2.5 3h11v7h-11zM6 13.5h4M8 10v3.5');
 export const ChevronIcon = icon('M4 6l4 4 4-4');
 export const CloseIcon = icon('M4 4l8 8M12 4l-8 8');
 export const CheckIcon = icon('M3 8.5l3.5 3.5L13 4.5');

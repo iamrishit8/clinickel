@@ -25,6 +25,8 @@ const envSchema = z.object({
   CLINICKEL_BACKUP_KEY: z.string().optional(),
   // A second place for each backup, ideally another disk.
   CLINICKEL_BACKUP_COPY_DIR: z.string().optional(),
+  // Hub only, set by the updater: its record of releases, shown to the owner.
+  CLINICKEL_HUB_STATE: z.string().optional(),
   CLINICKEL_SEED_DEMO: z.enum(['true', 'false']).default('false'),
 });
 
@@ -46,6 +48,8 @@ export interface ServerConfig {
   webDir: string | undefined;
   /** Absent in the cloud, with an external database, and with no key. */
   backup: { key: Buffer; dataDir: string; copyDir: string | undefined } | undefined;
+  /** Where the updater records releases, when the hub was installed with it. */
+  hubState: string | undefined;
   /** Absent in the cloud, and on a hub that syncs nowhere. */
   sync: { url: string; key: string; clinicId: string } | undefined;
 }
@@ -113,6 +117,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
         },
     seedDemo,
     webDir: values.CLINICKEL_WEB_DIR,
+    hubState: cloud ? undefined : values.CLINICKEL_HUB_STATE,
     backup:
       backupKey && !cloud && !url
         ? {

@@ -498,6 +498,34 @@ export async function saveSyncState(
     .onConflictDoUpdate({ target: syncState.clinicId, set: change });
 }
 
+/** How far behind the other side is, and what of its changes is waiting here. */
+export async function syncStanding(tx: TenantTx) {
+  const { pushedSeq, lastSyncedAt } = await readSyncState(tx);
+  const [count] = await rows<{ unsent: number; held: number }>(
+    tx,
+    sql`select
+          (select count(*)::int from sync_changes where local and seq > ${pushedSeq}) as unsent,
+          (select count(*)::int from sync_held) as held`,
+  );
+  const held = await tx.select().from(syncHeld).orderBy(asc(syncHeld.heldAt)).limit(20);
+  return {
+    lastSyncedAt,
+    unsent: count?.unsent ?? 0,
+    heldCount: count?.held ?? 0,
+    held: held.map((row) => {
+      // Names of the staff only: the owner may see those, and a patient's is not needed here.
+      const data = (row.change as SyncChange).data;
+      const name = row.tableName === getTableName(memberships) ? data?.['fullName'] : undefined;
+      return {
+        table: row.tableName,
+        errorCode: row.errorCode,
+        heldAt: row.heldAt,
+        name: typeof name === 'string' ? name : null,
+      };
+    }),
+  };
+}
+
 export async function insertSyncHub(tx: TenantTx, row: typeof syncHubs.$inferInsert) {
   await tx.insert(syncHubs).values(row);
 }

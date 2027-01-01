@@ -297,3 +297,13 @@ The app asks `/api/auth/session` every 30 seconds so that a remote sign-out reac
 - **Key:** random, shown once, so no weak passphrase. Rejected: a passphrase (guessable); a public key with the private half only on paper (no gain while the hub holds the data in clear).
 - **Rejected:** copying the data directory (needs the database stopped, ties the backup to one platform); Postgres' low-level backup API (easy to get subtly wrong).
 - Daily, 14 kept, so up to a day can be lost on a hub without cloud sync. Point-in-time restore is 15.4.
+
+## D058 A device is paired by a code holding only an address; hub health is read on request (2027-01-01)
+
+- **QR:** the hub's `#/connect` address, over HTTP, since the device does not trust the certificate yet. Numbers before the `.local` name (old Android cannot look it up); the owner can pick another.
+- **Rejected:** a one-time sign-in token in the code (a second way in, to be guarded and expired, to save typing a number once); the fingerprint in the address (the new device would be checking a value that arrived over the same unproven path: a person compares it with the owner's screen instead).
+- **One screen**, "Hub and devices", owner only. The device list also stays in the account dialog for everyone.
+- **Warnings:** backup older than two days, not copied or kept in one place; no sync for an hour; a failed update; under 5 GB free; changes held. No alerts are sent: the owner sees them when looking (messages come with 8.x).
+- **Read when asked**, not polled; the screen says when it was read.
+- **Hub key** is made in the owner's browser and only its hash sent.
+- **`qrcode-generator`** (no dependencies) to draw, **`jsqr`** in tests to read it back.

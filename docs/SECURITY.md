@@ -25,7 +25,9 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 
 ## Sync
 
-- A hub is let in by a key an owner registers (`hub.add`, after the second factor) and can revoke. The cloud keeps only its SHA-256. The key is a secret: it reads and writes the whole clinic.
+- The pairing QR code holds the hub's plain-HTTP address only: a photograph of it lets nobody in. Signing in on the new device is unchanged, and the fingerprint beside the code is there to compare before trusting the certificate.
+- `hub_health.read` is the owner's. It shows counts, times, versions and the names of staff whose changes are held, never patient values.
+- A hub is let in by a key an owner registers (`hub.add`, after the second factor) and can revoke. The key is made in the owner's browser; the cloud receives and keeps only its SHA-256. The key is a secret: it reads and writes the whole clinic.
 - Row-level security holds each request to the key's clinic. Only the listed tables are accepted, and nothing is removed except branch links and opening hours.
 - A hub is trusted for its own clinic: what it sends is taken as that clinic's data, staff and roles included. A stolen key or hub computer can therefore add an owner. Revoke the key at once.
 - HTTPS only (plain HTTP is accepted for a cloud on the same computer, for tests). Redirects are refused, so the key is not sent elsewhere.
@@ -74,6 +76,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
 | `hub.add`             | yes   |        |              |            |     |            |        |
+| `hub_health.read`     | yes   |        |              |            |     |            |        |
 | `hub.list`            | yes   |        |              |            |     |            |        |
 | `hub.revoke`          | yes   |        |              |            |     |            |        |
 

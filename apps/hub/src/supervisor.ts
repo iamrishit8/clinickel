@@ -72,6 +72,7 @@ export async function supervise({
     ...settings,
     CLINICKEL_MODE: 'hub',
     CLINICKEL_DATA_DIR: at.data,
+    CLINICKEL_HUB_STATE: at.state,
     CLINICKEL_WEB_DIR: join(at.release(version), 'web'),
   });
   const context: Context = { at, env, output, log, timings, signal };

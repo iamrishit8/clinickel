@@ -9,6 +9,7 @@ import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
 import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
 import { OutboxBanner } from '../device/OutboxBanner.tsx';
+import { HubScreen } from '../hub/HubScreen.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
 import { SetupScreen } from '../setup/SetupScreen.tsx';
 import { StaffScreen } from '../setup/StaffScreen.tsx';
@@ -64,19 +65,23 @@ function LockedScreen({ onUnlock }: { onUnlock: () => void }) {
 function Screen({
   section,
   roles,
-  staffId,
+  identity,
+  controls,
   offline,
 }: {
+  identity: Identity;
+  controls: SessionControls;
   offline: boolean;
   section: Section;
   roles: readonly StaffRole[];
-  staffId: string;
 }) {
   const { t } = useI18n();
+  const { staffId } = identity;
   // Kept by the shell, which is made afresh for each person.
   const patientSearch = useRef('');
   const hash = useHash();
   if (section === 'activity') return <ActivityLog />;
+  if (section === 'hub') return <HubScreen identity={identity} controls={controls} />;
   if (section === 'settings') return <SetupScreen staffId={staffId} />;
   // Attendance and pay, which the accountant's screen is for, come later.
   if (section === 'staff' && roles.includes('owner')) return <StaffScreen staffId={staffId} />;
@@ -245,7 +250,8 @@ export function AppShell({
               <Screen
                 section={current}
                 roles={usable}
-                staffId={identity.staffId}
+                identity={identity}
+                controls={controls}
                 offline={connection.status === 'unreachable'}
               />
             ) : current ? (

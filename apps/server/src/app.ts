@@ -12,6 +12,7 @@ import { auditRoutes } from './audit/routes.ts';
 import { authRoutes } from './auth/routes.ts';
 import type { Auth } from './auth/service.ts';
 import type { ServerConfig } from './config.ts';
+import type { HubMachine } from './hub/machine.ts';
 import { toErrorResponse } from './error-response.ts';
 import { connectRoutes, encryptedOrLocal, type LocalTls } from './hub/access.ts';
 import { healthRoutes, type HealthCheck } from './health.ts';
@@ -39,6 +40,8 @@ export interface AppOptions {
   smsInbox?: SmsSimulator;
   /** The hub's HTTPS listener. With it, clinic data is refused to other devices over HTTP. */
   localTls?: LocalTls;
+  /** The hub computer's facts, for the owner's screen. Absent in the cloud. */
+  hubMachine?: HubMachine;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -62,6 +65,7 @@ export function createApp({
   api,
   smsInbox,
   localTls,
+  hubMachine,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -141,7 +145,7 @@ export function createApp({
     });
     // Only the cloud is synced to.
     if (config.mode === 'cloud') app.route('/api/sync', syncRoutes(api.database));
-    app.route('/api/hubs', hubRoutes(api.database, api.auth));
+    app.route('/api/hubs', hubRoutes(api.database, api.auth, hubMachine));
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

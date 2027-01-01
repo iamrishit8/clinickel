@@ -4,8 +4,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
-export const HUB_KEY_PATTERN =
-  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([A-Za-z0-9_-]{43})$/;
+export { HUB_KEY_PATTERN } from '@clinickel/contracts';
 
 export const hashHubSecret = (secret: string) => createHash('sha256').update(secret).digest('hex');
 

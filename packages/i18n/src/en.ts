@@ -55,6 +55,11 @@ const sections: Record<Section, SectionWords> = {
   staff: { label: 'Staff', keywords: 'attendance salary leave' },
   reports: { label: 'Reports', keywords: 'revenue numbers gst' },
   activity: { label: 'Activity log', short: 'Log', keywords: 'audit history who changed saw' },
+  hub: {
+    label: 'Hub and devices',
+    short: 'Hub',
+    keywords: 'pair qr phone tablet computer backup sync health',
+  },
   settings: { label: 'Settings', keywords: 'clinic setup hours fees' },
 };
 
@@ -461,6 +466,7 @@ export const en = {
       'consent.record': 'Recorded consent',
       'consent.withdraw': 'Withdrew consent',
       'audit.read': 'Saw a record in the activity log',
+      'hub_health.read': 'Checked on the clinic hub',
       'hub.add': 'Allowed a clinic computer to sync',
       'hub.list': 'Looked at the clinic computers that sync',
       'hub.revoke': 'Stopped a clinic computer syncing',
@@ -615,6 +621,85 @@ export const en = {
     preview: 'How the page will look',
     saveLetterhead: 'Save letterhead',
   },
+  hubScreen: {
+    pairing: 'Add a phone, tablet or computer',
+    scan: 'On the new device, join the clinic Wi-Fi and point its camera at this code.',
+    qrLabel: 'QR code with the address for setting up a new device',
+    address: 'Address in the code',
+    orType: 'Or type this address into its browser:',
+    then: 'The device then shows how to trust this hub. Sign in on it with your mobile number. The code alone gives no access.',
+    fingerprint: 'The new device must show this same certificate fingerprint:',
+    noPairing: 'This hub offers no secure address, so other devices cannot be set up.',
+    noNetwork:
+      'This computer is on no local network. Connect it to the clinic Wi-Fi, then refresh.',
+    health: 'How the hub is doing',
+    cloudHealth: 'Sync at this server',
+    loadFailed: 'The hub could not be checked',
+    savedCopy: 'Cannot reach the hub. This is what it said last.',
+    refresh: 'Check again',
+    checked: (when: string) => `Checked ${when}`,
+    version: 'Version',
+    lastBackup: 'Last backup',
+    noBackups: 'Backups are off',
+    noneYet: 'None yet',
+    lastSync: 'Last synced with the cloud',
+    never: 'Never',
+    notSetUp: 'Not set up',
+    unsent: 'Changes waiting to reach the cloud',
+    freeSpace: 'Free disk space',
+    gigabytes: (amount: string) => `${amount} GB`,
+    notChecked: 'Not checked',
+    nothingWrong: 'No problems found in what was checked.',
+    updatesNotChecked: 'Updates: not checked. This hub has no record of them.',
+    warnings: {
+      backup_off:
+        'No backups are being made. If this computer fails, records not yet in the cloud are lost.',
+      backup_never: 'No backup has been made yet.',
+      backup_old: 'The last backup is more than two days old.',
+      backup_not_copied:
+        'The last backup did not reach the second place. Check that the drive is plugged in.',
+      backup_one_place:
+        'Backups are kept only on this computer. Set a second place, such as another disk.',
+      sync_off: 'This hub is not set up to sync with the cloud.',
+      sync_never: 'This hub has not yet synced with the cloud.',
+      sync_stale: 'The hub has not synced for over an hour. Check the internet connection.',
+      update_failed: 'An update failed and was undone. The hub is running the earlier version.',
+      disk_low: 'This computer is running out of disk space. Updates and backups may fail.',
+    },
+    held: (count: number) =>
+      count === 1
+        ? '1 change from the other side could not be applied, so the two do not match.'
+        : `${count} changes from the other side could not be applied, so the two do not match.`,
+    heldList: 'Changes held back',
+    heldSince: (when: string) => `Held since ${when}`,
+    heldReasons: {
+      '23505': 'Clashes with a record already here, such as one mobile number added twice.',
+      '23503': 'Waiting for a record that has not arrived.',
+      owner: 'It would leave the clinic without an owner.',
+      other: 'It breaks a rule of the database.',
+    },
+    otherRecord: 'Another record',
+    computers: 'Clinic computers that sync',
+    computersHelp:
+      'Each hub needs a key of its own to copy this clinic’s records to and from the cloud.',
+    noComputers: 'No clinic computer may sync',
+    noComputersHelp: 'Add one below to get its key.',
+    computersFailed: 'The list of clinic computers could not be read',
+    computerName: 'Name of the computer',
+    nameNeeded: 'Give the computer a name.',
+    addComputer: 'Make a key',
+    keyFor: (name: string) => `Key for ${name}`,
+    keyHelp:
+      'Put these two lines in the hub’s settings file, hub.env, and restart it. The key is shown only now.',
+    keyDone: 'I have saved the key',
+    lastSeen: (when: string) => `Last synced ${when}`,
+    neverSeen: 'Has not synced yet',
+    revoke: 'Stop syncing',
+    revokeAsk: (name: string) =>
+      `${name} will no longer be able to send or receive records. It keeps what it already has.`,
+    failed: 'That did not work. Try again.',
+  },
+
   connect: {
     title: 'Set up this device',
     untrusted:

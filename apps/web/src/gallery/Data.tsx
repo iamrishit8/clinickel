@@ -6,6 +6,7 @@ import {
   ErrorState,
   LineChart,
   LoadingState,
+  QrCode,
   StatTile,
   Table,
   Timeline,
@@ -137,6 +138,7 @@ export function Data() {
           ]}
         />
       </div>
+      <QrCode value="https://example.invalid/clinickel" label="Sample QR code" />
     </GallerySection>
   );
 }

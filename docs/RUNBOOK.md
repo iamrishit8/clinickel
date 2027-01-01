@@ -36,10 +36,11 @@ Check it with `curl localhost:3000/health/ready`. Logs are JSON lines on standar
 
 ## Syncing a hub with the cloud
 
-There is no screen for this yet (3.6). The hub needs `CLINICKEL_CLOUD_URL` (the cloud's HTTPS address) and `CLINICKEL_SYNC_KEY`, never committed to a file in the repository. The key is `<clinic ID>.<43 random characters>` (`newHubKey` in `apps/server/src/sync/key.ts`); the owner registers its SHA-256 with `POST /api/hubs/add` (`name`, `keyHash`). Demo data must be off.
+The owner signs in **to the cloud**, opens "Hub and devices", names the clinic computer and presses "Make a key". Put the two lines shown (`CLINICKEL_CLOUD_URL`, the cloud's HTTPS address, and `CLINICKEL_SYNC_KEY`) in the hub's `hub.env` and restart it. The key is shown once and never committed to the repository; if lost, stop that computer syncing and make another. Demo data must be off.
 
 - The log says `synced with the cloud`, or `sync with the cloud failed` with a code: `unauthenticated` (key wrong or revoked), `conflict` (hub and cloud on different versions: update the older), anything else is usually no internet. It retries by itself.
 - The activity log is copied both ways with the records. `restore` (below) does this itself. A database restored or copied to a second machine any other way, the cloud's included, must get a new server ID before use, as its owner: `CREATE OR REPLACE FUNCTION app.server_id() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT '<new UUID>'::uuid $$;`. Otherwise the tamper check reports its new entries.
+- The hub's "Hub and devices" screen shows the last sync, what is waiting and what is held.
 - `changes held back from sync` means some records could not be applied and the two do not match. They are in `sync_held`, with the Postgres error code. Usually one mobile number was added as staff on both sides (`23505`): change the number on one of the two records (Staff screen), and both arrive at the next round. Then switch off the one not wanted.
 
 ## Signing in
@@ -63,6 +64,8 @@ With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner 
 ## Setting up clinic devices
 
 A hub listens on two ports: HTTP (`CLINICKEL_PORT`, 3000) and HTTPS (`CLINICKEL_HTTPS_PORT`, 3443). `pnpm dev` listens on this computer only; to try another device, start with `CLINICKEL_HOST=0.0.0.0`, and allow both ports if the computer's firewall asks.
+
+Once the owner has one device working, further ones are easiest from "Hub and devices": scan the code with the new device and compare the fingerprint. For the first device, or by hand:
 
 1. Give the hub computer a fixed address in the router (a DHCP reservation). It copes with a new one, but devices that saved the old address would not find it.
 2. On the hub computer, open `http://localhost:3000/#/connect`. It shows the certificate fingerprint and the secure addresses.

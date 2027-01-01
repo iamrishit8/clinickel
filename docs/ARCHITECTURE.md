@@ -41,6 +41,14 @@ The target design is PLAN.md section 2. This file records what exists and must b
 - **Backup** (`apps/server/src/backup`, `packages/db/src/snapshot.ts`, D057): the running server writes an encrypted file daily; `restore.ts` rebuilds a data directory from one.
 - **Offline:** installing, starting, backing up, restoring and rolling back use no internet. Only fetching an update does; without it the check is logged and tried again later.
 
+## The owner's "Hub and devices" screen
+
+- `apps/web/src/hub`, owner only, after the second factor (D058): health, a QR code for a new device, signing devices out; in the cloud, letting hubs in.
+- `GET /api/hubs/health` (`server/src/sync/health.ts`): held changes and sync standing from the database (`syncStanding`), and on a hub the computer's facts (`server/src/hub/machine.ts`): `backups/status.json`, the updater's `state.json` (`CLINICKEL_HUB_STATE`, set by the supervisor), free disk, addresses and certificate fingerprint. A missing or damaged file is reported as not known.
+- What counts as a problem is `hubWarnings` (`core/sync/health.ts`).
+- **QR:** drawn on the device (`ui` `QrCode`). It holds only `http://<hub address>:<port>/#/connect`; the new device then trusts the certificate and signs in as usual.
+- **Offline:** read when asked. With the hub out of reach the last answer stays, marked as old; nothing can be changed or signed out. None of it needs the internet.
+
 ## Clinics and people
 
 `users` is a mobile number that signs in, shared by all clinics. A `membership` is that person in one clinic: name, roles, registration number, branches (all, or those in `membership_branches`) and whether active (D037, D038). `Actor.staffId` is the membership ID and `Actor.roles` its roles.
