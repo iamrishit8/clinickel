@@ -727,6 +727,8 @@ async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
     { who: [0, 0], names: ['Dressing', 'Injection charge'] },
     { who: [1, 0], names: ['ECG', 'Random blood sugar (finger prick)'] },
     { who: [2, 0], names: ['Nebulisation', 'Copy of records'] },
+    // Taxed and untaxed items together, long enough to try both printed layouts.
+    { who: [3, 0], names: ['Dressing', 'Cosmetic skin peel', 'Copy of records', 'ECG'] },
   ];
   for (const [n, { who, names }] of bills.entries()) {
     // Never later than now, and in the order numbered.

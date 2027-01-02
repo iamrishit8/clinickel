@@ -6,6 +6,8 @@
 import type { ClaimPack, PackBill } from '@clinickel/contracts';
 import { formatDate, formatMoney, messages } from '@clinickel/i18n';
 import type { ReactNode } from 'react';
+import { BillPaper } from '../billing/print/BillPaper.tsx';
+import { ClinicHead } from '../billing/print/ClinicHead.tsx';
 import { CertificatePage } from '../certificates/CertificateSheet.tsx';
 import { usePrintedSheet } from '../documents/PrintedSheet.tsx';
 import { ageText } from '../patients/describe.ts';
@@ -23,23 +25,6 @@ function Line({ label, children }: { label: string; children?: ReactNode }) {
   );
 }
 
-function ClinicHead({ pack, bill }: { pack: ClaimPack; bill: PackBill }) {
-  const { branch, gstin } = bill.sheet;
-  return (
-    <header className="border-b-2 border-black pb-3">
-      <p className="text-heading">{pack.clinicName}</p>
-      <p>
-        {branch.address}, {branch.city}, {branch.state} {branch.pinCode} · {branch.phone}
-      </p>
-      {gstin && (
-        <p>
-          {messages.en.insurance.sheet.gstin}: {gstin}
-        </p>
-      )}
-    </header>
-  );
-}
-
 function Form({ pack, first }: { pack: ClaimPack; first: PackBill }) {
   const t = messages.en;
   const words = t.insurance.sheet;
@@ -49,7 +34,7 @@ function Form({ pack, first }: { pack: ClaimPack; first: PackBill }) {
   const reference = claim.history.findLast((one) => one.reference !== null)?.reference;
   return (
     <article className="ck-user-text p-6" lang="en">
-      <ClinicHead pack={pack} bill={first} />
+      <ClinicHead sheet={first.sheet} />
       <h1 className="py-3 text-center text-heading">{words.title}</h1>
       <dl>
         <Line label={words.insurer}>{policy.insurer}</Line>
@@ -124,53 +109,22 @@ function Form({ pack, first }: { pack: ClaimPack; first: PackBill }) {
   );
 }
 
-function BillPage({ pack, bill }: { pack: ClaimPack; bill: PackBill }) {
-  const words = messages.en.insurance.sheet;
-  const tax = bill.lines.reduce((total, one) => total + one.cgstPaise + one.sgstPaise, 0);
+function BillPage({ bill }: { bill: PackBill }) {
+  const t = messages.en;
+  const { paper } = t.billing;
   return (
-    <article className="ck-user-text break-before-page p-6" lang="en">
-      <ClinicHead pack={pack} bill={bill} />
-      <h1 className="pt-3 text-center text-heading">{words.documents[bill.document]}</h1>
-      <div className="flex justify-between gap-6 py-3">
-        <p>
-          {words.patient}: <span className="font-medium">{bill.sheet.patientName}</span>
-        </p>
-        <p>
-          {bill.number} · {formatDate('en', bill.date)}
-        </p>
-      </div>
-      <table className="w-full text-left">
-        <thead>
-          <tr className="border-b border-black">
-            <th>{words.description}</th>
-            <th className="text-right">{words.quantity}</th>
-            <th className="text-right">{words.amount}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bill.lines.map((line, index) => (
-            <tr key={index}>
-              <td>{line.description}</td>
-              <td className="text-right">{line.quantity}</td>
-              <td className="text-right">{money(line.amountPaise)}</td>
-            </tr>
-          ))}
-          <tr className="border-t border-black font-medium">
-            <th colSpan={2}>{words.amount}</th>
-            <td className="text-right">{money(bill.totalPaise)}</td>
-          </tr>
-        </tbody>
-      </table>
-      {bill.discountPaise > 0 && (
-        <p>
-          {words.discount}: {money(bill.discountPaise)}
-        </p>
-      )}
-      {tax > 0 && <p>{words.gst(money(tax))}</p>}
-      <p>
-        {words.paid}: {money(bill.paidPaise)}
+    <BillPaper
+      className="break-before-page"
+      sheet={bill.sheet}
+      title={t.billing.documents[bill.document]}
+      number={bill.number}
+      date={formatDate('en', bill.date)}
+      lines={bill.lines}
+    >
+      <p className="pt-2">
+        {paper.received}: {money(bill.paidPaise)}
       </p>
-    </article>
+    </BillPaper>
   );
 }
 
@@ -188,7 +142,7 @@ function Pack({
     <div className="ck-slip">
       {first && <Form pack={pack} first={first} />}
       {pack.bills.map((bill) => (
-        <BillPage key={bill.id} pack={pack} bill={bill} />
+        <BillPage key={bill.id} bill={bill} />
       ))}
       {pack.prescriptions.map((one) => (
         <PrescriptionPage key={one.id} one={one} logo={logo} className="break-before-page" />

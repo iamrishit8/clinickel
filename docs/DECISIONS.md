@@ -710,3 +710,13 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Policy dates:** a bill outside them is flagged; without both dates the screen says they were not checked. Cover for an illness or item is never judged.
 - **Offline:** on the hub it all works with no internet. A device that cannot reach the hub shows and queues nothing, and says so.
 - **Not done:** scanned ID or policy cards and reports in the pack (a checklist asks for them), inpatient claim forms, reminders for claims left waiting.
+
+## D105 Bills print through the browser, in one A4 and one thermal layout, from what the screen holds (2027-01-02)
+
+- **Browser printing:** no printer protocol or adapter. Any printer with a system driver works, A4 also saves as PDF, and it needs no internet. Rejected for now: ESC/POS from the hub.
+- **Two buttons, no setting:** the desk picks A4 or receipt each time, as one counter may have both printers. The receipt sets no paper length and narrows from 80 mm to 58 mm.
+- **Content:** the clinic, branch and patient as they stood at issue; number, date, items with HSN/SAC, rate, discount and GST; total (in words on A4); place of supply and reverse charge where there is a GSTIN. The logo and tagline are today's, as decoration. The discount's reason and approver and who cancelled are not printed.
+- **Money:** payments that count, UPI not yet seen marked "not yet verified", and the balance due, as the screen has them when printed. A cancelled bill says so; its credit note prints separately for the whole bill. Money given back is not tied to a bill, so it is not printed.
+- **Language:** English, like other documents.
+- **Not done:** numbered receipts for payments, "original/duplicate" marking (prints are not counted), the patient's address (a tax invoice of ₹50,000 or more to an unregistered buyer needs it) and a print log. An accountant must check the wording.
+

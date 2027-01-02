@@ -9,6 +9,8 @@ import { allows } from '../patients/allows.ts';
 import { patientHref } from '../shell/routes.ts';
 import { PaymentForm } from './PaymentForm.tsx';
 import { PaymentList } from './PaymentList.tsx';
+import { PrintButtons } from './print/PrintButtons.tsx';
+import { useBillPrinter } from './print/useBillPrinter.tsx';
 import { ReasonForm } from './ReasonForm.tsx';
 
 function Standing({ bill }: { bill: Bill }) {
@@ -206,8 +208,10 @@ export function BillList({
 }) {
   const { locale, t } = useI18n();
   const [done, setDone] = useState<string>();
+  const { print, sheet } = useBillPrinter(bills.length > 0);
   return (
     <>
+      {sheet}
       {done && <p role="status">{done}</p>}
       <ul aria-label={label} className="flex flex-col gap-2">
         {bills.map((bill) => (
@@ -227,6 +231,9 @@ export function BillList({
                 </p>
               )}
               <Detail bill={bill} />
+              <div className="pt-2">
+                <PrintButtons bill={bill} onPrint={print} />
+              </div>
               <div className="pt-2">
                 <Actions bill={bill} roles={roles} onDone={setDone} onChanged={onChanged} />
               </div>

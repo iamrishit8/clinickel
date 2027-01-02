@@ -33,6 +33,7 @@ export * from './billing/gstin.ts';
 export * from './billing/number.ts';
 export * from './billing/payments.ts';
 export * from './billing/permissions.ts';
+export * from './billing/words.ts';
 export * from './billing/tally.ts';
 export * from './billing/tax.ts';
 export * from './consent/notices.ts';

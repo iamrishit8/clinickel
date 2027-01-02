@@ -97,4 +97,23 @@
   body > .ck-slip {
     display: block;
   }
+
+  /* Browsers without named pages use the paper set in the print dialog. */
+  body > .ck-a4 {
+    page: ck-a4;
+  }
+
+  body > .ck-receipt {
+    page: ck-receipt;
+  }
+}
+
+@page ck-a4 {
+  size: A4;
+  margin: 8mm;
+}
+
+/* A roll has no fixed length, so no size is given: the printer's own width is used. */
+@page ck-receipt {
+  margin: 0;
 }

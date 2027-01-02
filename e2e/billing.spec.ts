@@ -136,6 +136,16 @@ async function hub(page: Page) {
     conflict: false,
     writes: [] as { path: string; body: Record<string, unknown>; key: string }[],
   };
+  await page.route('**/api/identity/setup', (route) =>
+    route.fulfill({
+      json: {
+        hours: [],
+        doctors: [],
+        schedules: [],
+        letterhead: { tagline: 'Family medicine for all ages', logo: null },
+      },
+    }),
+  );
   await page.route('**/api/{billing,patients}/**', async (route) => {
     const request = route.request();
     if (!state.reachable) return route.abort();
@@ -1022,4 +1032,89 @@ test('the owner reads the GST figures and takes the files', async ({ page }, inf
   await expect(page.getByRole('alert')).toContainText('could not be made');
   await page.getByRole('textbox', { name: 'From' }).fill('2026-11-01');
   await expect(page.getByText('GST figures and files need')).toBeVisible();
+});
+
+test('a bill and its credit note print on A4 and receipt paper, even with the hub lost', async ({
+  page,
+}, info) => {
+  test.slow();
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  const line = {
+    description: 'Cosmetic skin peel',
+    taxCode: '999722',
+    quantity: 1,
+    unitPricePaise: 105_000,
+    gstRate: 5,
+    amountPaise: 105_000,
+    taxablePaise: 100_000,
+    cgstPaise: 2_500,
+    sgstPaise: 2_500,
+  };
+  const bill = {
+    ...owed,
+    document: 'tax-invoice',
+    lines: [line],
+    sheet: { ...owed.sheet, gstin: '27AAPFU0939F1ZV' },
+    totalPaise: 105_000,
+    standing: { ...owed.standing, paidPaise: 10_000, duePaise: 0, overpaidPaise: 10_000 },
+    creditNote: {
+      number: '4KHN/2627-00001',
+      date: today,
+      issuedAt: new Date().toISOString(),
+      reason: 'Wrong item',
+      issuedBy: 'Dr. Meera Kulkarni',
+    },
+  };
+  await page.route('**/api/billing/dues', (route) =>
+    route.fulfill({ json: { today, bills: [bill], count: 1, totalDuePaise: 0 } }),
+  );
+  await page.goto('/#/billing');
+  await page.getByRole('tab', { name: 'Dues' }).click();
+  await page.getByText('4KH/2627-00002').click();
+  await expect(page.getByRole('button', { name: 'Print on A4' })).toBeVisible();
+  await look(page, info, 'print-buttons');
+  await page.evaluate(() => {
+    window.print = () => undefined;
+  });
+  // The paper is drawn from what the screen holds.
+  state.reachable = false;
+  const sheet = page.locator('body > .ck-slip');
+  const paper = async (button: string, name: string, words: string[]) => {
+    await page.emulateMedia({ media: 'screen' });
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await page.emulateMedia({ media: 'print' });
+    await expect(sheet).toBeVisible();
+    for (const text of words) await expect(sheet).toContainText(text);
+    await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+    // The browser says when the print dialog has closed.
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await expect(sheet).toHaveCount(0);
+  };
+  const common = [
+    'Family medicine for all ages',
+    '27AAPFU0939F1ZV',
+    'Cosmetic skin peel',
+    '999722',
+    '₹1,050',
+    'Place of supply',
+  ];
+  const cancelled = 'CANCELLED by credit note 4KHN/2627-00001';
+  await paper('Print on A4', 'bill-a4', [
+    ...common,
+    'Tax invoice',
+    'Rupees one thousand fifty only',
+    'authorised signatory',
+    cancelled,
+  ]);
+  await paper('Print receipt', 'bill-receipt', [...common, 'GST 5% on ₹1,000', cancelled]);
+  await paper('Print credit note on A4', 'credit-note-a4', [
+    ...common,
+    'Credit note',
+    'Against bill 4KH/2627-00002',
+  ]);
+  await paper('Print credit note receipt', 'credit-note-receipt', [
+    ...common,
+    'Against bill 4KH/2627-00002',
+  ]);
 });

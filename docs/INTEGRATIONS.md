@@ -50,6 +50,10 @@ The browser's `speechSynthesis` on the display; no account or key. Which voices 
 
 No integration and no adapter: nothing is sent to an insurer or TPA (D104). The claim form is our own and is printed through the browser. No insurer has seen or accepted it, and no real printer has been tried. Cashless claims would need an insurer or TPA agreement.
 
+## Bill printing
+
+No integration: A4 and thermal bills go through the browser's print dialog (D105), so a thermal printer needs its ordinary system driver. Nothing talks ESC/POS, cuts paper or opens a drawer. **No real A4 or thermal printer has been tried**; 80 mm and 58 mm rolls, the paper size chosen in the dialog and the ₹ sign need checking on the clinic's own printer at go live (16.1).
+
 ## Prescription printing and PDF
 
 No integration: the signed prescription goes through the browser's print dialog, which also saves it as a PDF, so there is nothing to simulate. Browser tests stand in for the dialog and make a PDF from the print layout in Chromium. No real printer has been tried. Signing is not a digital signature: no certificate provider is connected.

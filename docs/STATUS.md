@@ -95,7 +95,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 7.6 Expenses and vendor payments
 - [x] 7.7 GST reports and Tally export
 - [x] 7.8 Insurance paperwork: policy details, pre-filled claim forms, document pack, claim status
-- [ ] 7.9 Printed bills, A4 and thermal
+- [x] 7.9 Printed bills, A4 and thermal
 - [ ] 7.R Phase 7 review and exit test
 
 ## Phase 8: WhatsApp and the patient's side (standout 2)
@@ -210,6 +210,7 @@ None.
 
 ## Handoff notes
 
+- **7.9:** Every bill (day list, Dues, patient page) prints on A4 or a thermal receipt, and a cancelled one prints its credit note too; the claim pack uses the same A4 bill (D105; ARCHITECTURE “Billing”). No migration. Demo: one more bill today with taxed and exempt items. 7.R: a queue run failed on two flaky steps of the patients test and a third showed locally; all fixed in `test(patients)`, so check the queue stays green. Not covered: **any real printer**, a long bill’s page break, the buttons against a real server (browser tests give the answers), `pnpm test:e2e` beyond the billing, insurance and patients specs. Hindi words need native review.
 - **7.8:** Insurance is on the patient’s page and an Insurance tab on Billing: policies, claims from bills, statuses, and a printed pack (our claim form, bills, and the papers a doctor attached) (D104; ARCHITECTURE “Billing”). Migrations 0071, 0072: hub and cloud must both update. Demo: two invented policies, one claim submitted with a diagnosis, one still to send. 7.9: `insurance/PackSheet.tsx` has a plain A4 bill page to replace with the real one. Not covered: the screens against a real hub (browser tests give the answers), a real printer or phone, page breaks of a long pack, prescriptions and certificates drawn inside the printed pack, `pnpm test:e2e` beyond the insurance and billing specs. No insurer has accepted the form; Hindi words need native review.
 - **7.7:** A “GST and Tally” tab on Billing (owner, accountant): sales by rate and HSN/SAC, bill numbers, purchase GST, four CSV files and Tally ledger and voucher XML (D103). No migration. Needs the server; no device cache. Demo: last month’s three paid bills and a supplier bill. 7.R: the exit test’s Tally check is our own tests only; **no file has been imported into Tally** (INTEGRATIONS). 15.2: ledgers and all expenses are read whole on each ask. Not covered: the screen against a real server (browser tests give the answers), a real phone, two GSTINs on screen, `pnpm test:e2e` beyond the billing spec. Tax treatment needs an accountant; Hindi words need native review.
 
