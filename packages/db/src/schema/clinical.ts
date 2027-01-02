@@ -1,7 +1,17 @@
 /** What doctors record about patients: the summary's lists and visit notes. */
-import { CLINICAL_KINDS, END_REASONS, NOTE_SECTIONS } from '@clinickel/core';
+import { type InkStroke, CLINICAL_KINDS, END_REASONS, NOTE_SECTIONS } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { tenantColumns } from './clinic.ts';
 import { patients } from './people.ts';
 import { oneOf } from './sql.ts';
@@ -74,5 +84,30 @@ export const visitNotes = pgTable(
       foreignColumns: [patients.clinicId, patients.id],
     }),
     check('visit_notes_section', sql`${table.section} in (${oneOf(NOTE_SECTIONS)})`),
+  ],
+);
+
+/**
+ * A ledger of handwriting: each save adds the strokes drawn and names those rubbed out. Nothing
+ * drawn is ever changed or removed.
+ */
+export const inkEntries = pgTable(
+  'ink_entries',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    /** The doctor who wrote it. */
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    added: jsonb('added').$type<InkStroke[]>().notNull(),
+    erased: jsonb('erased').$type<string[]>().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'ink_entries_patient',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    index('ink_entries_patient_id').on(table.clinicId, table.patientId),
   ],
 );

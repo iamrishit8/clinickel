@@ -2,12 +2,15 @@
 import {
   addClinicalEntryInput,
   endClinicalEntryInput,
+  saveInkInput,
   saveVisitNoteInput,
 } from '@clinickel/contracts';
 import {
   AppError,
   CLINICAL_PERMISSIONS as may,
   clinicalStanding,
+  foldInk,
+  inkKept,
   newId,
   noteChanges,
   noteStillOpen,
@@ -19,11 +22,13 @@ import {
   currentPatients,
   findClinicalEntry,
   insertClinicalEntry,
+  insertInkEntry,
   saveNoteSection,
   type TenantTx,
 } from '@clinickel/db';
 import { holdPatients, mustBeCurrent } from '../patients/commands.ts';
 import { defineCommand } from '../pipeline/command.ts';
+import { inkRowsOf, inkSheet } from './ink.ts';
 import { noteOf, notesOf } from './notes.ts';
 import { factsOf } from './standing.ts';
 
@@ -170,6 +175,56 @@ export const saveVisitNote = defineCommand({
           entityId: patient.id,
           before: pick(current),
           after: pick(note),
+        },
+      ],
+    };
+  },
+});
+
+export const saveInk = defineCommand({
+  permission: may.writeNotes,
+  input: saveInkInput,
+  async run({ tx, actor, input }) {
+    const author = recorder(actor);
+    // Also makes saves of one sheet wait for each other.
+    await holdPatients(tx);
+    const patient = await inUse(tx, input.patientId);
+    const { date } = input;
+    if (!noteStillOpen(date, todayInIndia(new Date()))) {
+      throw new AppError('validation_failed', 'That visit is too long ago to write on.');
+    }
+    const rows = await inkRowsOf(tx, patient.id);
+    const own = rows.filter(
+      (row) => row.patientId === patient.id && row.membershipId === author && row.date === date,
+    );
+    const standing = inkSheet(own);
+    // Only what changes the sheet is written: nothing drawn twice, and only its own rubbed out.
+    const known = new Set(own.flatMap((row) => row.added.map((stroke) => stroke.id)));
+    const shown = new Set(standing.map((stroke) => stroke.id));
+    const added = input.added.filter((stroke) => !known.has(stroke.id));
+    const erased = input.erased.filter((id) => shown.has(id));
+    if (added.length > 0 && !inkKept(foldInk([...own, { added, erased }]))) {
+      throw new AppError('validation_failed', 'That sheet is full.');
+    }
+    if (added.length > 0 || erased.length > 0) {
+      await insertInkEntry(tx, {
+        id: newId(),
+        clinicId: actor.clinicId,
+        patientId: patient.id,
+        membershipId: author,
+        date,
+        added,
+        erased,
+      });
+    }
+    return {
+      result: null,
+      audit: [
+        {
+          entityType: 'clinical_note',
+          entityId: patient.id,
+          // The strokes themselves are in the ledger, which is never changed.
+          after: { date, strokesAdded: added.length, strokesErased: erased.length },
         },
       ],
     };

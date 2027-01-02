@@ -3,7 +3,7 @@ import { AppError } from '@clinickel/core';
 import type { DrugCatalogue, Sms, SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
-import { MAX_LOGO_URL_LENGTH } from '@clinickel/contracts';
+import { MAX_LOGO_URL_LENGTH, MAX_INK_BODY } from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
@@ -155,12 +155,14 @@ export function createApp({
   }
 
   if (api) {
-    // Every write is small but one: a letterhead carries its logo.
+    // Every write is small but a letterhead, which carries its logo, and handwriting.
     const small = bodyLimit({ maxSize: 16 * 1024 });
     const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
+    const ofInk = bodyLimit({ maxSize: MAX_INK_BODY });
     const ofSync = bodyLimit({ maxSize: MAX_SYNC_BODY });
     app.use('/api/*', (c, next) => {
       if (c.req.path === '/api/identity/set-letterhead') return withLogo(c, next);
+      if (c.req.path === '/api/clinical/save-ink') return ofInk(c, next);
       return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
     });
     // Only the cloud is synced to.

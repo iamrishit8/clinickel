@@ -49,6 +49,7 @@ import {
   syncHeld,
   syncHubs,
   syncState,
+  inkEntries,
   visitNotes,
   vitalReadings,
 } from './schema/index.ts';
@@ -97,6 +98,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: medicines, key: ['id'] },
   { table: clinicalEntries, key: ['id'], appendOnly: true },
   { table: vitalReadings, key: ['id'], appendOnly: true },
+  { table: inkEntries, key: ['id'], appendOnly: true },
   { table: visitNotes, key: ['clinic_id', 'patient_id', 'membership_id', 'date', 'section'] },
   { table: prescriptions, key: ['clinic_id', 'patient_id', 'membership_id', 'date'] },
   { table: prescriptionTemplates, key: ['id'] },

@@ -512,3 +512,12 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Record in a letter:** "Add from the record" copies allergies, conditions, medicines and vital signs into the box as text the doctor reads and changes; what is issued is what was on screen. Allergies never asked about read "Not recorded".
 - **Language:** printed in English; the check page is translated.
 - **Offline:** the hub is needed and the internet is not; issuing is never queued, like signing (D078).
+
+## D081 Handwriting is a ledger of strokes beside the visit note (2027-01-02)
+
+- **Beside, not instead:** one sheet for each doctor, patient and date, written on its date and the next, as notes are. It is not read, searched or safety checked, and the screen says so. Rejected: reading it into the record, which is Phase 6 and needs review by the doctor.
+- **Strokes, not a picture:** points with pressure on a sheet of 1000 by 1400 units. Small, sharp at any size, drawn in the theme's ink. Rejected: saving images, which are large and merge badly.
+- **Only added and rubbed out:** each save is a new row of strokes drawn and names of strokes rubbed out, never changed or removed. Two devices writing apart are put together with no clash to settle. Rubbing out hides a whole stroke.
+- **Offline:** waits on the device through the same queue as notes (D073).
+- **Opened on purpose:** the sheet is read-only until "Write by hand", so that scrolling with a finger cannot mark it. A finger writes until a stylus has been used; after that touches are taken for the palm.
+- **One sheet:** about 30,000 points. More pages can be added if doctors fill it.

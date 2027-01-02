@@ -11,6 +11,7 @@ import { consentForAChild } from './consent.ts';
 import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
 import { visitNotes } from './notes.ts';
+import { handwriting } from './ink.ts';
 import { vitals } from './vitals.ts';
 import { prescriptionWriter } from './prescriptions.ts';
 import { quickPrescribing } from './quick-prescribing.ts';
@@ -100,7 +101,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   test.skip(!project, 'one desktop and one phone');
   if (!project) return;
   // Several journeys on one sign-in, with many accessibility scans: long on a busy machine.
-  test.setTimeout(180_000);
+  test.setTimeout(210_000);
   const { doctor, family, phone } = project;
   const [mother, son] = [`Vidya ${family}`, `Tanmay ${family}`];
   const dialog = page.getByRole('dialog', { name: FORMS });
@@ -194,6 +195,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await consentForAChild(page, info, look, { child, phone: childPhone });
   await patientSummary(page, info);
   await visitNotes(page, info);
+  await handwriting(page, info);
   await vitals(page, info);
   await prescriptionWriter(page, info);
   await quickPrescribing(page, info);

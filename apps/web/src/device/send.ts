@@ -2,6 +2,7 @@
 import type { ErrorCode, PatientDetails } from '@clinickel/contracts';
 import { ApiError } from '../auth/api.ts';
 import { detailsOf } from '../patients/details.ts';
+import { ink } from './ink.ts';
 import { notes } from './notes.ts';
 import { prescriptions } from './prescriptions.ts';
 import { isPatientEntry, type Entry, type Owner, type PatientEntry, type Store } from './store.ts';
@@ -84,6 +85,7 @@ export async function sendWaiting(
   }
   await notes.sendAll(store, owner, send, newKey);
   await prescriptions.sendAll(store, owner, send, newKey);
+  await ink.sendAll(store, owner, send, newKey);
   await sendViews(store, owner, send, newKey);
   return sent;
 }

@@ -15,8 +15,8 @@ import { readAudit } from '../audit/queries.ts';
 import { createClinic } from '../identity/commands.ts';
 import { mergePatients, registerPatient, unmergePatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
-import { addClinicalEntry, endClinicalEntry, saveVisitNote } from './commands.ts';
-import { readClinicalSummary, readVisitNotes } from './queries.ts';
+import { addClinicalEntry, endClinicalEntry, saveInk, saveVisitNote } from './commands.ts';
+import { readClinicalSummary, readVisitInk, readVisitNotes } from './queries.ts';
 
 let test: TestDatabase;
 
@@ -293,5 +293,87 @@ describe('visit notes', () => {
     await expect(
       test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(sql`delete from visit_notes`)),
     ).rejects.toThrow();
+  });
+});
+
+describe('handwriting', () => {
+  const today = todayInIndia(new Date());
+  const stroke = () => ({ id: newId(), points: [10, 20, 5, 30, 40, 5] });
+  const save = (
+    patientId: string,
+    changes: { added?: ReturnType<typeof stroke>[]; erased?: string[]; date?: string },
+    actor = doctor,
+    idempotencyKey?: string,
+  ) =>
+    execute(test.database, saveInk, {
+      actor,
+      input: { patientId, date: today, added: [], erased: [], ...changes },
+      ...(idempotencyKey && { idempotencyKey }),
+    });
+  const ink = (patientId: string, actor = doctor) =>
+    query(test.database, readVisitInk, { actor, input: { patientId } });
+
+  it('adds and rubs out, keeps writing from two places, and repeats a lost answer', async () => {
+    const id = await patient();
+    const [first, second, third] = [stroke(), stroke(), stroke()];
+    const key = newId();
+    await save(id, { added: [first] }, doctor, key);
+    await save(id, { added: [first] }, doctor, key);
+    // A second screen that never saw the first.
+    await save(id, { added: [second] });
+    expect((await ink(id)).mine).toEqual([first, second]);
+    await save(id, { added: [third], erased: [first.id] });
+    // Sent again under another key, a stroke rubbed out stays out.
+    await save(id, { added: [first] });
+    expect((await ink(id)).mine).toEqual([second, third]);
+  });
+
+  it('gives each doctor their own sheet, which no other can rub out', async () => {
+    const id = await patient();
+    const other = as('doctor');
+    const [mine, theirs] = [stroke(), stroke()];
+    await save(id, { added: [mine] });
+    await save(id, { added: [theirs] }, other);
+    await save(id, { erased: [theirs.id] });
+    const result = await ink(id);
+    expect(result.mine).toEqual([mine]);
+    expect(result.earlier).toMatchObject([{ date: today, strokes: [theirs] }]);
+  });
+
+  it('is written on its day and the next, and follows a merged record', async () => {
+    const [kept, other] = [await patient(), await patient()];
+    const daysAgo = (days: number) => todayInIndia(new Date(Date.now() - days * 86_400_000));
+    await save(other, { added: [stroke()], date: daysAgo(1) });
+    await expect(save(other, { added: [stroke()], date: daysAgo(2) })).rejects.toThrow('too long');
+    await execute(test.database, mergePatients, {
+      actor: as('doctor'),
+      input: { keepId: kept, duplicateId: other },
+    });
+    expect((await ink(kept)).earlier).toMatchObject([{ date: daysAgo(1) }]);
+    const log = (await query(test.database, readAudit, {
+      actor: as('owner', 'doctor'),
+      input: { entityType: 'clinical_note', entityId: other },
+    })) as AuditPage;
+    expect(log.entries.find((one) => one.action === 'clinical_note.write')?.after).toEqual({
+      date: daysAgo(1),
+      strokesAdded: 1,
+      strokesErased: 0,
+    });
+  });
+
+  it('is for doctors alone and stays in its clinic', async () => {
+    const id = await patient();
+    for (const role of ['owner', 'receptionist', 'pharmacist', 'lab', 'accountant'] as const) {
+      await expect(ink(id, as(role))).rejects.toThrow('permission');
+      await expect(save(id, { added: [stroke()] }, as(role))).rejects.toThrow('permission');
+    }
+    const stranger: Actor = {
+      kind: 'staff',
+      clinicId: newId(),
+      staffId: newId(),
+      roles: ['doctor'],
+    };
+    await expect(ink(id, stranger)).rejects.toThrow('not found');
+    await expect(save(id, { added: [stroke()] }, stranger)).rejects.toThrow('not found');
   });
 });

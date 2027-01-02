@@ -358,6 +358,20 @@
       "when": 1798864839447,
       "tag": "0050_protect-certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798867831569,
+      "tag": "0051_ink-entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798867832317,
+      "tag": "0052_protect-ink-entries",
+      "breakpoints": true
     }
   ]
 }

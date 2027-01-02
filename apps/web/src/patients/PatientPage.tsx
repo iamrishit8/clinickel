@@ -30,6 +30,7 @@ import { PrescriptionWriter } from '../prescriptions/PrescriptionWriter.tsx';
 import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
 import { VisitNote } from './VisitNote.tsx';
+import { VisitInk } from './ink/VisitInk.tsx';
 import { VitalsSection } from '../vitals/VitalsSection.tsx';
 
 function FormDialog({
@@ -163,6 +164,10 @@ function Profile({
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         // Also on the device's own copy: what is typed waits here for the hub.
         <VisitNote key={`note ${patient.id}`} patient={patient} />
+      )}
+
+      {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
+        <VisitInk key={`ink ${patient.id}`} patient={patient} />
       )}
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (

@@ -69,7 +69,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 5.7 Signing, versions, printed and PDF prescription with letterhead and registration number
 - [x] 5.8 Vitals entry and trend graphs, child growth charts
 - [x] 5.9 Medical certificates, fitness certificates, referral letters, with a QR code to verify them
-- [ ] 5.10 Stylus writing on tablets, kept as ink beside the structured record
+- [x] 5.10 Stylus writing on tablets, kept as ink beside the structured record
 - [ ] 5.R Phase 5 review and exit test
 
 ## Phase 6: Paper and voice to digital (standout 1)
@@ -207,6 +207,7 @@ None.
 
 ## Handoff notes
 
+- **5.10:** Handwriting is under the visit note for doctors (D081; ARCHITECTURE "Handwriting"). Migrations 0051, 0052: hub and cloud must both update. 5.R: the summary's "last visit" does not show or mention handwriting (it is only under "Earlier handwriting"); the sheet is taller than a landscape tablet and fingers cannot scroll on it while writing. Phase 6 can read `ink_entries`. Not covered: a real tablet or stylus (pressure, palm and eraser end are untested; browser tests draw with a mouse), a real phone or hub. Hindi words need native review.
 - **5.9:** Certificates and referral letters with a checking code are on the patient's page, under the prescription (D080; ARCHITECTURE "Certificates and letters"). Migrations 0049, 0050: hub and cloud must both update. The public check is at `visit.html#/c/…`; a real clinic's codes work only once a cloud is hosted (INTEGRATIONS). New sections on the patient's page shift what sits under the top bar or a notice in browser tests (`e2e/consent.ts` now scrolls up first). Not covered: a real printer, phone camera, hub or cloud. Hindi words need native review; the wording of the three documents needs a doctor's check.
 - **5.8:** Vital signs, trends and WHO growth charts are on the patient's page for doctors and the desk (D079; ARCHITECTURE "Vital signs"); a child's signed sheet carries the weight. Migrations 0047, 0048: hub and cloud must both update. This session also committed 5.7, which the last one had finished but left uncommitted. 5.9: `readingsOf` gives vitals for a fitness certificate. Owner to check: WHO data terms and a paediatrician's check of placements (INTEGRATIONS). Not covered: IAP charts, premature-age correction, a real phone or hub. Hindi words need native review.
 - **5.7:** Signing, versions and the printed prescription are in (D078; ARCHITECTURE "Prescriptions"). Migrations 0045, 0046: hub and cloud must both update. 5.8: weight should go on a child's sheet. 5.9: reuse `usePrescriptionPrinter`'s pattern (`ck-slip`, signed snapshot) and add the QR. 8.4: send and translate from `signed_prescriptions`. Not done: a signed "continue" medicine cannot be marked stopped from the summary (a correction or a shorter later course replaces it); the desk cannot print; a visit older than yesterday cannot be corrected except by a new prescription. Not covered: a real printer, print dialog, phone or hub. Hindi words need native review; the legal standing of the printed sheet needs checking (PLAN 9).

@@ -159,6 +159,15 @@ describe('vital readings', () => {
   });
 });
 
+describe('handwriting', () => {
+  it('cannot be changed or removed by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`update ink_entries set erased = '[]'`), DENIED);
+    await rejectsWith(write(sql`delete from ink_entries`), DENIED);
+  });
+});
+
 describe('certificates and their cancellations', () => {
   it('cannot be changed or removed by the application', async () => {
     const write = (statement: ReturnType<typeof sql>) =>

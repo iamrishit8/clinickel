@@ -306,6 +306,7 @@ export const en = {
     help: 'Saved on this device only. No one else in the clinic can see these yet.',
     none: 'Everything has been sent.',
     visitNote: 'Visit note',
+    ink: 'Handwriting',
     prescription: 'Prescription',
     newPatient: 'New patient',
     newVitals: 'Vital signs',
@@ -320,6 +321,7 @@ export const en = {
       prescriptionRefused:
         'Not saved: the clinic computer did not accept it. Copy what you need, or open the record.',
       noteClash: 'Not saved: this note was changed somewhere else. Open the record to choose.',
+      inkRefused: 'That visit is too long ago, or the sheet is full.',
       noteOld: 'Not saved: the visit is too long ago. Copy what you need, then throw this away.',
       duplicate: 'Not saved: this patient may already be registered.',
       changed:
@@ -356,6 +358,29 @@ export const en = {
       `Entries not yet sent: ${String(count)}. They stay on this device until you sign in here again.`,
   },
   clinical: {
+    ink: {
+      title: 'Handwriting for today',
+      help: 'Kept as drawn. It is not read, searched or safety checked: record allergies and medicines in their own boxes.',
+      write: 'Write by hand',
+      pen: 'Pen',
+      eraser: 'Eraser',
+      undo: 'Undo',
+      pad: (strokes: number) =>
+        `Writing sheet, ${strokes} ${strokes === 1 ? 'line' : 'lines'} drawn`,
+      done: 'Done writing',
+      shown: (strokes: number) =>
+        `Today’s handwriting, ${strokes} ${strokes === 1 ? 'line' : 'lines'}`,
+      full: 'This sheet is full.',
+      saving: 'Saving…',
+      saved: 'Saved',
+      kept: 'Not sent yet. Kept on this device.',
+      notLoaded: 'Writing already saved on the hub could not be loaded.',
+      cannotKeep: 'This browser cannot keep writing. It is lost if you leave before it is saved.',
+      refused: 'The hub did not take this writing.',
+      earlier: 'Earlier handwriting',
+      sheetOf: (by: string) => `Handwriting, ${by}`,
+      unchecked: 'Earlier handwriting could not be checked.',
+    },
     sections: {
       complaints: 'Complaints',
       examination: 'Examination',

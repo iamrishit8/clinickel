@@ -29,6 +29,7 @@ export * from './consent/permissions.ts';
 export * from './consent/rules.ts';
 export * from './encounters/permissions.ts';
 export * from './encounters/notes.ts';
+export * from './encounters/ink.ts';
 export * from './encounters/summary.ts';
 export * from './vitals/growth.ts';
 export * from './vitals/permissions.ts';

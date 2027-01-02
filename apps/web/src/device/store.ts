@@ -1,14 +1,16 @@
 /**
- * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), visit notes
- * and prescriptions typed here and not yet saved on the hub, the patient records recently shown here, and which of
+ * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), visit notes,
+ * prescriptions and handwriting made here and not yet saved on the hub, the patient records recently
+ * shown here, and which of
  * them were shown with the hub out of reach.
  *
- * Records belong to one person with one set of roles, and go when that changes. Waiting entries, notes
- * and prescriptions stay until they are sent or thrown away, and are sent only as the person who made them.
+ * Records belong to one person with one set of roles, and go when that changes. Waiting entries, notes,
+ * prescriptions and handwriting stay until they are sent or thrown away, and are sent only as the person who made them.
  */
 import type {
   ErrorCode,
   Identity,
+  InkStroke,
   NoteText,
   PatientProfile,
   PatientSummary,
@@ -105,6 +107,7 @@ export interface Draft<T> {
 
 export type NoteDraft = Draft<NoteText>;
 export type PrescriptionDraft = Draft<Prescription>;
+export type InkDraft = Draft<InkStroke[]>;
 
 export interface Kept {
   patientId: string;
@@ -135,6 +138,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     meta: Table<{ name: string; value: string }, string>;
     notes: Table<NoteDraft, string>;
     prescriptions: Table<PrescriptionDraft, string>;
+    ink: Table<InkDraft, string>;
     /** A doctor's templates and usual medicines, which name no patient. */
     habits: Table<{ staffId: string; habits: PrescribingHabits }, string>;
   };
@@ -147,6 +151,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
   db.version(2).stores({ notes: 'id' });
   db.version(3).stores({ prescriptions: 'id' });
   db.version(4).stores({ habits: 'staffId' });
+  db.version(5).stores({ ink: 'id' });
 
   const holds = async (owner: Owner) => (await db.meta.get('holder'))?.value === holderOf(owner);
 

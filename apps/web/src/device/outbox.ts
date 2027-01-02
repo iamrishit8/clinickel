@@ -4,12 +4,14 @@ import { newId } from '@clinickel/core';
 import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { post } from '../auth/api.ts';
+import { ink } from './ink.ts';
 import { notes } from './notes.ts';
 import { prescriptions } from './prescriptions.ts';
 import { mine, sendWaiting, type Send } from './send.ts';
 import {
   device,
   type Entry,
+  type InkDraft,
   type NewEntry,
   type NoteDraft,
   type PrescriptionDraft,
@@ -32,9 +34,13 @@ export interface Outbox {
   /** The same of their prescriptions. */
   scripts: PrescriptionDraft[];
   otherScripts: PrescriptionDraft[];
+  /** The same of their handwriting. */
+  ink: InkDraft[];
+  otherInk: InkDraft[];
   /** Sends one note now. */
   sendNote(id: string): void;
   sendScript(id: string): void;
+  sendInk(id: string): void;
   /** Grows each time entries reach the hub, so screens can read again. */
   sent: number;
   /** Keeps an entry to send. False when this browser cannot keep anything. */
@@ -62,6 +68,7 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
   const [drafts, setDrafts] = useState<NoteDraft[]>([]);
 
   const [written, setWritten] = useState<PrescriptionDraft[]>([]);
+  const [drawn, setDrawn] = useState<InkDraft[]>([]);
 
   useEffect(() => {
     const watched = [
@@ -72,6 +79,10 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
       liveQuery(() => device.db.prescriptions.toArray()).subscribe({
         next: setWritten,
         error: () => setWritten([]),
+      }),
+      liveQuery(() => device.db.ink.toArray()).subscribe({
+        next: setDrawn,
+        error: () => setDrawn([]),
       }),
     ];
     return () => watched.forEach((one) => one.unsubscribe());
@@ -84,6 +95,11 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
   const sendScript = useCallback(
     (id: string) =>
       void prescriptions.send(device, owner, id, sendNow, newId).catch(() => undefined),
+    [owner],
+  );
+
+  const sendInk = useCallback(
+    (id: string) => void ink.send(device, owner, id, sendNow, newId).catch(() => undefined),
     [owner],
   );
 
@@ -136,12 +152,15 @@ export function useOutboxFor(owner: Identity, connected: boolean): Outbox {
       otherNotes: drafts.filter((draft) => !mine(owner)(draft)),
       scripts: written.filter(mine(owner)),
       otherScripts: written.filter((draft) => !mine(owner)(draft)),
+      ink: drawn.filter(mine(owner)),
+      otherInk: drawn.filter((draft) => !mine(owner)(draft)),
       sendNote,
       sendScript,
+      sendInk,
       sent,
       add,
       send,
     }),
-    [owner, all, drafts, written, sendNote, sendScript, sent, add, send],
+    [owner, all, drafts, written, drawn, sendNote, sendScript, sendInk, sent, add, send],
   );
 }

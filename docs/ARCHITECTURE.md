@@ -149,6 +149,13 @@ Rules in `core/encounters/summary.ts`, commands in `apps/server/src/encounters` 
 - The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Unsigned prescriptions are not in it, and the screen says so; signed ones show under current medicines while their course runs (`medicinesInUse`).
 - **Offline:** read and written on the hub, with no internet. Nothing is kept on the device: a summary already on screen stays, marked as earlier; one not loaded, or the device's copy of a patient, says "Not checked". A save that cannot reach the hub saves nothing and keeps what was typed.
 
+## Handwriting
+
+Rules in `core/encounters/ink.ts`, server in `apps/server/src/encounters` (`/api/clinical/ink`, `/save-ink`), screen `apps/web/src/patients/ink`, device side `apps/web/src/device/ink.ts` (D081). Doctors only, with the visit note's permissions.
+
+- `ink_entries` is append-only. A sheet is every stroke added for one patient record, doctor and date, less every one rubbed out.
+- A save sends only what was drawn and rubbed out since the device last heard from the hub. `/save-ink` alone takes a large body (`MAX_INK_BODY`).
+
 ## Visit notes
 
 Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/api/clinical/notes`, `/save-note`), screen `apps/web/src/patients/VisitNote.tsx` under the summary, device side `apps/web/src/device/notes.ts` (D073).
@@ -255,6 +262,7 @@ What happens to changes made on both sides while apart (D053; PLAN 2.2). Rules a
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Patient                        | Each field's later change wins (`field_times`, stamped by a trigger). Date of birth and its estimate go together, as do the two merge columns. Both values are in the audit log |
 | Clinical entries               | Every entry from both sides is kept. Both may have added the same name; the doctor takes one off                                                                                |
+| Handwriting                    | Both sides' strokes are kept; one rubbed out on either stays out                                                                                                                |
 | Visit notes                    | A row a section, so sections written apart are all kept; of one section changed on both sides, the later. Both texts are in the audit log                                       |
 | Prescriptions                  | The later of the whole prescription; lines are never mixed. Both are in the audit log                                                                                           |
 | Consent                        | Both decisions are kept; a withdrawal stands unless an agreement was made knowing of it                                                                                         |

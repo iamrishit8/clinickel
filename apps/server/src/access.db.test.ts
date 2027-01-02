@@ -105,6 +105,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/end': ['doctor'],
   'POST /api/clinical/notes': ['doctor'],
   'POST /api/clinical/save-note': ['doctor'],
+  'POST /api/clinical/ink': ['doctor'],
+  'POST /api/clinical/save-ink': ['doctor'],
   'POST /api/vitals/read': ['doctor', 'receptionist'],
   'POST /api/vitals/record': ['doctor', 'receptionist'],
   'POST /api/vitals/strike': ['doctor', 'receptionist'],
@@ -221,6 +223,25 @@ async function rolesLetThrough(route: string) {
   }
   return through;
 }
+
+describe('a sheet of handwriting', () => {
+  it('may be far larger than any other write, up to its own limit', async () => {
+    const save = (count: number) =>
+      as('doctor').send('POST /api/clinical/save-ink', {
+        patientId: newId(),
+        date: todayInIndia(new Date()),
+        added: Array.from({ length: count }, () => ({
+          id: newId(),
+          points: Array.from({ length: 1500 }, () => 9),
+        })),
+        erased: [],
+      });
+    // About 100 kB: read, and then refused only for naming no patient.
+    expect((await save(30)).status).toBe(404);
+    // Past the limit it is never read. Which refusal depends on whether the length was declared.
+    expect([400, 413]).toContain((await save(300)).status);
+  });
+});
 
 describe('routes', () => {
   it('are all listed here', () => {
@@ -559,6 +580,7 @@ describe('another clinic', () => {
       ['POST /api/patients/profile', { patientId }],
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
+      ['POST /api/clinical/ink', { patientId }],
       ['POST /api/vitals/read', { patientId }],
       ['POST /api/prescriptions/read', { patientId }],
       ['POST /api/prescriptions/check', { patientId, items: [] }],
@@ -576,7 +598,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -586,7 +608,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|clinical\/ink|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -685,6 +707,10 @@ describe('another clinic', () => {
       ['POST /api/clinical/end', { entryId: patientId, reason: 'mistake' }],
       ['POST /api/vitals/record', { patientId, takenAt: new Date().toISOString(), pulse: 80 }],
       ['POST /api/vitals/strike', { readingId: patientId }],
+      [
+        'POST /api/clinical/save-ink',
+        { patientId, date: todayInIndia(new Date()), added: [], erased: [] },
+      ],
       [
         'POST /api/clinical/save-note',
         { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },

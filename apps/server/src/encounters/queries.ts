@@ -4,6 +4,7 @@ import {
   type ClinicalEntry,
   type ClinicalSummary,
   type ListedKind,
+  type VisitInk,
   type VisitNotes,
 } from '@clinickel/contracts';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@clinickel/db';
 import { defineQuery } from '../pipeline/command.ts';
 import { prescribedFor } from '../prescribing/in-use.ts';
+import { inkRowsOf, inkSheet, sheetsWritten } from './ink.ts';
 import { noteOf, notesOf, visitsWritten } from './notes.ts';
 import { factsOf } from './standing.ts';
 
@@ -115,6 +117,32 @@ export const readVisitNotes = defineQuery({
         date: one.date,
         doctor: staff.get(one.membershipId) ?? null,
         text: one.text,
+      })),
+    };
+    return { result, viewed: [{ entityType: 'clinical_note', entityId: patient.id }] };
+  },
+});
+
+/** Today's handwriting of the doctor asking, and every other sheet of the patient. */
+export const readVisitInk = defineQuery({
+  permission: may.readNotes,
+  input: patientInput,
+  async run({ tx, actor, input }) {
+    const [patient] = await currentPatients(tx, [input.patientId]);
+    if (!patient) throw new AppError('not_found', 'That patient was not found.');
+    const today = todayInIndia(new Date());
+    const author = actor.kind === 'staff' ? actor.staffId : '';
+    const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
+    const rows = await inkRowsOf(tx, patient.id);
+    const isMine = (row: (typeof rows)[number]) =>
+      row.patientId === patient.id && row.membershipId === author && row.date === today;
+    const result: VisitInk = {
+      today,
+      mine: inkSheet(rows.filter(isMine)),
+      earlier: sheetsWritten(rows.filter((row) => !isMine(row))).map((one) => ({
+        date: one.date,
+        doctor: staff.get(one.membershipId) ?? null,
+        strokes: one.strokes,
       })),
     };
     return { result, viewed: [{ entityType: 'clinical_note', entityId: patient.id }] };

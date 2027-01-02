@@ -1,9 +1,10 @@
 /** Clinical summary entries, which can only be added and read, and visit notes. */
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
-import { clinicalEntries, visitNotes } from './schema/index.ts';
+import { clinicalEntries, inkEntries, visitNotes } from './schema/index.ts';
 
 export type ClinicalEntryRow = typeof clinicalEntries.$inferSelect;
+export type InkEntryRow = typeof inkEntries.$inferSelect;
 export type VisitNoteRow = typeof visitNotes.$inferSelect;
 
 /** Pass every record of the person (`patientGroup`). Oldest first. */
@@ -48,4 +49,16 @@ export async function saveNoteSection(tx: TenantTx, row: typeof visitNotes.$infe
       ],
       set: { text: row.text, updatedAt: new Date() },
     });
+}
+
+/** Every save of handwriting for the person (`patientGroup`), oldest first. */
+export const inkEntriesFor = (tx: TenantTx, patientIds: string[]) =>
+  tx
+    .select()
+    .from(inkEntries)
+    .where(inArray(inkEntries.patientId, patientIds))
+    .orderBy(asc(inkEntries.createdAt), asc(inkEntries.id));
+
+export async function insertInkEntry(tx: TenantTx, entry: typeof inkEntries.$inferInsert) {
+  await tx.insert(inkEntries).values(entry);
 }

@@ -10,10 +10,12 @@ import { post } from '../auth/api.ts';
 import { showPhone } from '../patients/describe.ts';
 import { detailsOf } from '../patients/details.ts';
 import { PatientList } from '../patients/PatientList.tsx';
+import { InkSheet } from '../patients/ink/InkSheet.tsx';
 import { PrescriptionLines } from '../prescriptions/PrescriptionLines.tsx';
 import { patientHref } from '../shell/routes.ts';
 import { prescriptions } from './prescriptions.ts';
 import { isStuck } from './drafts.ts';
+import { ink } from './ink.ts';
 import { notes } from './notes.ts';
 import { useOutbox } from './outbox.ts';
 import {
@@ -22,6 +24,7 @@ import {
   isVitalsEntry,
   type VitalsEntry,
   type Entry,
+  type InkDraft,
   type NoteDraft,
   type PatientEntry,
   type PrescriptionDraft,
@@ -288,6 +291,41 @@ function PrescriptionItem({ draft, onOpen }: { draft: PrescriptionDraft; onOpen:
   );
 }
 
+/** Handwriting the hub does not have, as it was drawn. */
+function InkItem({ draft, onOpen }: { draft: InkDraft; onOpen: () => void }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const reason =
+    draft.code === 'validation_failed'
+      ? words.reasons.inkRefused
+      : draft.code === 'forbidden'
+        ? words.reasons.forbidden
+        : words.reasons.other;
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.ink}: <span className="ck-user-text">{draft.patientName}</span>
+      </p>
+      <p className="text-muted">{formatDate(locale, draft.date)}</p>
+      <InkSheet aria-label={words.ink} strokes={draft.text} />
+      {draft.status === 'refused' && <p className="text-danger">{reason}</p>}
+      <div className="flex flex-col items-start gap-2">
+        <a href={patientHref(draft.patientId)} onClick={onOpen} className="underline">
+          {words.openRecord}
+        </a>
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(draft.patientName)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void ink.discard(device, draft.id)}
+        />
+      </div>
+    </li>
+  );
+}
+
 export function OutboxBanner() {
   const { t } = useI18n();
   const words = t.device;
@@ -298,14 +336,17 @@ export function OutboxBanner() {
     otherNotes,
     scripts,
     otherScripts,
+    ink: inkDrafts,
+    otherInk,
     send,
   } = useOutbox();
   const [open, setOpen] = useState(false);
   // A note being typed is on its way; only one that is stuck is spoken of.
   const stuck = noteDrafts.filter(isStuck);
   const stuckScripts = scripts.filter(isStuck);
-  const held = [...entries, ...stuck, ...stuckScripts];
-  const others = [...otherEntries, ...otherNotes, ...otherScripts];
+  const stuckInk = inkDrafts.filter(isStuck);
+  const held = [...entries, ...stuck, ...stuckScripts, ...stuckInk];
+  const others = [...otherEntries, ...otherNotes, ...otherScripts, ...otherInk];
   const refused = held.filter((one) => one.status === 'refused').length;
   const waiting = held.length - refused;
   const names = [...new Set(others.map((entry) => entry.staffName))].join(', ');
@@ -351,6 +392,9 @@ export function OutboxBanner() {
                   ))}
                   {stuckScripts.map((draft) => (
                     <PrescriptionItem key={draft.id} draft={draft} onOpen={() => setOpen(false)} />
+                  ))}
+                  {stuckInk.map((draft) => (
+                    <InkItem key={draft.id} draft={draft} onOpen={() => setOpen(false)} />
                   ))}
                 </ul>
                 {waiting > 0 && <Button onClick={send}>{words.sendNow}</Button>}
