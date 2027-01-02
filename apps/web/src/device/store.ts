@@ -14,6 +14,7 @@ import type {
   PatientSummary,
   PrescribingHabits,
   Prescription,
+  RecordVitals,
 } from '@clinickel/contracts';
 import { newId } from '@clinickel/core';
 import Dexie, { type EntityTable, type Table } from 'dexie';
@@ -57,6 +58,12 @@ export interface CheckInBody {
 type Request =
   | { path: '/api/patients/register' | '/api/patients/update'; body: PatientSummaryBody }
   | {
+      path: '/api/vitals/record';
+      body: RecordVitals;
+      /** Who it is for, to show while it waits. Not sent. */
+      label: string;
+    }
+  | {
       path: '/api/queue/check-in';
       body: CheckInBody;
       /** Who it is for, to show while it waits. Not sent. */
@@ -66,7 +73,10 @@ type Request =
 export type Entry = EntryBase & Request;
 export type PatientEntry = Extract<Entry, { body: PatientSummaryBody }>;
 export const isPatientEntry = (entry: Entry): entry is PatientEntry =>
-  entry.path !== '/api/queue/check-in';
+  entry.path === '/api/patients/register' || entry.path === '/api/patients/update';
+export type VitalsEntry = Extract<Entry, { path: '/api/vitals/record' }>;
+export const isVitalsEntry = (entry: Entry): entry is VitalsEntry =>
+  entry.path === '/api/vitals/record';
 
 export type NewEntry = Request & Pick<EntryBase, 'key' | 'clinicId' | 'staffId' | 'staffName'>;
 

@@ -201,6 +201,12 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 - A template or the last prescription is laid over today's with `addToPrescription`: nothing written is changed, and a medicine already there is not repeated.
 - **Offline:** templates and usual medicines as last loaded are kept on the device (`habits` table) and work with a tap. Repeating needs the earlier prescription, so the hub, unless it is already on screen. Saving and removing templates need the hub and say so.
 
+## Vital signs
+
+`vital_readings` is a ledger (D079): the application may only add. A row holds what was measured at `taken_at`, or names the row it strikes out and holds nothing. `standingReadings` (core) decides what stands, over all records merged into a person. Screens record through the device outbox (`/api/vitals/record`), so a hub out of reach changes nothing for whoever measures; history and growth charts are read live and are missing then, which the page says.
+
+Growth references are L, M, S by age in days in `core/vitals/growth-data.ts` (weekly to 13 weeks, monthly after, linear between). `childFor` says whether a chart may be drawn, `standingOf` places a reading, `growthChart` gives the percentile lines; `CurveChart` (ui) draws them.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

@@ -97,6 +97,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`  |       | yes    |              |            |     |            |        |
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
+| `vitals.read`         |       | yes    | yes          |            |     |            |        |
+| `vitals.record`       |       | yes    | yes          |            |     |            |        |
+| `vitals.strike`       |       | yes    | yes          |            |     |            |        |
 | `prescription.read`   |       | yes    |              |            |     |            |        |
 | `prescription.write`  |       | yes    |              |            |     |            |        |
 | `prescription.sign`   |       | yes    |              |            |     |            |        |
@@ -119,6 +122,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
 - Visit notes (D073) use the same permissions; readings and each save are logged against the patient, and the table refuses delete. A note typed on a device stays there until the hub has it.
 - The medicine catalogue names no patient (D074): doctors and pharmacists keep it, the owner reads it. Searches are not logged; additions and removals are. The table refuses delete.
+- Vital signs (D079) are recorded and read by doctors and the desk, who measure them; each reading, strike and view is logged against the patient, and an owner who is neither sees only that it happened. The application cannot update or delete `vital_readings`. Nothing read is kept on the device; what is typed while the hub is away waits in the outbox, unencrypted like other entries.
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.

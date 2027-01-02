@@ -8,6 +8,7 @@ import { isAllowed, type Actor, type Permission } from './permissions.ts';
 import { DELAY_PERMISSIONS, QUEUE_PERMISSIONS, SCREEN_PERMISSIONS } from './queue/permissions.ts';
 import { APPOINTMENT_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
+import { VITALS_PERMISSIONS } from './vitals/permissions.ts';
 
 export const AUDIT_PERMISSIONS = {
   read: { action: 'audit.read', roles: ['owner'] },
@@ -41,6 +42,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   delay_message: DELAY_PERMISSIONS.list,
   consent: CONSENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
+  vitals: VITALS_PERMISSIONS.read,
   medicine: MEDICINE_PERMISSIONS.readMedicines,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,

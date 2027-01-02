@@ -150,6 +150,15 @@ describe('signed prescriptions', () => {
   });
 });
 
+describe('vital readings', () => {
+  it('cannot be changed or removed by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`update vital_readings set pulse = 70`), DENIED);
+    await rejectsWith(write(sql`delete from vital_readings`), DENIED);
+  });
+});
+
 describe('users, shared by all clinics', () => {
   const userCount = (clinicId: string) =>
     test.database.withTenant(clinicId, async (tx) => (await tx.select().from(users)).length);

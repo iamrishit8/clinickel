@@ -10,6 +10,7 @@ import { consentForAChild } from './consent.ts';
 import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
 import { visitNotes } from './notes.ts';
+import { vitals } from './vitals.ts';
 import { prescriptionWriter } from './prescriptions.ts';
 import { quickPrescribing } from './quick-prescribing.ts';
 import { safetyCheck } from './safety.ts';
@@ -192,6 +193,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await consentForAChild(page, info, look, { child, phone: childPhone });
   await patientSummary(page, info);
   await visitNotes(page, info);
+  await vitals(page, info);
   await prescriptionWriter(page, info);
   await quickPrescribing(page, info);
   await safetyCheck(page, info);

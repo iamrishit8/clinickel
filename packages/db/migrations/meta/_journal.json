@@ -330,6 +330,20 @@
       "when": 1798829961924,
       "tag": "0046_protect-signed-prescriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798863189357,
+      "tag": "0047_vital-readings",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798863190214,
+      "tag": "0048_protect-vital-readings",
+      "breakpoints": true
     }
   ]
 }

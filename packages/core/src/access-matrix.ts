@@ -9,6 +9,7 @@ import { DELAY_PERMISSIONS, QUEUE_PERMISSIONS, SCREEN_PERMISSIONS } from './queu
 import { APPOINTMENT_PERMISSIONS, SCHEDULE_PERMISSIONS } from './scheduling/permissions.ts';
 import { SYNC_PERMISSIONS } from './sync/permissions.ts';
 import { VISIT_PERMISSIONS } from './visit/permissions.ts';
+import { VITALS_PERMISSIONS } from './vitals/permissions.ts';
 
 /**
  * Every permission there is. A module adds its set here, and the matrix in docs/SECURITY.md
@@ -19,6 +20,7 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   PATIENT_PERMISSIONS,
   CONSENT_PERMISSIONS,
   CLINICAL_PERMISSIONS,
+  VITALS_PERMISSIONS,
   AUDIT_PERMISSIONS,
   SYNC_PERMISSIONS,
   SCHEDULE_PERMISSIONS,

@@ -4,6 +4,7 @@ import {
   DataView,
   EmptyState,
   ErrorState,
+  CurveChart,
   LineChart,
   LoadingState,
   QrCode,
@@ -102,6 +103,24 @@ export function Data() {
           labelHeading="Hour"
           labels={['9 am', '10', '11', '12', '1 pm', '2', '3', '4', '5', '6', '7', '8 pm']}
           series={{ name: 'Visits', values: [4, 9, 12, 8, 3, 0, 2, 5, 7, 11, 9, 4] }}
+        />
+        {/* An invented child against invented curves, to show the form. */}
+        <CurveChart
+          title="Weight for age (kg)"
+          xs={[0, 6, 12, 18, 24]}
+          curves={[
+            { name: '97th', values: [4.4, 10, 12, 13.7, 15] },
+            { name: '50th', values: [3.3, 7.9, 9.6, 10.9, 12.2] },
+            { name: '3rd', values: [2.5, 6.4, 7.8, 8.9, 9.9] },
+          ]}
+          points={[
+            { x: 2, y: 5.2, label: '2 months' },
+            { x: 9, y: 8.4, label: '9 months' },
+            { x: 20, y: 10.6, label: '20 months' },
+          ]}
+          xFormat={String}
+          xTitle="Age in months"
+          headings={{ when: 'Age', value: 'Weight', note: 'Percentile' }}
         />
         <LineChart
           title="Blood pressure (mmHg)"

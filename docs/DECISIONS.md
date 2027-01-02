@@ -492,3 +492,12 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **PDF:** the browser's "Save as PDF". Rejected: building PDFs ourselves, as the common libraries do not shape Indian scripts. Sending one by WhatsApp (8.x) will need a server-side renderer.
 - **Current medicines:** worked out from signed lines, not written into the ledger: for the course given, 180 days for "continue", 30 where no length was given; the latest prescription of a medicine speaks for it. Rejected: ledger entries at signing, which would need taking off by hand.
 - **Offline:** see ARCHITECTURE "Prescriptions": the hub is needed, the internet is not, and no signing is queued.
+
+## D079 Vital signs are an append-only ledger, queued like other entries; growth is placed on WHO references (2027-01-02)
+
+- **Shape:** one row for what was measured at one time, each measure its own nullable column. A wrong row is struck out by another that names it, then recorded again. Rejected: editing in place, and one row a measure, which would separate a blood pressure from its visit.
+- **Who:** doctors and the desk record, read and strike, as there is no nurse role and the desk takes vitals. An owner who is neither does not see them. Rejected: doctors only, which leaves nobody to measure.
+- **Units:** kg, cm, mmHg and °F, which Indian clinics use for temperature. Limits refuse slips of the finger; no reading is called normal or abnormal, since no such check is made.
+- **Offline:** every reading goes to the device's outbox first and from there to the hub, online or not. It keeps the time measured and is accepted up to 30 days later. Earlier readings and growth charts need the hub; nothing read is kept on the device. Striking out needs the hub.
+- **Growth:** WHO Child Growth Standards to five years (weight, length or height, head, BMI) and the WHO 2007 reference after (height and BMI to 19, weight to 10), bundled, with percentiles 3, 15, 50, 85 and 97. Beyond 3 SD only the side is said, as the WHO computes those differently. No chart for an age typed in years, or sex "other"; prematurity is not corrected. Not bundled: the Indian Academy of Pediatrics 2015 charts for 5 to 18 years, which Indian paediatricians prefer and whose numbers are not published as tables we can use.
+- **Child's weight on the prescription:** under 18, the latest weight of the past 30 days, with its date, copied into the signed sheet. A weight recorded after signing appears only when a changed prescription is signed.

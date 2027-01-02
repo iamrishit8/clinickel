@@ -6,6 +6,7 @@ export {
   type LineChartProps,
 } from './components/Chart.tsx';
 export type { Reading } from './components/chart-scale.ts';
+export { CurveChart, type CurveChartProps, type CurvePoint } from './components/CurveChart.tsx';
 export { Button, type ButtonProps, type ButtonVariant } from './components/Button.tsx';
 export {
   CommandPalette,

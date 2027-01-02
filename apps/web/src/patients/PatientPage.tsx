@@ -4,6 +4,7 @@ import {
   CONSENT_PERMISSIONS,
   PATIENT_PERMISSIONS as may,
   PRESCRIPTION_PERMISSIONS,
+  VITALS_PERMISSIONS,
   type StaffRole,
 } from '@clinickel/core';
 import { formatDate, formatDateTime } from '@clinickel/i18n';
@@ -27,6 +28,7 @@ import { PrescriptionWriter } from '../prescriptions/PrescriptionWriter.tsx';
 import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
 import { VisitNote } from './VisitNote.tsx';
+import { VitalsSection } from '../vitals/VitalsSection.tsx';
 
 function FormDialog({
   title,
@@ -149,6 +151,11 @@ function Profile({
           signings={signings}
           onChanged={() => setRecordChanges((count) => count + 1)}
         />
+      )}
+
+      {allows(roles, VITALS_PERMISSIONS.record) && (
+        // Also on the device's own copy: what is measured waits here for the hub.
+        <VitalsSection key={`vitals ${patient.id} ${String(merged.length)}`} patient={patient} />
       )}
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (

@@ -41,6 +41,10 @@ The browser's `speechSynthesis` on the display; no account or key. Which voices 
 
 No integration: the signed prescription goes through the browser's print dialog, which also saves it as a PDF, so there is nothing to simulate. Browser tests stand in for the dialog and make a PDF from the print layout in Chromium. No real printer has been tried. Signing is not a digital signature: no certificate provider is connected.
 
+## Child growth references
+
+Not a service: WHO numbers bundled in the code, so they need no internet, account or adapter. `packages/core/src/vitals/growth-data.ts` was generated from `data-raw/growthstandards` in the WHO's `anthro` and `anthroplus` packages (github.com/WorldHealthOrganization, fetched 2027-01-02): columns sex, age, L, M, S; those packages are GPL-3, and only the published figures were taken. **Before a live clinic:** the owner should confirm the WHO's terms allow this use, and a paediatrician should check a few placements against the printed WHO charts.
+
 ## Token printer
 
 No integration: the slip goes through the browser's print dialog, so any installed printer works and there is nothing to simulate. Browser tests stand in for the dialog. No real printer has been tried. Printing without the dialog would need the browser's kiosk printing or a local print service.

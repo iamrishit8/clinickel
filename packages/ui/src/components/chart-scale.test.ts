@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barPath, labelStride, linePath, niceScale } from './chart-scale.ts';
+import { barPath, labelStride, linePath, niceScale, spreadLabels } from './chart-scale.ts';
 
 describe('niceScale', () => {
   it('encloses the readings in clean steps', () => {
@@ -35,4 +35,10 @@ it('draws a zero-height bar without overshooting the baseline', () => {
 it('thins x labels that would collide', () => {
   expect(labelStride(12, 300, 50)).toBe(2);
   expect(labelStride(3, 300, 50)).toBe(1);
+});
+
+describe('labels at the ends of curves', () => {
+  it('are moved apart, keeping their order', () => {
+    expect(spreadLabels([20, 50, 15], 10)).toEqual([25, 50, 15]);
+  });
 });

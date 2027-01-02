@@ -5,7 +5,7 @@
  */
 import type { SignedPrescription } from '@clinickel/contracts';
 import { describeSalts } from '@clinickel/core';
-import { formatDate, formatDateTime, messages } from '@clinickel/i18n';
+import { formatDate, formatDateTime, formatNumber, messages } from '@clinickel/i18n';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ageText } from '../patients/describe.ts';
@@ -43,6 +43,8 @@ function Sheet({ one, logo }: { one: SignedPrescription; logo: string | null }) 
         <p>
           {words.patient}: <span className="font-medium">{patient.name}</span> ·{' '}
           {t.patients.sexes[patient.sex]} · {ageText('en', t, patient, one.date)}
+          {one.sheet.weight &&
+            ` · ${words.weight(formatNumber('en', one.sheet.weight.kg), formatDate('en', one.sheet.weight.date))}`}
         </p>
         <p>
           {words.date}: {formatDate('en', one.date)}

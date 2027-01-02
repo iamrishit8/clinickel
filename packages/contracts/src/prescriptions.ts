@@ -107,6 +107,8 @@ export interface PrescriptionSheet {
   }[];
   doctor: { name: string; registrationNumber: string; qualifications: string | null };
   patient: { name: string; sex: Sex; dateOfBirth: string | null; dateOfBirthEstimated: boolean };
+  /** A child's weight and the day it was measured. Absent when none was measured lately. */
+  weight?: { kg: number; date: string };
 }
 
 /** One signed version. It never changes: a correction is signed as the next version. */

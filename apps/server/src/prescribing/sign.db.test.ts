@@ -16,6 +16,7 @@ import { addClinicalEntry } from '../encounters/commands.ts';
 import { readClinicalSummary } from '../encounters/queries.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
+import { recordVitals } from '../vitals/commands.ts';
 import { readPrescriptions, savePrescription } from './prescriptions.ts';
 import { referenceFor } from './reference.ts';
 import { safetyOperations } from './safety.ts';
@@ -41,13 +42,13 @@ beforeAll(async () => {
 afterAll(() => test.database.close());
 
 let numbers = 7000;
-async function patient() {
+async function patient(age = 40) {
   numbers += 1;
   const input = {
     fullName: `Signed Patient ${String(numbers)}`,
     phone: `+91555000${String(numbers)}`,
     sex: 'female' as const,
-    dateOfBirth: dateOfBirthFromAge(40, today),
+    dateOfBirth: dateOfBirthFromAge(age, today),
     dateOfBirthEstimated: false,
     preferredLanguage: 'hi' as const,
   };
@@ -111,6 +112,22 @@ describe('signing', () => {
     expect(signed[0]?.sheet.clinic.name).toBeTruthy();
     expect(signed[0]?.sheet.branches.length).toBeGreaterThan(0);
     expect(signed[0]?.safety.notChecked).toEqual([{ what: 'allergies_not_recorded' }]);
+  });
+
+  it('prints a child’s recent weight, and none on an adult’s', async () => {
+    const sheetOf = async (age: number) => {
+      const id = await patient(age);
+      await execute(test.database, recordVitals, {
+        actor: doctor,
+        input: { patientId: id, takenAt: new Date().toISOString(), weightKg: 18.4 },
+        idempotencyKey: newId(),
+      });
+      await save(id, { items: [line('Paracetamol')], advice: '' });
+      await signShown(id);
+      return (await read(id)).signed[0]?.sheet;
+    };
+    expect((await sheetOf(5))?.weight).toEqual({ kg: 18.4, date: today });
+    expect(await sheetOf(40)).not.toHaveProperty('weight');
   });
 
   it('makes a new version for a correction and leaves the old one as it was', async () => {

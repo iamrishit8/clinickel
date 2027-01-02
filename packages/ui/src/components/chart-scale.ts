@@ -65,3 +65,15 @@ export function barPath(x: number, width: number, baseline: number, end: number)
 export function labelStride(count: number, width: number, labelWidth: number): number {
   return Math.max(1, Math.ceil((count * labelWidth) / Math.max(width, 1)));
 }
+
+/** Moves labels apart until each is at least `gap` from the next, keeping their order. */
+export function spreadLabels(ys: readonly number[], gap: number): number[] {
+  const order = ys.map((_, index) => index).sort((a, b) => (ys[a] ?? 0) - (ys[b] ?? 0));
+  const placed = [...ys];
+  let floor = -Infinity;
+  for (const index of order) {
+    floor = Math.max(ys[index] ?? 0, floor + gap);
+    placed[index] = floor;
+  }
+  return placed;
+}

@@ -4,6 +4,7 @@
  */
 import { signPrescriptionInput, type PrescriptionSheet } from '@clinickel/contracts';
 import {
+  ageOn,
   AppError,
   findingsOf,
   lineProblems,
@@ -13,6 +14,7 @@ import {
   samePrescription,
   todayInIndia,
   unexplained,
+  WEIGHT_ON_PRESCRIPTION_UNDER,
 } from '@clinickel/core';
 import {
   addSignedPrescription,
@@ -27,6 +29,7 @@ import {
   type TenantTx,
 } from '@clinickel/db';
 import { holdPatients } from '../patients/commands.ts';
+import { recentWeight } from '../vitals/readings.ts';
 import { defineCommand } from '../pipeline/command.ts';
 import { asWritten, logged, writtenFor } from './prescriptions.ts';
 import type { ReferenceFor } from './reference.ts';
@@ -37,6 +40,7 @@ async function sheetFor(
   tx: TenantTx,
   staffId: string,
   patient: PatientRow,
+  date: string,
 ): Promise<PrescriptionSheet> {
   const clinic = await findClinic(tx);
   const doctor = await findMembership(tx, staffId);
@@ -45,7 +49,11 @@ async function sheetFor(
   }
   const letterhead = await findLetterhead(tx);
   const profile = (await listDoctorProfiles(tx)).find((one) => one.staffId === staffId);
+  const child =
+    patient.dateOfBirth && ageOn(patient.dateOfBirth, date) < WEIGHT_ON_PRESCRIPTION_UNDER;
+  const weight = child ? await recentWeight(tx, patient.id, date) : null;
   return {
+    ...(weight && { weight }),
     clinic: {
       name: clinic.name,
       tagline: letterhead?.tagline ?? null,
@@ -163,7 +171,7 @@ export function signingOperations(referenceFor: ReferenceFor) {
           advice: saved.advice,
           overrides: overrides.length > 0 ? overrides : null,
           safety: report,
-          sheet: await sheetFor(tx, actor.staffId, patient),
+          sheet: await sheetFor(tx, actor.staffId, patient, date),
         });
         return {
           result: { signedId },

@@ -67,7 +67,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 5.5 One-tap templates, the doctor's favourites and usual doses, "repeat last prescription"
 - [x] 5.6 Safety engine: allergy, interaction, duplicate-medicine; severity levels; override with reason; "Not checked" state
 - [x] 5.7 Signing, versions, printed and PDF prescription with letterhead and registration number
-- [ ] 5.8 Vitals entry and trend graphs, child growth charts
+- [x] 5.8 Vitals entry and trend graphs, child growth charts
 - [ ] 5.9 Medical certificates, fitness certificates, referral letters, with a QR code to verify them
 - [ ] 5.10 Stylus writing on tablets, kept as ink beside the structured record
 - [ ] 5.R Phase 5 review and exit test
@@ -207,6 +207,7 @@ None.
 
 ## Handoff notes
 
+- **5.8:** Vital signs, trends and WHO growth charts are on the patient's page for doctors and the desk (D079; ARCHITECTURE "Vital signs"); a child's signed sheet carries the weight. Migrations 0047, 0048: hub and cloud must both update. This session also committed 5.7, which the last one had finished but left uncommitted. 5.9: `readingsOf` gives vitals for a fitness certificate. Owner to check: WHO data terms and a paediatrician's check of placements (INTEGRATIONS). Not covered: IAP charts, premature-age correction, a real phone or hub. Hindi words need native review.
 - **5.7:** Signing, versions and the printed prescription are in (D078; ARCHITECTURE "Prescriptions"). Migrations 0045, 0046: hub and cloud must both update. 5.8: weight should go on a child's sheet. 5.9: reuse `usePrescriptionPrinter`'s pattern (`ck-slip`, signed snapshot) and add the QR. 8.4: send and translate from `signed_prescriptions`. Not done: a signed "continue" medicine cannot be marked stopped from the summary (a correction or a shorter later course replaces it); the desk cannot print; a visit older than yesterday cannot be corrected except by a new prescription. Not covered: a real printer, print dialog, phone or hub. Hindi words need native review; the legal standing of the printed sheet needs checking (PLAN 9).
 - **5.6:** The safety check is on the prescription writer (D077; ARCHITECTURE "Prescriptions"). Migration 0044: hub and cloud must both update. 5.7: signing must run `checkSafety` again, refuse `unexplained` warnings, decide how a "Not checked" prescription is signed, and version `overrides` with the lines; signed lines should then count as current medicines. Drug facts are invented-scale demo data, notes in English. Not covered: age, pregnancy, kidney, dose limits; a real phone or hub.
 - **5.5:** Repeat last, templates and usual medicines are on the prescription writer (D076; ARCHITECTURE "Prescriptions"). Migrations 0042, 0043: hub and cloud must both update. 5.6: templates and repeats add lines through `addToPrescription`, so check the whole prescription, not each pick. 5.7: repeat should then take the last signed version. The 30-second exit test is not timed yet (5.R); a repeat is one tap. Not covered: a real phone or hub. `pnpm check` (791) and the full browser run on macOS (368 passed, 16 skipped) pass; CI has not run them. `apps/hub/src/release.db.test.ts` failed in two of three full `pnpm check` runs and passed alone and in the third; the failure was not read (it also gave up once in 5.2). Hindi words need native review.

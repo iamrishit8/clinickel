@@ -105,6 +105,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/end': ['doctor'],
   'POST /api/clinical/notes': ['doctor'],
   'POST /api/clinical/save-note': ['doctor'],
+  'POST /api/vitals/read': ['doctor', 'receptionist'],
+  'POST /api/vitals/record': ['doctor', 'receptionist'],
+  'POST /api/vitals/strike': ['doctor', 'receptionist'],
   'POST /api/prescriptions/read': ['doctor'],
   'POST /api/prescriptions/save': ['doctor'],
   'POST /api/prescriptions/check': ['doctor'],
@@ -533,6 +536,7 @@ describe('another clinic', () => {
       ['POST /api/patients/profile', { patientId }],
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
+      ['POST /api/vitals/read', { patientId }],
       ['POST /api/prescriptions/read', { patientId }],
       ['POST /api/prescriptions/check', { patientId, items: [] }],
       ['POST /api/prescriptions/habits', {}],
@@ -548,7 +552,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|prescriptions\/(save|sign)|templates\/|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -558,7 +562,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|vitals\/read|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -655,6 +659,8 @@ describe('another clinic', () => {
       ['POST /api/consent/withdraw', decision],
       ['POST /api/clinical/add', { patientId, kind: 'allergy', name: 'Penicillin' }],
       ['POST /api/clinical/end', { entryId: patientId, reason: 'mistake' }],
+      ['POST /api/vitals/record', { patientId, takenAt: new Date().toISOString(), pulse: 80 }],
+      ['POST /api/vitals/strike', { readingId: patientId }],
       [
         'POST /api/clinical/save-note',
         { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },

@@ -3,6 +3,7 @@ import type { PatientMatch, PatientSummary } from '@clinickel/contracts';
 import { NOTE_SECTIONS, PATIENT_LANGUAGES } from '@clinickel/contracts';
 import { formatDate, formatDateTime } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
+import { valuesInWords } from '../vitals/describe.ts';
 import { Button, ConfirmDialog, Dialog } from '@clinickel/ui';
 import { useState } from 'react';
 import { post } from '../auth/api.ts';
@@ -18,6 +19,8 @@ import { useOutbox } from './outbox.ts';
 import {
   device,
   isPatientEntry,
+  isVitalsEntry,
+  type VitalsEntry,
   type Entry,
   type NoteDraft,
   type PatientEntry,
@@ -66,6 +69,40 @@ function Matches({ entry, onOpen }: { entry: PatientEntry; onOpen: () => void })
         {t.patients.registerAnyway}
       </Button>
     </>
+  );
+}
+
+/** Vital signs measured while the hub was away. */
+function VitalsItem({ entry }: { entry: VitalsEntry }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const { send } = useOutbox();
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.newVitals}: <span className="ck-user-text">{entry.label}</span>
+      </p>
+      <p>{valuesInWords(locale, t, entry.body)}</p>
+      <p className="text-muted">{words.savedAt(formatDateTime(locale, new Date(entry.madeAt)))}</p>
+      {entry.status === 'refused' && (
+        <p className="text-danger">
+          {entry.code === 'forbidden' ? words.reasons.forbidden : words.reasons.other}
+        </p>
+      )}
+      <div className="flex flex-col items-start gap-2">
+        {entry.status === 'refused' && (
+          <Button onClick={() => void device.retry(entry.seq).then(send)}>{words.retry}</Button>
+        )}
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(entry.label)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void device.discard(entry.seq)}
+        />
+      </div>
+    </li>
   );
 }
 
@@ -303,6 +340,8 @@ export function OutboxBanner() {
                   {entries.map((entry) =>
                     isPatientEntry(entry) ? (
                       <Item key={entry.key} entry={entry} onOpen={() => setOpen(false)} />
+                    ) : isVitalsEntry(entry) ? (
+                      <VitalsItem key={entry.key} entry={entry} />
                     ) : (
                       <TokenItem key={entry.key} entry={entry} />
                     ),
