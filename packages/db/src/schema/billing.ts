@@ -356,6 +356,7 @@ export const cashCounts = pgTable(
     openingPaise: integer('opening_paise').notNull(),
     receivedPaise: integer('received_paise').notNull(),
     returnedPaise: integer('returned_paise').notNull(),
+    paidOutPaise: integer('paid_out_paise').notNull().default(0),
     countedPaise: integer('counted_paise').notNull(),
     reason: text('reason'),
     countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
@@ -370,7 +371,7 @@ export const cashCounts = pgTable(
     check('cash_counts_amount', sql`${table.countedPaise} >= 0`),
     check(
       'cash_counts_reason',
-      sql`${table.countedPaise} = ${table.openingPaise} + ${table.receivedPaise} - ${table.returnedPaise} or ${table.reason} is not null`,
+      sql`${table.countedPaise} = ${table.openingPaise} + ${table.receivedPaise} - ${table.returnedPaise} - ${table.paidOutPaise} or ${table.reason} is not null`,
     ),
   ],
 );

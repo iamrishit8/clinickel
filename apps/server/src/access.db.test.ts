@@ -148,6 +148,11 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/cash': ['owner', 'receptionist', 'accountant'],
   'POST /api/billing/cash/open': ['owner', 'receptionist'],
   'POST /api/billing/cash/count': ['owner', 'receptionist'],
+  'POST /api/billing/expenses': ['owner', 'accountant'],
+  'POST /api/billing/expenses/record': ['owner', 'receptionist', 'accountant'],
+  'POST /api/billing/expenses/pay': ['owner', 'accountant'],
+  'POST /api/billing/expenses/strike': ['owner', 'accountant'],
+  'POST /api/billing/vendors/save': ['owner', 'accountant'],
   'POST /api/billing/discount-limit': ownerOnly,
   'POST /api/billing/discounts/ask': ['owner', 'receptionist'],
   'POST /api/billing/discounts/decide': ownerOnly,
@@ -442,6 +447,8 @@ describe('another clinic', () => {
     templateId: '',
     certificateId: '',
     serviceId: '',
+    vendorId: '',
+    expenseId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -574,6 +581,24 @@ describe('another clinic', () => {
         active: true,
       })
     ).result.serviceId;
+    theirs.vendorId = (
+      await body<{ result: { vendorId: string } }>(owner, 'POST /api/billing/vendors/save', {
+        name: 'Zubin traders',
+        phone: null,
+        gstin: null,
+        active: true,
+      })
+    ).result.vendorId;
+    theirs.expenseId = (
+      await body<{ result: { expenseId: string } }>(owner, 'POST /api/billing/expenses/record', {
+        branchId: theirs.branchId,
+        vendorId: theirs.vendorId,
+        category: 'supplies',
+        description: 'Zubin gloves',
+        amountPaise: 45_600,
+        gstPaise: 0,
+      })
+    ).result.expenseId;
     await body(owner, 'POST /api/billing/issue', {
       patientId: theirs.patientId,
       branchId: theirs.branchId,
@@ -657,6 +682,7 @@ describe('another clinic', () => {
       ['POST /api/billing/day', {}],
       ['POST /api/billing/dues', {}],
       ['POST /api/billing/cash', {}],
+      ['POST /api/billing/expenses', {}],
       ['POST /api/billing/patient', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
@@ -670,7 +696,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|cash\/|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|expenses\/(pay|strike)|vendors\/save|billing\/(services|gstin|issue|upi|pay|cash\/|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -758,6 +784,29 @@ describe('another clinic', () => {
           branchId,
           parts: [{ method: 'cash', amountPaise: 100 }],
           fromAdvancePaise: 0,
+        },
+      ],
+      [
+        'POST /api/billing/vendors/save',
+        { vendorId: theirs.vendorId, name: 'Changed', phone: null, gstin: null, active: false },
+      ],
+      [
+        'POST /api/billing/expenses/pay',
+        { branchId, expenseId: theirs.expenseId, method: 'bank', amountPaise: 100 },
+      ],
+      [
+        'POST /api/billing/expenses/strike',
+        { kind: 'expense', id: theirs.expenseId, reason: 'Changed' },
+      ],
+      [
+        'POST /api/billing/expenses/record',
+        {
+          branchId,
+          vendorId: theirs.vendorId,
+          category: 'other',
+          description: 'Changed',
+          amountPaise: 100,
+          gstPaise: 0,
         },
       ],
       ['POST /api/billing/payment-check', { paymentId: patientId, received: false }],

@@ -24,6 +24,8 @@ import {
   addCashOpening,
   cashCountsOn,
   cashOpeningsOn,
+  expensePaymentsMoved,
+  expensePaymentsOn,
   findMembership,
   listBranches,
   lastCashOpening,
@@ -46,7 +48,8 @@ const EARLIER_DAYS = 14;
 async function movedOn(tx: TenantTx, branchId: string, date: string) {
   const paid = (await paymentsOn(tx, date)).filter((row) => row.branchId === branchId);
   const returned = (await refundsOn(tx, date)).filter((row) => row.branchId === branchId);
-  return cashMovement(await withState(tx, paid), returned);
+  const out = (await expensePaymentsOn(tx, date)).filter((row) => row.branchId === branchId);
+  return cashMovement(await withState(tx, paid), returned, out);
 }
 
 /**
@@ -61,11 +64,22 @@ async function carried(tx: TenantTx, branchId: string, today: string) {
   const basePaise = uncounted ? uncounted.openingPaise : count?.countedPaise;
   if (!from || basePaise === undefined) return null;
   const moved = await moneyMoved(tx, branchId, from, today);
-  return expectedCash(basePaise, cashMovement(await withState(tx, moved.payments), moved.refunds));
+  const out = await expensePaymentsMoved(tx, branchId, from, today);
+  return expectedCash(
+    basePaise,
+    cashMovement(await withState(tx, moved.payments), moved.refunds, out),
+  );
 }
 
 const openingOf = async (tx: TenantTx, branchId: string, date: string) =>
   (await cashOpeningsOn(tx, date)).find((row) => row.branchId === branchId);
+
+/** What the drawer holds now by the ledgers; null where nothing says what it started with. */
+export async function drawerHolds(tx: TenantTx, branchId: string, today: string) {
+  const opening = await openingOf(tx, branchId, today);
+  const base = opening ? opening.openingPaise : await carried(tx, branchId, today);
+  return base === null ? null : expectedCash(base, await movedOn(tx, branchId, today));
+}
 
 const shownCount = (row: CashCountRow, names: Map<string, string>): CashCount => {
   const expectedPaise = expectedCash(row.openingPaise, row);
@@ -76,6 +90,7 @@ const shownCount = (row: CashCountRow, names: Map<string, string>): CashCount =>
     openingPaise: row.openingPaise,
     receivedPaise: row.receivedPaise,
     returnedPaise: row.returnedPaise,
+    paidOutPaise: row.paidOutPaise,
     expectedPaise,
     countedPaise: row.countedPaise,
     differencePaise: row.countedPaise - expectedPaise,
@@ -98,6 +113,7 @@ export const readCash = defineQuery({
     );
     const names = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
     const counts = await cashCountsOn(tx, date);
+    const out = (await expensePaymentsOn(tx, date)).filter((row) => row.method === 'cash');
     const drawers: CashDrawer[] = [];
     const earlier: CashCount[] = [];
     for (const { id: branchId, name } of branches) {
@@ -119,6 +135,14 @@ export const readCash = defineQuery({
           : null,
         carriedPaise: await carried(tx, branchId, date),
         ...moved,
+        paidOut: out
+          .filter((row) => row.branchId === branchId)
+          .map((row) => ({
+            id: row.id,
+            description: row.description,
+            amountPaise: row.amountPaise,
+            paidBy: names.get(row.membershipId) ?? null,
+          })),
         expectedPaise: opening ? expectedCash(opening.openingPaise, moved) : null,
         counts: own.map((row) => shownCount(row, names)),
         changedSinceCount:

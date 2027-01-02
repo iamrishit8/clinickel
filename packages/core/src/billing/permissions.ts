@@ -26,6 +26,13 @@ export const BILLING_PERMISSIONS = {
   readCash: { action: 'cash.read', roles: [...counter, 'accountant'] },
   /** Whoever handles the drawer counts it. Every count is kept, so one cannot replace another unseen. */
   countCash: { action: 'cash.count', roles: counter },
+  /** Rent and salaries are among them, so not for the desk. */
+  readExpenses: { action: 'expense.read', roles: ['owner', 'accountant'] },
+  /** The desk records only petty cash (`isPettyCash`); the rest is for who keeps the books. */
+  recordExpenses: { action: 'expense.record', roles: ['owner', 'accountant', 'receptionist'] },
+  payVendors: { action: 'expense.pay', roles: ['owner', 'accountant'] },
+  strikeExpenses: { action: 'expense.strike', roles: ['owner', 'accountant'] },
+  saveVendors: { action: 'vendor.save', roles: ['owner', 'accountant'] },
   setDiscountLimit: { action: 'discount.limit', roles: ['owner'] },
   readDiscounts: { action: 'discount.read', roles: counter },
   askDiscount: { action: 'discount.ask', roles: counter },

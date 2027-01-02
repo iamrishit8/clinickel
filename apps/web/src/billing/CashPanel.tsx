@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { allows } from '../patients/allows.ts';
 import { useAnswer } from '../patients/useAnswer.ts';
 import { CountForm, OpeningForm } from './CashForms.tsx';
+import { PettyCashForm } from './ExpenseForms.tsx';
 import { useRefreshOnReturn } from './useRefreshOnReturn.ts';
 
 function useWords() {
@@ -42,6 +43,7 @@ function Drawer({
   drawer,
   open,
   mayCount,
+  mayRecord,
   named,
   onChanged,
 }: {
@@ -49,10 +51,12 @@ function Drawer({
   /** Today's drawer, which can still be written to. */
   open: boolean;
   mayCount: boolean;
+  mayRecord: boolean;
   named: boolean;
   onChanged: () => void;
 }) {
-  const { words, money, difference } = useWords();
+  const { t, words, money, difference } = useWords();
+  const [spending, setSpending] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [said, setSaid] = useState<string>();
   const { opening, expectedPaise, counts } = drawer;
@@ -63,6 +67,7 @@ function Drawer({
   const saved = (message: string) => {
     setSaid(message);
     setReopening(false);
+    setSpending(false);
     onChanged();
   };
 
@@ -70,6 +75,7 @@ function Drawer({
     [words.opening, opening ? money(opening.openingPaise) : words.notRecorded],
     [words.received, money(drawer.receivedPaise)],
     [words.returned, money(drawer.returnedPaise)],
+    [words.paidOut, money(drawer.paidOutPaise)],
     [words.expected, expectedPaise === null ? words.needsOpening : money(expectedPaise)],
   ] as const;
 
@@ -88,6 +94,34 @@ function Drawer({
           </div>
         ))}
       </dl>
+      {drawer.paidOut.length > 0 && (
+        <ul aria-label={words.paidOut} className="flex flex-col gap-1">
+          {drawer.paidOut.map((one) => (
+            <li key={one.id} className="ck-user-text text-muted">
+              {[one.description, money(one.amountPaise), one.paidBy].filter(Boolean).join(' · ')}
+            </li>
+          ))}
+        </ul>
+      )}
+      {writable &&
+        mayRecord &&
+        (spending ? (
+          <PettyCashForm
+            branchId={drawer.branchId}
+            onSaved={() => saved(t.expenses.recorded)}
+            onDiscard={() => setSpending(false)}
+          />
+        ) : (
+          <Button
+            className="self-start"
+            onClick={() => {
+              setSaid(undefined);
+              setSpending(true);
+            }}
+          >
+            {t.expenses.pettyTitle}
+          </Button>
+        ))}
       {opening?.reason && (
         <p className="ck-user-text text-muted">
           {words.openingDiffered(
@@ -183,6 +217,7 @@ export function CashPanel({ roles, active }: { roles: readonly StaffRole[]; acti
           drawer={drawer}
           open={answer.date === answer.today}
           mayCount={allows(roles, BILLING_PERMISSIONS.countCash)}
+          mayRecord={allows(roles, BILLING_PERMISSIONS.recordExpenses)}
           named={answer.drawers.length > 1}
           onChanged={refresh}
         />

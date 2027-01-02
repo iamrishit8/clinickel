@@ -18,6 +18,7 @@ import {
   weekdayOf,
   type PrescriptionLine,
   type PrescriptionSheet,
+  gstinCheckCharacter,
 } from '@clinickel/core';
 import { eq } from 'drizzle-orm';
 import {
@@ -43,6 +44,14 @@ import {
   listTaxRegistrations,
   setUpiAccount,
 } from '../billing.ts';
+import {
+  addExpense,
+  addExpensePayment,
+  addExpenseStrike,
+  addVendor,
+  expensePaymentsOn,
+  listVendors,
+} from '../expenses.ts';
 import { insertConsentEvent } from '../consent.ts';
 import { addCancellation, addCertificate } from '../certificates.ts';
 import {
@@ -915,6 +924,118 @@ async function seedPayments(tx: TenantTx, context: SeedContext, now: Date) {
 }
 
 /**
+ * Money paid out: an invented medicine supplier, lab and landlord, with rent still owed, a supplier's
+ * bill partly paid, petty cash from the drawer and one entry made twice and struck off. A clinic
+ * that already has vendors is left alone.
+ */
+async function seedExpenses(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  if ((await listVendors(tx)).length > 0) return;
+  const [branch] = await listBranches(tx);
+  if (!branch) throw new Error('The demo clinic is not seeded');
+  const branchId = branch.id;
+  const staff = (role: 'accountant' | 'receptionist' | 'owner') =>
+    id(`staff:${DEMO_STAFF.findIndex(([, each]) => each === role)}`);
+  const owner = staff('owner');
+  const desk = staff('receptionist');
+  const gstin = (first14: string) => `${first14}${gstinCheckCharacter(first14)}`;
+  const vendor = (name: string, number: string | null) =>
+    addVendor(tx, { clinicId, name, phone: null, gstin: number });
+  const supplier = await vendor('Sahyadri Medical Distributors', gstin('27AABCS1234D1Z'));
+  const lab = await vendor('Deccan Diagnostics Lab', null);
+  const landlord = await vendor('Kulkarni Estates', null);
+
+  const spend = async (
+    daysAgo: number,
+    row: {
+      vendorId?: string;
+      vendorGstin?: string;
+      category: 'medicines' | 'lab' | 'rent' | 'supplies';
+      description: string;
+      billNumber?: string;
+      amountPaise: number;
+      gstPaise?: number;
+      by: string;
+    },
+    paid?: { method: 'cash' | 'upi' | 'bank'; amountPaise: number; reference?: string },
+  ) => {
+    const date = dayFrom(now, -daysAgo);
+    const at = new Date(now.getTime() - daysAgo * 24 * 60 * MINUTE - 2 * MINUTE);
+    const { by, gstPaise = 0, ...details } = row;
+    const expenseId = await addExpense(tx, {
+      clinicId,
+      branchId,
+      membershipId: by,
+      ...details,
+      gstPaise,
+      billDate: date,
+      recordedAt: at,
+    });
+    const paymentId =
+      paid &&
+      (await addExpensePayment(tx, {
+        clinicId,
+        expenseId,
+        branchId,
+        membershipId: by,
+        ...paid,
+        date,
+        paidAt: at,
+      }));
+    return { expenseId, paymentId, at };
+  };
+
+  await spend(
+    6,
+    {
+      vendorId: supplier,
+      vendorGstin: gstin('27AABCS1234D1Z'),
+      category: 'medicines',
+      description: 'Dressing material and injections',
+      billNumber: 'SMD/2291',
+      amountPaise: 1_180_000,
+      gstPaise: 56_190,
+      by: owner,
+    },
+    { method: 'bank', amountPaise: 500_000, reference: 'NEFT 40912' },
+  );
+  await spend(
+    3,
+    {
+      vendorId: lab,
+      category: 'lab',
+      description: 'Tests sent out last month',
+      billNumber: 'DDL-118',
+      amountPaise: 245_000,
+      by: owner,
+    },
+    { method: 'upi', amountPaise: 245_000, reference: '700000000451' },
+  );
+  await spend(1, {
+    vendorId: landlord,
+    category: 'rent',
+    description: 'Clinic rent for the month',
+    amountPaise: 2_500_000,
+    by: owner,
+  });
+  await spend(
+    1,
+    { category: 'supplies', description: 'Tea and milk', amountPaise: 12_000, by: desk },
+    { method: 'cash', amountPaise: 12_000 },
+  );
+  const water = { category: 'supplies' as const, description: 'Drinking water cans', by: desk };
+  await spend(0, { ...water, amountPaise: 18_000 }, { method: 'cash', amountPaise: 18_000 });
+  const twice = await spend(
+    0,
+    { ...water, amountPaise: 18_000 },
+    { method: 'cash', amountPaise: 18_000 },
+  );
+  const strike = { clinicId, membershipId: owner, reason: 'Entered twice', struckAt: twice.at };
+  await addExpenseStrike(tx, { ...strike, paymentId: twice.paymentId });
+  await addExpenseStrike(tx, { ...strike, expenseId: twice.expenseId });
+}
+
+/**
  * The cash drawer: yesterday counted a little short, with the reason, and today opened with what
  * was left. A day someone has already used is left alone.
  */
@@ -939,6 +1060,9 @@ async function seedCash(tx: TenantTx, context: SeedContext, now: Date) {
       (await refundsOn(tx, yesterday)).filter((one) => one.branchId === branchId),
     );
     const openingPaise = 200_000;
+    const paidOutPaise = (await expensePaymentsOn(tx, yesterday))
+      .filter((one) => one.branchId === branchId && one.method === 'cash')
+      .reduce((sum, one) => sum + one.amountPaise, 0);
     await addCashCount(tx, {
       clinicId,
       branchId,
@@ -947,8 +1071,12 @@ async function seedCash(tx: TenantTx, context: SeedContext, now: Date) {
       openingPaise,
       receivedPaise,
       returnedPaise,
-      countedPaise: Math.max(openingPaise + receivedPaise - returnedPaise - 5_000, 0),
-      reason: 'Tea for the staff, paid from the drawer',
+      paidOutPaise,
+      countedPaise: Math.max(
+        openingPaise + receivedPaise - returnedPaise - paidOutPaise - 5_000,
+        0,
+      ),
+      reason: 'A note could not be found',
       countedAt: new Date(now.getTime() - 24 * 60 * MINUTE),
     });
     left = (await cashCountsOn(tx, yesterday)).find((one) => one.branchId === branchId);
@@ -1014,6 +1142,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-corrections',
       run: (tx, context) => seedCorrections(tx, context, now),
+    },
+    {
+      name: 'demo-expenses',
+      run: (tx, context) => seedExpenses(tx, context, now),
     },
     {
       name: `demo-cash:${dayFrom(now, 0)}`,

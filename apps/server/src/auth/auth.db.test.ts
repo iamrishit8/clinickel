@@ -458,7 +458,10 @@ describe('signing a device out remotely', () => {
     for (const action of ['session.start', 'session.end', 'pin.set', 'device.register']) {
       expect(actions, action).toContain(action);
     }
-    expect(rows.filter((row) => row.text.includes('2580'))).toEqual([]);
+    // A device's ID is random, and can hold the PIN's digits by chance.
+    const withoutIds = (text: string) =>
+      text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '');
+    expect(rows.filter((row) => withoutIds(row.text).includes('2580'))).toEqual([]);
     expect(await test.database.withTenant(DEMO_CLINIC_ID, findBrokenAuditEntries)).toEqual([]);
   });
 });

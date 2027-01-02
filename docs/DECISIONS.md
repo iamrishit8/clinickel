@@ -680,3 +680,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Who:** owner and receptionist record; accountant reads. One drawer per branch, not per person.
 - **Not a blind count:** the expected amount is on screen. Rejected for now: hiding it, which helps against careless counting but not against someone who can see the day’s bills.
 - **Two servers:** entries are only added; the latest by time stands, and all are kept.
+
+## D102 Expenses are a ledger apart from patients’ money, and the desk records only petty cash (2027-01-02)
+
+- **Ledger:** expenses, payments to them and strike-offs are only added. A wrong entry is struck off with a reason (payments first, then the expense), never edited. A vendor’s record can be edited; each expense keeps the GSTIN it had.
+- **Vendor or not:** without a vendor an expense is paid in full when recorded, as money cannot be owed to nobody. A vendor’s bill may be paid now, in part or later, and its number cannot be entered twice while it stands.
+- **Who:** owner and accountant see the book, record, pay and strike off. The desk records only petty cash: no vendor, today, in full, from the drawer. Rent and salaries stay out of its view, except any paid in cash, which the drawer lists for whoever counts it.
+- **Cash:** dated the day it is paid, comes out of expected cash, and is refused where the ledgers show the drawer holds less. Other ways of paying may be dated back.
+- **GST:** one amount of tax inside each total, as the vendor’s bill shows it. Rejected for now: lines and rates per expense, which 7.7 does not need for an input tax total.
+- **Not done:** stock from a supplier’s bill (phase 10), staff salaries worked out (phase 12), attaching the bill’s photo, money moved between the drawer and the bank.

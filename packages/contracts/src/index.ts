@@ -28,3 +28,4 @@ export * from './ink.ts';
 export * from './paper.ts';
 export * from './dictation.ts';
 export * from './billing.ts';
+export * from './expenses.ts';

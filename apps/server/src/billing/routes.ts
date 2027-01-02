@@ -24,6 +24,7 @@ import {
   readDiscountsWaiting,
   setDiscountLimit,
 } from './discounts.ts';
+import { payExpense, readExpenses, recordExpense, saveVendor, strikeExpense } from './expenses.ts';
 import {
   readDayBills,
   readDues,
@@ -63,6 +64,11 @@ export function billingRoutes(
   ask('/cash', readCash);
   write('/cash/open', openCash);
   write('/cash/count', countCash);
+  ask('/expenses', readExpenses);
+  write('/expenses/record', recordExpense);
+  write('/expenses/pay', payExpense);
+  write('/expenses/strike', strikeExpense);
+  write('/vendors/save', saveVendor);
   read('/discounts', readDiscountRequests);
   poll('/discounts/waiting', readDiscountsWaiting);
   return routes;

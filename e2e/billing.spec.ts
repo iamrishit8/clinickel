@@ -92,6 +92,8 @@ function cashDay({
         carriedPaise: 200_000,
         receivedPaise: 50_000,
         returnedPaise: 0,
+        paidOutPaise: 0,
+        paidOut: [],
         expectedPaise: expected,
         counts: counts.map((one, index) => ({
           id: `019b76da-a800-7000-8000-00000000009${String(counts.length - index)}`,
@@ -100,6 +102,7 @@ function cashDay({
           openingPaise: opening,
           receivedPaise: 50_000,
           returnedPaise: 0,
+          paidOutPaise: 0,
           expectedPaise: expected,
           countedPaise: one.counted,
           differencePaise: one.counted - (expected ?? 0),
@@ -196,6 +199,11 @@ async function hub(page: Page) {
     if (path === 'billing/upi/status') return route.fulfill({ json: { status: 'unpaid' } });
     if (path === 'billing/cash') {
       return route.fulfill({ json: cashDay(state.cash) });
+    }
+    if (path === 'billing/expenses/record') {
+      const body = request.postDataJSON() as Record<string, number | string>;
+      state.writes.push({ path, body, key: request.headers()['idempotency-key'] ?? '' });
+      return route.fulfill({ json: { result: {} } });
     }
     if (path === 'billing/cash/open' || path === 'billing/cash/count') {
       const body = request.postDataJSON() as Record<string, number | string>;
@@ -784,6 +792,22 @@ test('the desk opens the drawer, counts it and says why it is short', async ({ p
   await opening.getByRole('button', { name: 'Record opening cash' }).click();
   await expect(drawer.getByRole('status')).toHaveText('Opening cash recorded.');
 
+  await drawer.getByRole('button', { name: 'Pay from the drawer' }).click();
+  const petty = drawer.getByRole('form', { name: 'Pay from the drawer' });
+  await petty.getByLabel('What it was for').fill('Drinking water');
+  await petty.getByLabel('Amount (₹)').fill('180');
+  await look(page, info, 'cash-petty');
+  await petty.getByRole('button', { name: 'Record cash paid' }).click();
+  await expect(drawer.getByRole('status')).toHaveText('Expense recorded.');
+  expect(state.writes.at(-1)?.body).toEqual({
+    branchId,
+    category: 'supplies',
+    description: 'Drinking water',
+    amountPaise: 18_000,
+    gstPaise: 0,
+    payment: { method: 'cash', amountPaise: 18_000 },
+  });
+
   const count = drawer.getByRole('form', { name: 'Count the drawer' });
   await count.getByLabel('Cash counted (₹)').fill('1480');
   await expect(count.getByText('Short by ₹20')).toBeVisible();
@@ -805,4 +829,115 @@ test('the desk opens the drawer, counts it and says why it is short', async ({ p
     reason: 'Tea for the staff',
   });
   await look(page, info, 'cash-counted');
+});
+
+const vendorId = '019b76da-a800-7000-8000-0000000000a1';
+
+/** A supplier's bill of ₹1,000 with nothing paid yet, then whatever is paid of it. */
+function expenseBook(paid: number) {
+  const expense = {
+    id: '019b76da-a800-7000-8000-0000000000a2',
+    branchId,
+    vendorId,
+    vendorName: 'Sahyadri Medical',
+    vendorGstin: null,
+    category: 'medicines',
+    description: 'Dressing material',
+    billNumber: 'SMD/1',
+    billDate: today,
+    amountPaise: 100_000,
+    gstPaise: 5_000,
+    paidPaise: paid,
+    duePaise: 100_000 - paid,
+    recordedBy: 'Anjali Deshpande',
+    recordedAt: new Date().toISOString(),
+    struck: null,
+    payments: paid
+      ? [
+          {
+            id: '019b76da-a800-7000-8000-0000000000a3',
+            method: 'bank',
+            amountPaise: paid,
+            reference: 'NEFT 1',
+            date: today,
+            paidBy: 'Anjali Deshpande',
+            struck: null,
+          },
+        ]
+      : [],
+  };
+  return {
+    today,
+    month: today.slice(0, 7),
+    expenses: [expense],
+    owed: expense.duePaise > 0 ? [expense] : [],
+    vendors: [
+      {
+        id: vendorId,
+        name: 'Sahyadri Medical',
+        phone: '+915550001234',
+        gstin: null,
+        active: true,
+        duePaise: expense.duePaise,
+      },
+    ],
+    branches: [{ id: branchId, name: 'Kothrud' }],
+    totalPaise: expense.amountPaise,
+    totalDuePaise: expense.duePaise,
+  };
+}
+
+test('the owner records an expense and pays a vendor', async ({ page }, info) => {
+  test.slow();
+  await signInAs(page, ['owner']);
+  await hub(page);
+  let paid = 0;
+  let reachable = true;
+  const writes: unknown[] = [];
+  await page.route('**/api/billing/expenses**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/expenses')) return route.fulfill({ json: expenseBook(paid) });
+    if (!reachable) return route.abort();
+    const body = route.request().postDataJSON() as { amountPaise: number };
+    writes.push(body);
+    if (path.endsWith('/pay')) paid += body.amountPaise;
+    return route.fulfill({ json: { result: {} } });
+  });
+  await page.goto('/#/billing');
+  await page.getByRole('tab', { name: 'Expenses' }).click();
+
+  await page.getByRole('button', { name: 'Record an expense' }).click();
+  const form = page.getByRole('form', { name: 'Record an expense' });
+  await form.getByLabel('What it was for').fill('Printer paper');
+  await form.getByLabel('Amount (₹)', { exact: true }).fill('250');
+  await form.getByLabel('Paid by').selectOption('');
+  // Nothing can be owed to nobody.
+  await expect(form.getByRole('button', { name: 'Record expense' })).toBeDisabled();
+  await form.getByLabel('Vendor', { exact: true }).selectOption(vendorId);
+  await look(page, info, 'expense-new');
+  await form.getByRole('button', { name: 'Record expense' }).click();
+  await expect(page.getByText('Expense recorded.')).toBeVisible();
+  expect(writes.at(-1)).toEqual({
+    branchId,
+    vendorId,
+    category: 'supplies',
+    description: 'Printer paper',
+    billDate: today,
+    amountPaise: 25_000,
+    gstPaise: 0,
+  });
+
+  const owed = page.getByRole('region', { name: 'Owed to vendors' });
+  await owed.getByRole('button', { name: 'Pay', exact: true }).click();
+  const pay = owed.getByRole('form', { name: 'Pay for Dressing material' });
+  await pay.getByLabel('Amount (₹)').fill('400');
+  await pay.getByLabel('Paid by').selectOption('bank');
+  await pay.getByLabel('Transaction or cheque number').fill('NEFT 1');
+  reachable = false;
+  await pay.getByRole('button', { name: 'Record payment' }).click();
+  await expect(pay.getByRole('alert')).toContainText('nothing was recorded');
+  reachable = true;
+  await pay.getByRole('button', { name: 'Record payment' }).click();
+  await expect(owed.getByText('To pay: ₹600')).toBeVisible();
+  await look(page, info, 'expenses');
 });

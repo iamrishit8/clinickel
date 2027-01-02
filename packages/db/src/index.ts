@@ -64,3 +64,4 @@ export { runSeeds, seedContext, type Seed, type SeedContext } from './seed/frame
 export { seedDemoActivity } from './seed/activity.ts';
 export * from './certificates.ts';
 export * from './billing.ts';
+export * from './expenses.ts';

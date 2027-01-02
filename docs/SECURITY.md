@@ -128,6 +128,11 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `payment.strike`       | yes   |        |              |            |     | yes        |        |
 | `upi.set`              | yes   |        |              |            |     |            |        |
 | `discount.limit`       | yes   |        |              |            |     |            |        |
+| `expense.read`         | yes   |        |              |            |     | yes        |        |
+| `expense.record`       | yes   |        | yes          |            |     | yes        |        |
+| `expense.pay`          | yes   |        |              |            |     | yes        |        |
+| `expense.strike`       | yes   |        |              |            |     | yes        |        |
+| `vendor.save`          | yes   |        |              |            |     | yes        |        |
 | `cash.read`            | yes   |        | yes          |            |     | yes        |        |
 | `cash.count`           | yes   |        | yes          |            |     |            |        |
 | `discount.read`        | yes   |        | yes          |            |     |            |        |

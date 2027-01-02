@@ -16,8 +16,24 @@ describe('cash matching', () => {
   );
 
   it('counts only cash that moved', () => {
-    expect(moved).toEqual({ receivedPaise: 500, returnedPaise: 100 });
+    expect(moved).toEqual({ receivedPaise: 500, returnedPaise: 100, paidOutPaise: 0 });
     expect(expectedCash(1000, moved)).toBe(1400);
+  });
+
+  it('takes cash paid for expenses out of the drawer, and no other way of paying', () => {
+    const out = cashMovement(
+      [],
+      [],
+      [
+        { method: 'cash', amountPaise: 200 },
+        { method: 'bank', amountPaise: 900 },
+      ],
+    );
+    expect(out.paidOutPaise).toBe(200);
+    expect(expectedCash(1000, out)).toBe(800);
+    expect(changedSinceCount({ openingPaise: 0, ...out }, { openingPaise: 0, ...moved })).toBe(
+      true,
+    );
   });
 
   it('asks why for any difference, and not where nothing is expected', () => {

@@ -433,6 +433,7 @@ export interface CashCount {
   openingPaise: number;
   receivedPaise: number;
   returnedPaise: number;
+  paidOutPaise: number;
   expectedPaise: number;
   countedPaise: number;
   /** Counted less expected: below zero is cash short. */
@@ -450,6 +451,9 @@ export interface CashDrawer {
   carriedPaise: number | null;
   receivedPaise: number;
   returnedPaise: number;
+  paidOutPaise: number;
+  /** What was paid out of the drawer that day, latest first. */
+  paidOut: { id: string; description: string; amountPaise: number; paidBy: string | null }[];
   /** Null until the opening is recorded. */
   expectedPaise: number | null;
   /** That day's, latest first. The first one stands. */

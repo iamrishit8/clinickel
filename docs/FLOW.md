@@ -108,10 +108,21 @@ flowchart LR
 flowchart LR
   A[Start of day: record opening cash] -->|differs from what was left| R[Say why]
   A --> B[Cash payments and cash given back]
-  B --> C[Count the drawer]
+  B --> P[Cash paid for expenses] --> C[Count the drawer]
   C -->|matches| D[Day matched]
   C -->|differs| E[Say why, then recorded]
   D -->|entries change later| F[Shown on that day]
+```
+
+```mermaid
+flowchart LR
+  A[Expense or vendor's bill] -->|no vendor| B[Paid in full now]
+  A -->|vendor| C[Paid now, in part or later]
+  C --> D[Owed to vendors]
+  D --> E[Pay]
+  B -->|cash| F[Comes out of the drawer]
+  E -->|cash| F
+  A -->|typed wrongly| G[Strike off payments, then the expense]
 ```
 
 ## Build loop

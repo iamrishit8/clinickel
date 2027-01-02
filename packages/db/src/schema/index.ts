@@ -48,3 +48,4 @@ export {
   taxRegistrations,
   upiAccounts,
 } from './billing.ts';
+export { expensePayments, expenses, expenseStrikes, vendors } from './expenses.ts';

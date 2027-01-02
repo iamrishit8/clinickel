@@ -7,6 +7,8 @@ import { countsAsMoney, type PaymentMethod, type PaymentState } from './payments
 export interface CashMovement {
   receivedPaise: number;
   returnedPaise: number;
+  /** Cash paid out of the drawer for expenses. */
+  paidOutPaise: number;
 }
 
 const total = (rows: readonly { amountPaise: number }[]) =>
@@ -16,17 +18,20 @@ const total = (rows: readonly { amountPaise: number }[]) =>
 export function cashMovement(
   payments: readonly { method: PaymentMethod; amountPaise: number; state: PaymentState }[],
   refunds: readonly { method: PaymentMethod; amountPaise: number }[],
+  /** Payments for expenses that stand. */
+  paidOut: readonly { method: string; amountPaise: number }[] = [],
 ): CashMovement {
   return {
     receivedPaise: total(
       payments.filter((one) => one.method === 'cash' && countsAsMoney(one.state)),
     ),
     returnedPaise: total(refunds.filter((one) => one.method === 'cash')),
+    paidOutPaise: total(paidOut.filter((one) => one.method === 'cash')),
   };
 }
 
 export const expectedCash = (openingPaise: number, moved: CashMovement) =>
-  openingPaise + moved.receivedPaise - moved.returnedPaise;
+  openingPaise + moved.receivedPaise - moved.returnedPaise - moved.paidOutPaise;
 
 /** A difference, either way, is recorded only with its reason. */
 export const needsCashReason = (expectedPaise: number | null, foundPaise: number) =>
@@ -39,4 +44,5 @@ export const changedSinceCount = (
 ) =>
   count.openingPaise !== now.openingPaise ||
   count.receivedPaise !== now.receivedPaise ||
-  count.returnedPaise !== now.returnedPaise;
+  count.returnedPaise !== now.returnedPaise ||
+  count.paidOutPaise !== now.paidOutPaise;
