@@ -68,4 +68,15 @@ export async function paper(page: Page, info: TestInfo) {
   await saved.getByRole('button', { name: /^Show the page/ }).click();
   await expect(saved.getByRole('img')).toBeVisible();
   await look(page, info, 'paper');
+
+  // The test server has the simulator: whatever the photo shows, it answers with its sample.
+  await saved.getByRole('button', { name: /^Read the writing/ }).click();
+  const draft = saved.getByRole('region', { name: 'Draft read by computer' });
+  await expect(draft).toBeVisible({ timeout: 30_000 });
+  await expect(draft).toContainText('Demonstration');
+  await expect(draft.getByRole('list', { name: 'Medicines' })).toContainText('Febrinil');
+  await expect(draft.getByRole('list', { name: 'Medicines' })).toContainText(
+    'MedicineCould not be read',
+  );
+  await look(page, info, 'paper-reading');
 }

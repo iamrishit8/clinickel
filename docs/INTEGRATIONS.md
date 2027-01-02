@@ -4,7 +4,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 
 | Service             | Built in phase | Simulator | Needs from owner                              |
 | ------------------- | -------------- | --------- | --------------------------------------------- |
-| AI reading (Claude) | 6              | pending   | API key                                       |
+| AI reading (Claude) | 6.2            | in place  | API key                                       |
 | Speech              | 6              | pending   | provider key                                  |
 | Payments            | 7              | pending   | gateway account, KYC                          |
 | SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
@@ -48,6 +48,14 @@ No outside account: the QR code is drawn by our own code and checked on our own 
 ## Child growth references
 
 Not a service: WHO numbers bundled in the code, so they need no internet, account or adapter. `packages/core/src/vitals/growth-data.ts` was generated from `data-raw/growthstandards` in the WHO's `anthro` and `anthroplus` packages (github.com/WorldHealthOrganization, fetched 2027-01-02): columns sex, age, L, M, S; those packages are GPL-3, and only the published figures were taken. **Before a live clinic:** the owner should confirm the WHO's terms allow this use, and a paediatrician should check a few placements against the printed WHO charts.
+
+## AI reading (Claude)
+
+`PageReader.read({ image, width, height })` in `packages/adapters/src/reader` returns each item with its certainty and box in pixels. The request carries the picture and its size, no names or identifiers (the paper itself may show them). Failures: `unreachable` (connection, 429, 5xx) is tried again; `refused`, `unusable` and `rejected` (wrong key, no credit, bad request) are recorded and shown.
+
+- **Simulator** (`demo.ts`): answers every photo with one invented reading, matching the page seeded for the demo clinic. Used only with demo data on and no key, and only for the demo clinic.
+- **Real** (`claude.ts`, `claude-opus-5-6`): used whenever `CLINICKEL_CLAUDE_API_KEY` is set. **Never yet called with a real key**; its tests use a stand-in client.
+- **To go live:** create a Claude Console account, agree the data terms (30-day retention for this model) and take advice on patient consent; set the key in the server's environment (`hub.env` on a hub, again after restoring one) and restart; then read real, consented pages and check them (6.7).
 
 ## Token printer
 

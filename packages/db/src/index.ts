@@ -29,7 +29,7 @@ export {
   type Membership,
   type NewMembership,
 } from './identity.ts';
-export type { Jobs, OutboxJob, SendJob } from './jobs.ts';
+export type { Jobs, OutboxJob, ReadJob, SendJob } from './jobs.ts';
 export * from './clinical.ts';
 export * from './vitals.ts';
 export * from './consent.ts';

@@ -1,7 +1,14 @@
 /** Clinical summary entries, which can only be added and read, and visit notes. */
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
-import { clinicalEntries, inkEntries, paperPages, visitNotes } from './schema/index.ts';
+import {
+  clinicalEntries,
+  inkEntries,
+  paperPages,
+  paperReadingRequests,
+  paperReadings,
+  visitNotes,
+} from './schema/index.ts';
 
 export type ClinicalEntryRow = typeof clinicalEntries.$inferSelect;
 export type InkEntryRow = typeof inkEntries.$inferSelect;
@@ -88,4 +95,60 @@ export async function findPaperPage(tx: TenantTx, id: string): Promise<PaperPage
 
 export async function insertPaperPage(tx: TenantTx, page: typeof paperPages.$inferInsert) {
   await tx.insert(paperPages).values(page);
+}
+
+export type PaperReadingRow = typeof paperReadings.$inferSelect;
+
+export interface ReadingRequest {
+  id: string;
+  pageId: string;
+  createdAt: Date;
+  /** Empty while it waits. Hub and cloud may each have answered: a draft counts before a failure. */
+  outcomes: PaperReadingRow[];
+}
+
+/** The latest request for each of these pages that has one, by page. */
+export async function latestReadings(
+  tx: TenantTx,
+  pageIds: string[],
+): Promise<Map<string, ReadingRequest>> {
+  const requests = await tx
+    .select()
+    .from(paperReadingRequests)
+    .where(inArray(paperReadingRequests.pageId, pageIds))
+    .orderBy(asc(paperReadingRequests.createdAt), asc(paperReadingRequests.id));
+  const latest = new Map(requests.map((request) => [request.pageId, request]));
+  const ids = [...latest.values()].map((request) => request.id);
+  const outcomes = ids.length
+    ? await tx
+        .select()
+        .from(paperReadings)
+        .where(inArray(paperReadings.requestId, ids))
+        .orderBy(asc(paperReadings.createdAt), asc(paperReadings.id))
+    : [];
+  return new Map(
+    [...latest].map(([pageId, { id, createdAt }]) => [
+      pageId,
+      { id, pageId, createdAt, outcomes: outcomes.filter((one) => one.requestId === id) },
+    ]),
+  );
+}
+
+export async function findReadingRequest(tx: TenantTx, id: string) {
+  const [row] = await tx.select().from(paperReadingRequests).where(eq(paperReadingRequests.id, id));
+  return row;
+}
+
+export const readingsOf = (tx: TenantTx, requestId: string) =>
+  tx.select().from(paperReadings).where(eq(paperReadings.requestId, requestId));
+
+export async function insertReadingRequest(
+  tx: TenantTx,
+  request: typeof paperReadingRequests.$inferInsert,
+) {
+  await tx.insert(paperReadingRequests).values(request);
+}
+
+export async function insertPaperReading(tx: TenantTx, reading: typeof paperReadings.$inferInsert) {
+  await tx.insert(paperReadings).values(reading);
 }

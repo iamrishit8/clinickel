@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@clinickel/core';
-import type { DrugCatalogue, Sms, SmsSimulator } from '@clinickel/adapters';
+import type { DrugCatalogue, PageReader, Sms, SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
 import { MAX_LOGO_URL_LENGTH, MAX_INK_BODY, MAX_PAGE_BODY } from '@clinickel/contracts';
@@ -31,6 +31,7 @@ import { scheduleRoutes } from './schedule/routes.ts';
 import { createPhoneProof } from './visit/phone.ts';
 import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
+import { readerFor } from './paper/reader.ts';
 import { paperRoutes } from './paper/routes.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
@@ -61,6 +62,8 @@ export interface AppOptions {
   hubMachine?: HubMachine;
   /** The connected medicine database. Without one, only a clinic's own medicines are listed. */
   drugs?: DrugCatalogue;
+  /** The connected reader of photographed pages. Without one, photos are only kept. */
+  pageReader?: PageReader;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -87,6 +90,7 @@ export function createApp({
   hubMachine,
   publicPages,
   drugs,
+  pageReader,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -174,7 +178,7 @@ export function createApp({
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
-    app.route('/api/paper', paperRoutes(api.database, api.auth));
+    app.route('/api/paper', paperRoutes(api.database, api.auth, readerFor(pageReader)));
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

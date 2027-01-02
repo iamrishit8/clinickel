@@ -174,6 +174,8 @@ describe('photos of paper', () => {
       test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
     await rejectsWith(write(sql`update paper_pages set image = ''`), DENIED);
     await rejectsWith(write(sql`delete from paper_pages`), DENIED);
+    await rejectsWith(write(sql`update paper_reading_requests set page_id = id`), DENIED);
+    await rejectsWith(write(sql`delete from paper_readings`), DENIED);
   });
 });
 

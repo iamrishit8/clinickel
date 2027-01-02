@@ -13,6 +13,9 @@ const OUTBOX_DEAD = 'outbox-dead';
 const SEND = 'send';
 const SEND_RETRY_SECONDS = 30;
 
+/** Photos waiting to be read by an outside service: slow, and out of reach without internet. */
+const READ = 'read';
+
 // A hub may be switched off for weeks; waiting work must still be there afterwards.
 const KEEP_SECONDS = 365 * 24 * 60 * 60;
 
@@ -26,7 +29,16 @@ export interface SendJob {
   messageId: string;
 }
 
+export interface ReadJob {
+  clinicId: string;
+  requestId: string;
+}
+
 export interface Jobs {
+  /** Queued only if the transaction commits. */
+  enqueueRead(tx: TenantTx, job: ReadJob): Promise<void>;
+  /** A rejected handler is retried, less often each time, up to every ten minutes. */
+  workReads(handler: (job: ReadJob) => Promise<void>): Promise<void>;
   /** Queued only if the transaction commits. */
   enqueueSend(tx: TenantTx, job: SendJob): Promise<void>;
   /** A rejected handler is retried every half minute; the handler decides when to give up. */
@@ -63,6 +75,14 @@ export async function installJobs(
       // Enough to outlast the day; a message stops being worth sending long before.
       retryLimit: 5000,
       retryDelay: SEND_RETRY_SECONDS,
+      retentionSeconds: KEEP_SECONDS,
+    });
+    await boss.createQueue(READ, {
+      // The handler gives up after some days; these outlast that.
+      retryLimit: 2000,
+      retryDelay: SEND_RETRY_SECONDS,
+      retryBackoff: true,
+      retryDelayMax: 600,
       retentionSeconds: KEEP_SECONDS,
     });
   } finally {
@@ -106,6 +126,12 @@ export async function startJobs(
   return {
     enqueueOutbox: (tx, { clinicId, eventId }) => enqueue(OUTBOX, tx, { clinicId, eventId }),
     enqueueSend: (tx, { clinicId, messageId }) => enqueue(SEND, tx, { clinicId, messageId }),
+    enqueueRead: (tx, { clinicId, requestId }) => enqueue(READ, tx, { clinicId, requestId }),
+    async workReads(handler) {
+      await boss.work<ReadJob>(READ, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
+        for (const job of jobs) await handler(job.data);
+      });
+    },
     async workSends(handler) {
       await boss.work<SendJob>(SEND, { pollingIntervalSeconds: 0.5 }, async (jobs) => {
         for (const job of jobs) await handler(job.data);

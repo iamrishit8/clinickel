@@ -2,7 +2,7 @@
  * Photos of paper on a patient's record. Taking, straightening and checking a photo happen on the
  * device; it then waits in the outbox until the hub has it.
  */
-import type { PaperPage, PaperPages, PatientSummary } from '@clinickel/contracts';
+import type { PaperPage, PaperPages, PatientSummary, ReaderState } from '@clinickel/contracts';
 import { findPage, newId, todayInIndia, type Colour, type Corners } from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
@@ -14,6 +14,10 @@ import { isPageEntry } from '../../device/store.ts';
 import { useAnswer } from '../useAnswer.ts';
 import { CaptureReview, type Capture } from './CaptureReview.tsx';
 import { jpegAddress, pixelsOf } from './picture.ts';
+import { ReadingDraft } from './ReadingDraft.tsx';
+
+/** How often the answer is asked for while a page waits to be read. */
+const WAIT_MS = 3000;
 
 interface Taken {
   /** A new one for each photo, so that nothing carries over from the last. */
@@ -22,7 +26,68 @@ interface Taken {
   found: Corners | undefined;
 }
 
-function SavedPage({ page }: { page: PaperPage }) {
+function Reading({
+  page,
+  name,
+  reader,
+  onAsked,
+}: {
+  page: PaperPage;
+  name: string;
+  reader: ReaderState;
+  onAsked: () => void;
+}) {
+  const { t } = useI18n();
+  const words = t.clinical.paper;
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { reading } = page;
+
+  async function ask() {
+    setAsking(true);
+    setFailed(false);
+    try {
+      await post('/api/paper/read', { id: page.id });
+      onAsked();
+    } catch {
+      setFailed(true);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  if (reading.status === 'read') {
+    return <ReadingDraft draft={reading.draft} demonstration={reading.demonstration} />;
+  }
+  return (
+    <>
+      {reading.status === 'waiting' && <p role="status">{words.waitingRead}</p>}
+      {reading.status === 'failed' && (
+        <p className="text-warning">{words.failedRead[reading.why]}</p>
+      )}
+      {reading.status !== 'waiting' && reader !== 'not_set_up' && (
+        <Button aria-label={words.readNamed(name)} pending={asking} onClick={() => void ask()}>
+          {reading.status === 'failed' ? words.readAgain : words.read}
+        </Button>
+      )}
+      {failed && (
+        <p role="alert" className="text-danger">
+          {words.cannotAsk}
+        </p>
+      )}
+    </>
+  );
+}
+
+function SavedPage({
+  page,
+  reader,
+  onAsked,
+}: {
+  page: PaperPage;
+  reader: ReaderState;
+  onAsked: () => void;
+}) {
   const { locale, t } = useI18n();
   const words = t.clinical.paper;
   const [image, setImage] = useState<string>();
@@ -62,6 +127,7 @@ function SavedPage({ page }: { page: PaperPage }) {
           className="h-auto max-w-full rounded-md border border-border"
         />
       )}
+      <Reading page={page} name={name} reader={reader} onAsked={onAsked} />
     </li>
   );
 }
@@ -84,6 +150,14 @@ export function PaperSection({ patient }: { patient: PatientSummary }) {
   useEffect(() => {
     if (sent > 0) refresh();
   }, [sent, refresh]);
+
+  // Looked for again while any page waits to be read.
+  const reading = answer?.pages.some((page) => page.reading.status === 'waiting');
+  useEffect(() => {
+    if (!reading) return;
+    const timer = setInterval(refresh, WAIT_MS);
+    return () => clearInterval(timer);
+  }, [reading, refresh]);
 
   const waiting = entries.filter(isPageEntry).filter((one) => one.body.patientId === patient.id);
 
@@ -177,9 +251,14 @@ export function PaperSection({ patient }: { patient: PatientSummary }) {
       )}
       {problem && <p className="text-warning">{words.unchecked}</p>}
       {answer && answer.pages.length > 0 && (
+        <p className="text-muted">
+          {answer.reader === 'not_set_up' ? words.notSetUp : words.readHelp}
+        </p>
+      )}
+      {answer && answer.pages.length > 0 && (
         <ul aria-label={words.saved} className="flex flex-col gap-2">
           {answer.pages.map((page) => (
-            <SavedPage key={page.id} page={page} />
+            <SavedPage key={page.id} page={page} reader={answer.reader} onAsked={refresh} />
           ))}
         </ul>
       )}

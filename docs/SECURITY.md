@@ -47,73 +47,74 @@ Requirements are in PLAN.md section 2.4. The threat model, permission matrix and
 
 Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in `core` lists them, and a test holds this table to it. `system` is the server with nobody signed in. A person may do what any of their roles may (D038, D043).
 
-| Action                | owner | doctor | receptionist | pharmacist | lab | accountant | system |
-| --------------------- | ----- | ------ | ------------ | ---------- | --- | ---------- | ------ |
-| `clinic.create`       |       |        |              |            |     |            | yes    |
-| `clinic.rename`       | yes   |        |              |            |     |            |        |
-| `clinic.read`         | yes   | yes    | yes          | yes        | yes | yes        |        |
-| `audit.read`          | yes   |        |              |            |     |            |        |
-| `branch.add`          | yes   |        |              |            |     |            |        |
-| `branch.update`       | yes   |        |              |            |     |            |        |
-| `staff.add`           | yes   |        |              |            |     |            |        |
-| `staff.update`        | yes   |        |              |            |     |            |        |
-| `staff.list`          | yes   |        |              |            |     |            |        |
-| `hours.set`           | yes   |        |              |            |     |            |        |
-| `doctor.set_profile`  | yes   |        |              |            |     |            |        |
-| `letterhead.set`      | yes   |        |              |            |     |            |        |
-| `schedule.set`        | yes   |        |              |            |     |            |        |
-| `holiday.list`        | yes   | yes    | yes          | yes        | yes | yes        |        |
-| `holiday.add`         | yes   |        | yes          |            |     |            |        |
-| `holiday.cancel`      | yes   |        | yes          |            |     |            |        |
-| `appointment.list`    | yes   | yes    | yes          |            |     |            |        |
-| `appointment.book`    | yes   | yes    | yes          |            |     |            |        |
-| `appointment.move`    | yes   | yes    | yes          |            |     |            |        |
-| `appointment.cancel`  | yes   | yes    | yes          |            |     |            |        |
-| `appointment.mark`    | yes   | yes    | yes          |            |     |            |        |
-| `queue.list`          | yes   | yes    | yes          |            |     |            |        |
-| `queue.check_in`      | yes   | yes    | yes          |            |     |            |        |
-| `queue.move`          | yes   | yes    | yes          |            |     |            |        |
-| `queue.prioritise`    | yes   | yes    | yes          |            |     |            |        |
-| `delay.list`          | yes   | yes    | yes          |            |     |            |        |
-| `delay.tell`          | yes   | yes    | yes          |            |     |            |        |
-| `delay.deliver`       |       |        |              |            |     |            | yes    |
-| `screen.list`         | yes   | yes    | yes          |            |     |            |        |
-| `screen.add`          | yes   | yes    | yes          |            |     |            |        |
-| `screen.remove`       | yes   | yes    | yes          |            |     |            |        |
-| `screen.read`         |       |        |              |            |     |            | yes    |
-| `visit.read`          |       |        |              |            |     |            | yes    |
-| `visit.book`          |       |        |              |            |     |            | yes    |
-| `device.list`         | yes   |        |              |            |     |            |        |
-| `device.revoke`       | yes   |        |              |            |     |            |        |
-| `second_factor.reset` | yes   |        |              |            |     |            |        |
-| `patient.search`      | yes   | yes    | yes          |            | yes |            |        |
-| `patient.read`        | yes   | yes    | yes          |            | yes |            |        |
-| `patient.register`    | yes   | yes    | yes          |            |     |            |        |
-| `patient.update`      | yes   | yes    | yes          |            |     |            |        |
-| `patient.merge`       | yes   | yes    |              |            |     |            |        |
-| `patient.unmerge`     | yes   | yes    |              |            |     |            |        |
-| `consent.read`        | yes   | yes    | yes          |            | yes |            |        |
-| `consent.record`      | yes   | yes    | yes          |            |     |            |        |
-| `consent.withdraw`    | yes   | yes    | yes          |            |     |            |        |
-| `clinical_note.read`  |       | yes    |              |            |     |            |        |
-| `clinical_note.write` |       | yes    |              |            |     |            |        |
-| `vitals.read`         |       | yes    | yes          |            |     |            |        |
-| `vitals.record`       |       | yes    | yes          |            |     |            |        |
-| `vitals.strike`       |       | yes    | yes          |            |     |            |        |
-| `prescription.read`   |       | yes    |              |            |     |            |        |
-| `prescription.write`  |       | yes    |              |            |     |            |        |
-| `prescription.sign`   |       | yes    |              |            |     |            |        |
-| `certificate.read`    |       | yes    |              |            |     |            |        |
-| `certificate.issue`   |       | yes    |              |            |     |            |        |
-| `certificate.cancel`  |       | yes    |              |            |     |            |        |
-| `certificate.verify`  |       |        |              |            |     |            | yes    |
-| `medicine.read`       | yes   | yes    |              | yes        |     |            |        |
-| `medicine.add`        |       | yes    |              | yes        |     |            |        |
-| `medicine.remove`     |       | yes    |              | yes        |     |            |        |
-| `hub.add`             | yes   |        |              |            |     |            |        |
-| `hub_health.read`     | yes   |        |              |            |     |            |        |
-| `hub.list`            | yes   |        |              |            |     |            |        |
-| `hub.revoke`          | yes   |        |              |            |     |            |        |
+| Action                 | owner | doctor | receptionist | pharmacist | lab | accountant | system |
+| ---------------------- | ----- | ------ | ------------ | ---------- | --- | ---------- | ------ |
+| `clinic.create`        |       |        |              |            |     |            | yes    |
+| `clinic.rename`        | yes   |        |              |            |     |            |        |
+| `clinic.read`          | yes   | yes    | yes          | yes        | yes | yes        |        |
+| `audit.read`           | yes   |        |              |            |     |            |        |
+| `branch.add`           | yes   |        |              |            |     |            |        |
+| `branch.update`        | yes   |        |              |            |     |            |        |
+| `staff.add`            | yes   |        |              |            |     |            |        |
+| `staff.update`         | yes   |        |              |            |     |            |        |
+| `staff.list`           | yes   |        |              |            |     |            |        |
+| `hours.set`            | yes   |        |              |            |     |            |        |
+| `doctor.set_profile`   | yes   |        |              |            |     |            |        |
+| `letterhead.set`       | yes   |        |              |            |     |            |        |
+| `schedule.set`         | yes   |        |              |            |     |            |        |
+| `holiday.list`         | yes   | yes    | yes          | yes        | yes | yes        |        |
+| `holiday.add`          | yes   |        | yes          |            |     |            |        |
+| `holiday.cancel`       | yes   |        | yes          |            |     |            |        |
+| `appointment.list`     | yes   | yes    | yes          |            |     |            |        |
+| `appointment.book`     | yes   | yes    | yes          |            |     |            |        |
+| `appointment.move`     | yes   | yes    | yes          |            |     |            |        |
+| `appointment.cancel`   | yes   | yes    | yes          |            |     |            |        |
+| `appointment.mark`     | yes   | yes    | yes          |            |     |            |        |
+| `queue.list`           | yes   | yes    | yes          |            |     |            |        |
+| `queue.check_in`       | yes   | yes    | yes          |            |     |            |        |
+| `queue.move`           | yes   | yes    | yes          |            |     |            |        |
+| `queue.prioritise`     | yes   | yes    | yes          |            |     |            |        |
+| `delay.list`           | yes   | yes    | yes          |            |     |            |        |
+| `delay.tell`           | yes   | yes    | yes          |            |     |            |        |
+| `delay.deliver`        |       |        |              |            |     |            | yes    |
+| `screen.list`          | yes   | yes    | yes          |            |     |            |        |
+| `screen.add`           | yes   | yes    | yes          |            |     |            |        |
+| `screen.remove`        | yes   | yes    | yes          |            |     |            |        |
+| `screen.read`          |       |        |              |            |     |            | yes    |
+| `visit.read`           |       |        |              |            |     |            | yes    |
+| `visit.book`           |       |        |              |            |     |            | yes    |
+| `device.list`          | yes   |        |              |            |     |            |        |
+| `device.revoke`        | yes   |        |              |            |     |            |        |
+| `second_factor.reset`  | yes   |        |              |            |     |            |        |
+| `patient.search`       | yes   | yes    | yes          |            | yes |            |        |
+| `patient.read`         | yes   | yes    | yes          |            | yes |            |        |
+| `patient.register`     | yes   | yes    | yes          |            |     |            |        |
+| `patient.update`       | yes   | yes    | yes          |            |     |            |        |
+| `patient.merge`        | yes   | yes    |              |            |     |            |        |
+| `patient.unmerge`      | yes   | yes    |              |            |     |            |        |
+| `consent.read`         | yes   | yes    | yes          |            | yes |            |        |
+| `consent.record`       | yes   | yes    | yes          |            |     |            |        |
+| `consent.withdraw`     | yes   | yes    | yes          |            |     |            |        |
+| `clinical_note.read`   |       | yes    |              |            |     |            |        |
+| `clinical_note.write`  |       | yes    |              |            |     |            |        |
+| `paper_reading.record` |       |        |              |            |     |            | yes    |
+| `vitals.read`          |       | yes    | yes          |            |     |            |        |
+| `vitals.record`        |       | yes    | yes          |            |     |            |        |
+| `vitals.strike`        |       | yes    | yes          |            |     |            |        |
+| `prescription.read`    |       | yes    |              |            |     |            |        |
+| `prescription.write`   |       | yes    |              |            |     |            |        |
+| `prescription.sign`    |       | yes    |              |            |     |            |        |
+| `certificate.read`     |       | yes    |              |            |     |            |        |
+| `certificate.issue`    |       | yes    |              |            |     |            |        |
+| `certificate.cancel`   |       | yes    |              |            |     |            |        |
+| `certificate.verify`   |       |        |              |            |     |            | yes    |
+| `medicine.read`        | yes   | yes    |              | yes        |     |            |        |
+| `medicine.add`         |       | yes    |              | yes        |     |            |        |
+| `medicine.remove`      |       | yes    |              | yes        |     |            |        |
+| `hub.add`              | yes   |        |              |            |     |            |        |
+| `hub_health.read`      | yes   |        |              |            |     |            |        |
+| `hub.list`             | yes   |        |              |            |     |            |        |
+| `hub.revoke`           | yes   |        |              |            |     |            |        |
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
@@ -125,6 +126,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - The safety check (`prescription.read`, doctors) names the patient's allergies and current medicines; each check is logged as a view. Reasons for overriding a warning are in the log with the change.
 - Unsent prescriptions wait on the device in IndexedDB, unencrypted like unsent notes, and are removed once the hub has them (D075).
 - Handwriting (D081) is read and written by doctors only, with the permissions of visit notes; `ink_entries` cannot be updated or deleted by the application. Unsent strokes wait on the device in IndexedDB, unencrypted like unsent notes.
+- Reading a photo (D086) sends that picture, and nothing else, to the Claude API, only when a doctor asks and only with the clinic's own key. The picture may itself carry the patient's name and conditions: before real use, confirm with a lawyer what consent, notice and processor agreement this needs, and the provider's retention (this model needs 30 days, so zero data retention does not apply). The draft is clinical text, held like notes and never in the audit log or the job queue. Text on the page is treated as text to copy, and nothing read acts by itself.
 - Photos of paper (D084) are read and added by doctors only, with the permissions of visit notes; `paper_pages` cannot be updated or deleted by the application, and the audit log never holds the picture. A page may show more than the patient it is filed under. Unsent photos wait on the device in IndexedDB, unencrypted like unsent notes.
 - The patient summary (allergies, history, medicines) is clinical: `clinical_note.read` and `clinical_note.write`. Each reading and change is logged against the patient, and an owner who is not a doctor sees that it happened, not what was written. The table refuses update and delete, and nothing of it is kept on devices.
 - Visit notes (D073) use the same permissions; readings and each save are logged against the patient, and the table refuses delete. A note typed on a device stays there until the hub has it.

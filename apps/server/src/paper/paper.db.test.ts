@@ -58,7 +58,13 @@ const keep = (input: KeepPage, actor = doctor, idempotencyKey?: string) =>
     ...(idempotencyKey && { idempotencyKey }),
   });
 const list = async (patientId: string, actor = doctor) =>
-  (await query(test.database, listPages, { actor, input: { patientId } })).pages;
+  (
+    await query(
+      test.database,
+      listPages(() => undefined),
+      { actor, input: { patientId } },
+    )
+  ).pages;
 const show = (id: string | undefined, actor = doctor) =>
   query(test.database, readPage, { actor, input: { id } });
 

@@ -1,15 +1,18 @@
 /** What doctors record about patients: the summary's lists and visit notes. */
 import {
   type InkStroke,
+  type PaperDraft,
   CLINICAL_KINDS,
   EDGE_RESULTS,
   END_REASONS,
   GLARE_RESULTS,
   NOTE_SECTIONS,
+  READING_FAILURES,
   SHARPNESS_RESULTS,
 } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -147,9 +150,55 @@ export const paperPages = pgTable(
       columns: [table.clinicId, table.patientId],
       foreignColumns: [patients.clinicId, patients.id],
     }),
+    unique('paper_pages_clinic_id').on(table.clinicId, table.id),
     index('paper_pages_patient_id').on(table.clinicId, table.patientId),
     check('paper_pages_edges', sql`${table.edges} in (${oneOf(EDGE_RESULTS)})`),
     check('paper_pages_sharpness', sql`${table.sharpness} in (${oneOf(SHARPNESS_RESULTS)})`),
     check('paper_pages_glare', sql`${table.glare} in (${oneOf(GLARE_RESULTS)})`),
+  ],
+);
+
+/** A doctor asking for a page to be read. Only ever added. */
+export const paperReadingRequests = pgTable(
+  'paper_reading_requests',
+  {
+    ...tenantColumns(),
+    pageId: uuid('page_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'paper_reading_requests_page',
+      columns: [table.clinicId, table.pageId],
+      foreignColumns: [paperPages.clinicId, paperPages.id],
+    }),
+    unique('paper_reading_requests_clinic_id').on(table.clinicId, table.id),
+    index('paper_reading_requests_page_id').on(table.clinicId, table.pageId),
+  ],
+);
+
+/**
+ * What came of a request: a draft, or why there is none. Only ever added, so that a draft can
+ * later be compared with what the doctor made of it.
+ */
+export const paperReadings = pgTable(
+  'paper_readings',
+  {
+    ...tenantColumns(),
+    requestId: uuid('request_id').notNull(),
+    model: text('model'),
+    demonstration: boolean('demonstration').notNull().default(false),
+    draft: jsonb('draft').$type<PaperDraft>(),
+    failure: text('failure', { enum: READING_FAILURES }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'paper_readings_request',
+      columns: [table.clinicId, table.requestId],
+      foreignColumns: [paperReadingRequests.clinicId, paperReadingRequests.id],
+    }),
+    index('paper_readings_request_id').on(table.clinicId, table.requestId),
+    check('paper_readings_outcome', sql`(${table.draft} is null) <> (${table.failure} is null)`),
+    check('paper_readings_failure', sql`${table.failure} in (${oneOf(READING_FAILURES)})`),
   ],
 );

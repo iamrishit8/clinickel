@@ -27,6 +27,8 @@ const envSchema = z.object({
   CLINICKEL_BACKUP_COPY_DIR: z.string().optional(),
   // Hub only, set by the updater: its record of releases, shown to the owner.
   CLINICKEL_HUB_STATE: z.string().optional(),
+  // The clinic's own Claude API key, for reading photos of paper. Unset, they are not read.
+  CLINICKEL_CLAUDE_API_KEY: z.string().optional(),
   CLINICKEL_SEED_DEMO: z.enum(['true', 'false']).default('false'),
   // With the demo clinic: invented visits, queue and bookings. Off for the browser tests.
   CLINICKEL_SEED_DEMO_ACTIVITY: z.enum(['true', 'false']).default('true'),
@@ -53,6 +55,7 @@ export interface ServerConfig {
   backup: { key: Buffer; dataDir: string; copyDir: string | undefined } | undefined;
   /** Where the updater records releases, when the hub was installed with it. */
   hubState: string | undefined;
+  claudeApiKey: string | undefined;
   /** Absent in the cloud, and on a hub that syncs nowhere. */
   sync: { url: string; key: string; clinicId: string } | undefined;
 }
@@ -121,6 +124,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     seedDemo,
     demoActivity: seedDemo && values.CLINICKEL_SEED_DEMO_ACTIVITY === 'true',
     webDir: values.CLINICKEL_WEB_DIR,
+    claudeApiKey: values.CLINICKEL_CLAUDE_API_KEY,
     hubState: cloud ? undefined : values.CLINICKEL_HUB_STATE,
     backup:
       backupKey && !cloud && !url

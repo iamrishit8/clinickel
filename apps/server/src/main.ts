@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDemoDrugCatalogue, createSmsSimulator } from '@clinickel/adapters';
+import {
+  claudeReaderWithKey,
+  createDemoDrugCatalogue,
+  createDemoPageReader,
+  createSmsSimulator,
+} from '@clinickel/adapters';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { startBackups } from './backup/backup.ts';
@@ -11,6 +16,8 @@ import { openDatabase } from './database.ts';
 import { createSecureListener } from './hub/listen.ts';
 import { createLogger, type Logger } from './logger.ts';
 import { workOutbox } from './pipeline/outbox.ts';
+import { readerFor } from './paper/reader.ts';
+import { paperEvents, readPageJob } from './paper/reading.ts';
 import { delayEvents, deliverDelayMessage } from './queue/delay-delivery.ts';
 import { describeError } from './redact.ts';
 import { httpCloudLink } from './sync/client.ts';
@@ -63,7 +70,15 @@ async function start(): Promise<void> {
 
   const database = await openDatabase(config, logger);
   // Each phase adds handlers for its events.
-  await workOutbox(database, delayEvents(database), logger);
+  await workOutbox(database, { ...delayEvents(database), ...paperEvents(database) }, logger);
+  // With no key, only the demo clinic's photos are "read", by the simulator.
+  const reader = config.claudeApiKey
+    ? claudeReaderWithKey(config.claudeApiKey)
+    : config.seedDemo
+      ? createDemoPageReader()
+      : undefined;
+  const readers = readerFor(reader);
+  await database.jobs.workReads((job) => readPageJob({ database, readers, logger }, job));
   const webDir = config.webDir ?? WEB_DIR;
   const webBuilt = existsSync(join(webDir, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
@@ -76,6 +91,7 @@ async function start(): Promise<void> {
     config.tls && (await createSecureListener({ ...config.tls, host: config.host, logger }));
   const app = createApp({
     api: { database, auth: createAuth({ database, sms, logger }) },
+    ...(reader && { pageReader: reader }),
     // Invented medicines go with invented people. No real medicine database is connected yet.
     ...(config.seedDemo && { drugs: createDemoDrugCatalogue() }),
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.

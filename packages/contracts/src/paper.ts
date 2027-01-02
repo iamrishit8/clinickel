@@ -30,15 +30,81 @@ export const keepPageInput = z.strictObject({
 export type KeepPage = z.infer<typeof keepPageInput>;
 
 export const readPageInput = z.strictObject({ id: z.uuid() });
+/** Ask for the writing on a page to be read. */
+export const askReadingInput = readPageInput;
 
 export type PaperPageFacts = Pick<KeepPage, 'date' | 'width' | 'height' | 'sharpness' | 'glare'>;
 
 export interface PaperPage extends PaperPageFacts {
   id: string;
   doctor: string | null;
+  reading: PageReading;
 }
 
 export interface PaperPages {
   /** Latest first, without their pictures. */
   pages: PaperPage[];
+  reader: ReaderState;
 }
+
+/** How sure the reader was. `unreadable`: something is written there, and it was left blank. */
+export const FIELD_CONFIDENCE = ['high', 'medium', 'low', 'unreadable'] as const;
+
+/** Where on the straightened page, as fractions of its width and height. */
+const region = z.strictObject({
+  left: z.number(),
+  top: z.number(),
+  right: z.number(),
+  bottom: z.number(),
+});
+export type PageRegion = z.infer<typeof region>;
+
+const draftField = z.strictObject({
+  text: z.string(),
+  confidence: z.enum(FIELD_CONFIDENCE),
+  region: region.nullable(),
+});
+export type DraftField = z.infer<typeof draftField>;
+const found = draftField.nullable();
+
+const draftMedicine = z.strictObject({
+  /** Always there: a medicine whose name was not read is a blank to fill in, never a guess. */
+  name: draftField,
+  strength: found,
+  form: found,
+  dose: found,
+  frequency: found,
+  duration: found,
+  instructions: found,
+});
+export type DraftMedicine = z.infer<typeof draftMedicine>;
+
+/** What was read from a page. A draft: no part of the record until a doctor makes it so. */
+export const paperDraft = z.strictObject({
+  date: found,
+  complaints: z.array(draftField),
+  examination: z.array(draftField),
+  diagnosis: z.array(draftField),
+  plan: z.array(draftField),
+  vitals: z.array(draftField),
+  medicines: z.array(draftMedicine),
+  followUp: found,
+  /** Something on the page is missing from the draft. */
+  missed: z.boolean(),
+});
+export type PaperDraft = z.infer<typeof paperDraft>;
+
+/**
+ * Why a page was not read: the service declined, answered with nothing usable, rejected the
+ * request (a wrong key, say), or stayed out of reach for days.
+ */
+export const READING_FAILURES = ['refused', 'unusable', 'rejected', 'gave_up'] as const;
+export type ReadingFailure = (typeof READING_FAILURES)[number];
+
+export type PageReading =
+  | { status: 'none' | 'waiting' }
+  | { status: 'failed'; why: ReadingFailure }
+  | { status: 'read'; demonstration: boolean; draft: PaperDraft };
+
+/** What this server can do with a page: the demonstration reader invents what it answers. */
+export type ReaderState = 'ready' | 'demonstration' | 'not_set_up';

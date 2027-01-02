@@ -75,5 +75,13 @@ export * from './patients/edit.ts';
 export * from './paper/edges.ts';
 export * from './paper/image.ts';
 export * from './paper/quality.ts';
+export * from './paper/reading.ts';
 export * from './paper/straighten.ts';
-export { EDGE_RESULTS, GLARE_RESULTS, SHARPNESS_RESULTS } from '@clinickel/contracts';
+export {
+  EDGE_RESULTS,
+  GLARE_RESULTS,
+  READING_FAILURES,
+  SHARPNESS_RESULTS,
+  type PaperDraft,
+  type ReadingFailure,
+} from '@clinickel/contracts';

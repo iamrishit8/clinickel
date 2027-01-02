@@ -386,6 +386,20 @@
       "when": 1798873182889,
       "tag": "0054_protect-paper-pages",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798874852769,
+      "tag": "0055_paper-readings",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798874853522,
+      "tag": "0056_protect-paper-readings",
+      "breakpoints": true
     }
   ]
 }

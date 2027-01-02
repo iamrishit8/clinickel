@@ -8,7 +8,14 @@ export {
   sessions,
 } from './access.ts';
 export { branches, clinics } from './clinic.ts';
-export { clinicalEntries, inkEntries, paperPages, visitNotes } from './clinical.ts';
+export {
+  clinicalEntries,
+  inkEntries,
+  paperPages,
+  paperReadingRequests,
+  paperReadings,
+  visitNotes,
+} from './clinical.ts';
 export { vitalReadings } from './vitals.ts';
 export { consentEvents } from './consent.ts';
 export { membershipBranches, memberships, users } from './identity.ts';

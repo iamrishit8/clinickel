@@ -5,12 +5,15 @@ import {
   currentPatients,
   findPaperPage,
   insertPaperPage,
+  latestReadings,
   listMemberships,
   paperPagesFor,
   patientGroup,
 } from '@clinickel/db';
 import { holdPatients, inUse } from '../patients/commands.ts';
 import { defineCommand, defineQuery, staffOf } from '../pipeline/command.ts';
+import { readerState, type ReaderFor } from './reader.ts';
+import { readingOf } from './reading.ts';
 
 /** A day ahead, for a device whose clock runs fast around midnight. */
 const latest = () => todayInIndia(new Date(Date.now() + 86_400_000));
@@ -48,27 +51,34 @@ export const keepPage = defineCommand({
   },
 });
 
-export const listPages = defineQuery({
-  permission: may.readNotes,
-  input: patientInput,
-  async run({ tx, input }) {
-    const [patient] = await currentPatients(tx, [input.patientId]);
-    if (!patient) throw new AppError('not_found', 'That patient was not found.');
-    const records = await patientGroup(tx, patient.id);
-    const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
-    const rows = await paperPagesFor(
-      tx,
-      records.map((record) => record.id),
-    );
-    const result: PaperPages = {
-      pages: rows.map(({ membershipId, ...page }) => ({
-        ...page,
-        doctor: staff.get(membershipId) ?? null,
-      })),
-    };
-    return { result, viewed: [{ entityType: 'paper_page', entityId: patient.id }] };
-  },
-});
+export const listPages = (readers: ReaderFor) =>
+  defineQuery({
+    permission: may.readNotes,
+    input: patientInput,
+    async run({ tx, actor, input }) {
+      const [patient] = await currentPatients(tx, [input.patientId]);
+      if (!patient) throw new AppError('not_found', 'That patient was not found.');
+      const records = await patientGroup(tx, patient.id);
+      const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
+      const rows = await paperPagesFor(
+        tx,
+        records.map((record) => record.id),
+      );
+      const readings = await latestReadings(
+        tx,
+        rows.map((row) => row.id),
+      );
+      const result: PaperPages = {
+        pages: rows.map(({ membershipId, ...page }) => ({
+          ...page,
+          doctor: staff.get(membershipId) ?? null,
+          reading: readingOf(readings.get(page.id)),
+        })),
+        reader: readerState(readers(actor.clinicId)),
+      };
+      return { result, viewed: [{ entityType: 'paper_page', entityId: patient.id }] };
+    },
+  });
 
 export const readPage = defineQuery({
   permission: may.readNotes,

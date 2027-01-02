@@ -15,7 +15,12 @@ import {
 import { eq } from 'drizzle-orm';
 import { insertConsentEvent } from '../consent.ts';
 import { addCancellation, addCertificate } from '../certificates.ts';
-import { insertClinicalEntry, insertInkEntry, saveNoteSection } from '../clinical.ts';
+import {
+  insertClinicalEntry,
+  insertInkEntry,
+  insertPaperPage,
+  saveNoteSection,
+} from '../clinical.ts';
 import type { Database, TenantTx } from '../database.ts';
 import { findClinic, findMembership, listBranches } from '../identity.ts';
 import { addSignedPrescription, savePrescriptionRow } from '../prescriptions.ts';
@@ -39,6 +44,7 @@ import {
   type Who,
 } from './activity-data.ts';
 import { DEMO_CLINIC_ID } from './demo.ts';
+import { DEMO_PAGE_IMAGE } from './demo-page.ts';
 import { DEMO_HOUSEHOLDS } from './demo-data.ts';
 import { runSeeds, type Seed, type SeedContext } from './framework.ts';
 
@@ -364,6 +370,23 @@ async function seedDoctorsOwn(tx: TenantTx, context: SeedContext, now: Date) {
   });
 }
 
+/** A handwritten page, photographed and waiting to be read. */
+async function seedPaper(tx: TenantTx, context: SeedContext, now: Date) {
+  await insertPaperPage(tx, {
+    id: context.id('paper:0'),
+    clinicId: context.clinicId,
+    patientId: patientOf(context, [1, 0]),
+    membershipId: context.id('staff:0'),
+    date: dayFrom(now, 0),
+    image: DEMO_PAGE_IMAGE,
+    width: 600,
+    height: 800,
+    edges: 'found',
+    sharpness: 'sharp',
+    glare: 'none',
+  });
+}
+
 /** Today's tokens: who, how far they have got, and how long ago they arrived. */
 const TODAY: readonly {
   who: Who;
@@ -497,6 +520,10 @@ async function seedBookings(tx: TenantTx, context: SeedContext, now: Date) {
 
 export function demoActivitySeeds(now: Date): Seed[] {
   return [
+    {
+      name: 'demo-paper',
+      run: (tx, context) => seedPaper(tx, context, now),
+    },
     {
       name: 'demo-history',
       async run(tx, context) {

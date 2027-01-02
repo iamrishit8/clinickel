@@ -33,6 +33,7 @@ const read = () =>
 describe('demo activity', () => {
   it('fills past visits, today’s queue and the week ahead, once', async () => {
     expect(await seedDemoActivity(test.database, saturday)).toEqual([
+      'demo-paper',
       'demo-history',
       'demo-day:2027-01-02',
     ]);

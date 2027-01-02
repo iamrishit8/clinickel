@@ -546,3 +546,13 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Honest signatures:** seeded signed prescriptions record that the safety check did not run.
 - **Off for browser tests:** `CLINICKEL_SEED_DEMO_ACTIVITY=false`, as they count their own tokens and bookings.
 - **Cost:** rows are written directly, so they have no audit entries, and a hub left running past midnight gets the new day's queue at its next start.
+
+## D086 Photos are read by Claude, on request, into a draft kept apart from the record (2027-01-02)
+
+- **Model:** `claude-opus-5-6` through the official SDK, high effort, structured output, with server-side fallback to another model when one declines. Rejected: a smaller model (a wrong dose costs more than the tokens) and OCR with our own parsing (poor on handwriting). Not yet measured on any page (6.7).
+- **When:** only when the doctor presses "Read the writing", so no picture leaves without someone choosing it. Rejected: reading every photo as it arrives.
+- **How:** asking saves a request and an event; a job calls the reader outside any transaction. With no internet it waits and is retried, and is given up after three days.
+- **Blanks, not guesses:** the prompt asks for a certainty on every field, and `tidyReading` in core blanks what was unreadable and any medicine name with doubt marked in it, whatever the model sent. A confidence is the model's own opinion, so 6.4 must not treat `high` as checked.
+- **Kept:** `paper_reading_requests` and `paper_readings`, append-only and synced, so that 6.5 and 6.7 can compare a draft with what the doctor made of it.
+- **Without a key:** the demo clinic gets the simulator, which says it invented its answer; any other clinic is told reading is not set up.
+- **Cost:** one call per page with thinking, likely a few US cents at most; not measured. The key is the clinic server's own, so each hub holds it.
