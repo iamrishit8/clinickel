@@ -16,6 +16,14 @@ import {
   takePayment,
 } from './commands.ts';
 import {
+  askDiscount,
+  decideDiscount,
+  issueApprovedBill,
+  readDiscountRequests,
+  readDiscountsWaiting,
+  setDiscountLimit,
+} from './discounts.ts';
+import {
   readDayBills,
   readDues,
   readPatientBills,
@@ -30,7 +38,7 @@ export function billingRoutes(
   point: IssuingPoint,
   upi?: UpiGateway,
 ) {
-  const { routes, read, ask, write } = apiRoutes(database, auth);
+  const { routes, read, poll, ask, write } = apiRoutes(database, auth);
 
   read('/prices', readPriceList);
   write('/services/save', saveService);
@@ -47,5 +55,11 @@ export function billingRoutes(
   write('/cancel', cancelBill(point));
   write('/refund', refundMoney);
   write('/strike', strikePayment);
+  write('/discount-limit', setDiscountLimit);
+  write('/discounts/ask', askDiscount);
+  write('/discounts/decide', decideDiscount);
+  write('/discounts/issue', issueApprovedBill(point));
+  read('/discounts', readDiscountRequests);
+  poll('/discounts/waiting', readDiscountsWaiting);
   return routes;
 }

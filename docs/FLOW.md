@@ -89,6 +89,9 @@ flowchart LR
   D -->|price changed| C
   D -->|hub out of reach| C
   D -->|accepted| E[Numbered bill, never edited]
+  C -->|discount over the limit| O[Ask the owner]
+  O -->|approved: desk issues it that day| E
+  O -->|refused| C
   E --> F[Take payment: cash, UPI, card, advance, or a mix]
   F -->|gateway confirms UPI| G[Received]
   F -->|not confirmed| H[To verify]

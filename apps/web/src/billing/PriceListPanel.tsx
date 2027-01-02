@@ -234,6 +234,47 @@ function UpiIdForm({
   );
 }
 
+function DiscountLimitForm({
+  limit,
+  onSaved,
+}: {
+  limit: PriceList['discountLimits'][number];
+  onSaved: () => void;
+}) {
+  const words = useI18n().t.discounts;
+  const { pending, error, save, clear } = useSave(onSaved);
+  const [typed, setTyped] = useState(String(limit.maxPercent));
+  const [checked, setChecked] = useState(false);
+  const maxPercent = Number(typed);
+  const wrong = !/^\d{1,3}$/.test(typed.trim()) || maxPercent > 100;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setChecked(true);
+    if (!wrong) void save('/api/billing/discount-limit', { role: limit.role, maxPercent });
+  }
+
+  return (
+    <form className="flex flex-col gap-2" onSubmit={submit} noValidate>
+      <TextField
+        label={words.limitFor[limit.role]}
+        hint={words.limitHelp}
+        inputMode="numeric"
+        maxLength={3}
+        autoComplete="off"
+        error={checked && wrong ? words.badPercent : undefined}
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setChecked(false);
+          clear();
+        }}
+      />
+      <SaveBar pending={pending} error={error} label={words.saveLimit} />
+    </form>
+  );
+}
+
 export function PriceListPanel({
   prices,
   roles,
@@ -311,6 +352,14 @@ export function PriceListPanel({
         <p role="alert" className="text-danger">
           {error}
         </p>
+      )}
+      {allows(roles, BILLING_PERMISSIONS.setDiscountLimit) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-heading">{t.discounts.limitTitle}</h2>
+          {prices.discountLimits.map((limit) => (
+            <DiscountLimitForm key={limit.role} limit={limit} onSaved={onChanged} />
+          ))}
+        </section>
       )}
       {maySave && (
         <>

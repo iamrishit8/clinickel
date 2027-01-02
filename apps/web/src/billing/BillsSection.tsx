@@ -28,6 +28,7 @@ export function BillsSection({
   });
   const [writing, setWriting] = useState(false);
   const [issued, setIssued] = useState<string>();
+  const [asked, setAsked] = useState(false);
   const [moving, setMoving] = useState<'take' | 'give'>();
   const [taken, setTaken] = useState<string>();
   const move = (what: 'take' | 'give') => {
@@ -49,6 +50,7 @@ export function BillsSection({
         </p>
       )}
       {issued && <p role="status">{words.issued(issued)}</p>}
+      {asked && <p role="status">{t.discounts.sent}</p>}
       {writing ? (
         <BillForm
           patient={patient}
@@ -56,6 +58,10 @@ export function BillsSection({
             setWriting(false);
             setIssued(number);
             refresh();
+          }}
+          onAsked={() => {
+            setWriting(false);
+            setAsked(true);
           }}
           onDiscard={() => setWriting(false)}
         />
@@ -66,6 +72,7 @@ export function BillsSection({
             className="self-start"
             onClick={() => {
               setIssued(undefined);
+              setAsked(false);
               setWriting(true);
             }}
           >

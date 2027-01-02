@@ -4,6 +4,9 @@ import {
   advanceUses,
   bills,
   creditNotes,
+  discountDecisions,
+  discountLimits,
+  discountRequests,
   refunds,
   paymentChecks,
   payments,
@@ -233,3 +236,64 @@ export const billsByIds = (tx: TenantTx, billIds: string[]) =>
     .from(bills)
     .where(inArray(bills.id, billIds))
     .orderBy(asc(bills.issuedAt), asc(bills.id));
+
+export type DiscountRequestRow = typeof discountRequests.$inferSelect;
+
+export const listDiscountLimits = (tx: TenantTx) => tx.select().from(discountLimits);
+
+export async function setDiscountLimitRow(tx: TenantTx, row: typeof discountLimits.$inferInsert) {
+  await tx
+    .insert(discountLimits)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [discountLimits.clinicId, discountLimits.role],
+      set: { maxPercent: row.maxPercent, updatedAt: new Date() },
+    });
+}
+
+export async function addDiscountRequest(tx: TenantTx, row: typeof discountRequests.$inferInsert) {
+  const [added] = await tx
+    .insert(discountRequests)
+    .values(row)
+    .returning({ id: discountRequests.id });
+  if (!added) throw new Error('The request was not saved');
+  return added.id;
+}
+
+export async function discountRequestById(tx: TenantTx, id: string) {
+  const [found] = await tx.select().from(discountRequests).where(eq(discountRequests.id, id));
+  return found;
+}
+
+/** Newest first. */
+export const discountRequestsOn = (tx: TenantTx, date: string) =>
+  tx
+    .select()
+    .from(discountRequests)
+    .where(eq(discountRequests.date, date))
+    .orderBy(desc(discountRequests.askedAt), desc(discountRequests.id));
+
+export async function addDiscountDecision(
+  tx: TenantTx,
+  row: typeof discountDecisions.$inferInsert,
+) {
+  await tx.insert(discountDecisions).values(row);
+}
+
+export const discountDecisionsFor = async (tx: TenantTx, requestIds: string[]) =>
+  requestIds.length === 0
+    ? []
+    : tx
+        .select()
+        .from(discountDecisions)
+        .where(inArray(discountDecisions.requestId, requestIds))
+        .orderBy(asc(discountDecisions.decidedAt), asc(discountDecisions.id));
+
+/** The bills issued on these approvals. */
+export const billsOfDiscountRequests = async (tx: TenantTx, requestIds: string[]) =>
+  requestIds.length === 0
+    ? []
+    : tx
+        .select({ requestId: bills.discountRequestId, number: bills.number })
+        .from(bills)
+        .where(inArray(bills.discountRequestId, requestIds));

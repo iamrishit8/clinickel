@@ -145,6 +145,12 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/cancel': ownerOnly,
   'POST /api/billing/refund': ['owner', 'receptionist'],
   'POST /api/billing/strike': ['owner', 'accountant'],
+  'POST /api/billing/discount-limit': ownerOnly,
+  'POST /api/billing/discounts/ask': ['owner', 'receptionist'],
+  'POST /api/billing/discounts/decide': ownerOnly,
+  'POST /api/billing/discounts/issue': ['owner', 'receptionist'],
+  'GET /api/billing/discounts': ['owner', 'receptionist'],
+  'GET /api/billing/discounts/waiting': ['owner', 'receptionist'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -643,6 +649,8 @@ describe('another clinic', () => {
       ['POST /api/prescriptions/habits', {}],
       ['POST /api/certificates/read', { patientId }],
       ['GET /api/billing/prices'],
+      ['GET /api/billing/discounts'],
+      ['GET /api/billing/discounts/waiting'],
       ['POST /api/billing/day', {}],
       ['POST /api/billing/dues', {}],
       ['POST /api/billing/patient', { patientId }],
@@ -658,7 +666,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|refund|strike)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -749,6 +757,19 @@ describe('another clinic', () => {
         },
       ],
       ['POST /api/billing/payment-check', { paymentId: patientId, received: false }],
+      ['POST /api/billing/discounts/decide', { requestId: patientId, approve: true }],
+      ['POST /api/billing/discounts/issue', { requestId: patientId }],
+      [
+        'POST /api/billing/discounts/ask',
+        {
+          patientId,
+          branchId,
+          lines: [
+            { kind: 'service', serviceId: theirs.serviceId, quantity: 1, pricePaise: 12_300 },
+          ],
+          discount: { paise: 100, reason: 'Changed' },
+        },
+      ],
       ['POST /api/billing/cancel', { billId: patientId, reason: 'Changed' }],
       ['POST /api/billing/strike', { paymentId: patientId, reason: 'Changed' }],
       [

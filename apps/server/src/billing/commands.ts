@@ -20,16 +20,19 @@ import {
   AppError,
   BILLING_PERMISSIONS as may,
   billDocument,
-  billLine,
+  billLines,
   billNumber,
   billSeries,
   billTotals,
   creditNoteSeries,
+  discountLimit,
   financialYear,
   isGstin,
   isUpiId,
   looksLikeCardNumber,
   mayBeStruckOff,
+  mostDiscount,
+  type Actor,
   refusePayment,
   todayInIndia,
   type Charge,
@@ -56,6 +59,7 @@ import {
   findMembership,
   lastBillSequence,
   listBranches,
+  listDiscountLimits,
   listDoctorProfiles,
   listMemberships,
   listServices,
@@ -66,7 +70,7 @@ import {
 } from '@clinickel/db';
 import type { UpiGateway } from '@clinickel/adapters';
 import { holdPatients, inUse } from '../patients/commands.ts';
-import { defineCommand, staffOf } from '../pipeline/command.ts';
+import { defineCommand, staffOf, type AuditedRecord } from '../pipeline/command.ts';
 import { askGateway } from './gateway.ts';
 import { moneyOf, standings, withState } from './standing.ts';
 
@@ -144,7 +148,7 @@ export const setGstin = defineCommand({
 });
 
 /** The charge for each line, priced from the clinic's own lists and never from the request. */
-async function charges(tx: TenantTx, lines: BillLineInput[]): Promise<Charge[]> {
+export async function charges(tx: TenantTx, lines: BillLineInput[]): Promise<Charge[]> {
   const services = await listServices(tx);
   const profiles = await listDoctorProfiles(tx);
   const staff = await listMemberships(tx);
@@ -180,7 +184,7 @@ async function charges(tx: TenantTx, lines: BillLineInput[]): Promise<Charge[]> 
 }
 
 /** The branch, if it is open and the person works there. */
-async function branchOfStaff(tx: TenantTx, staffId: string, branchId: string) {
+export async function branchOfStaff(tx: TenantTx, staffId: string, branchId: string) {
   const member = await findMembership(tx, staffId);
   const branch = (await listBranches(tx)).find((one) => one.id === branchId);
   if (!branch?.active) throw new AppError('not_found', 'That branch was not found.');
@@ -196,69 +200,105 @@ function noCardNumber(reference: string | undefined) {
   }
 }
 
+export interface NewBill {
+  patientId: string;
+  branchId: string;
+  lines: BillLineInput[];
+  discount?: { paise: number; reason: string; requestId?: string } | undefined;
+}
+
+/** The charges before any discount, and their sum, which the discount may not pass. */
+export async function priced(tx: TenantTx, lines: BillLineInput[], discountPaise = 0) {
+  const found = await charges(tx, lines);
+  const grossPaise = found.reduce((sum, one) => sum + one.unitPricePaise * one.quantity, 0);
+  if (grossPaise > MAX_BILL_PAISE) {
+    throw new AppError('validation_failed', 'The bill is too large.');
+  }
+  if (discountPaise > grossPaise) {
+    throw new AppError('validation_failed', 'The discount is more than the bill.');
+  }
+  return { charges: found, grossPaise };
+}
+
+/**
+ * Numbers and adds a bill. The caller holds the clinic, so that numbers are consecutive and a merge
+ * cannot move the patient meanwhile, and has checked that the discount may be given.
+ */
+export async function writeBill(tx: TenantTx, actor: Actor, point: IssuingPoint, input: NewBill) {
+  const { staffId } = staffOf(actor);
+  const patient = await inUse(tx, input.patientId);
+  const clinic = await findClinic(tx);
+  const branch = await branchOfStaff(tx, staffId, input.branchId);
+  if (!clinic) throw new AppError('not_found', 'That clinic was not found.');
+  const gstin =
+    (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
+  const { discount } = input;
+  const discountPaise = discount?.paise ?? 0;
+  const found = await priced(tx, input.lines, discountPaise);
+  const lines = billLines(found.charges, gstin !== null, discountPaise);
+  const totals = billTotals(lines);
+  const now = new Date();
+  const date = todayInIndia(now);
+  const series = billSeries(branch.id, point);
+  const year = financialYear(date);
+  const sequence = (await lastBillSequence(tx, series, year)) + 1;
+  const number = billNumber(series, year, sequence);
+  const { name, address, city, state, pinCode, phone } = branch;
+  const billId = await addBill(tx, {
+    clinicId: actor.clinicId,
+    patientId: patient.id,
+    branchId: branch.id,
+    membershipId: staffId,
+    series,
+    financialYear: year,
+    sequence,
+    number,
+    date,
+    issuedAt: now,
+    document: billDocument(lines, gstin !== null),
+    lines,
+    sheet: {
+      clinicName: clinic.name,
+      branch: { name, address, city, state, pinCode, phone },
+      gstin,
+      patientName: patient.fullName,
+    },
+    discountPaise,
+    discountReason: discount?.reason ?? null,
+    discountRequestId: discount?.requestId ?? null,
+    ...totals,
+  });
+  const audit: [AuditedRecord] = [
+    {
+      entityType: 'bill',
+      entityId: patient.id,
+      after: {
+        number,
+        date,
+        items: lines.map((line) => `${line.quantity} × ${line.description}`),
+        ...(discount && { discountPaise, discountReason: discount.reason }),
+        ...totals,
+      },
+    },
+  ];
+  return { result: { billId, number }, audit };
+}
+
 /** `point` numbers this server's bills apart from the other's, so neither waits for it. */
 export const issueBill = (point: IssuingPoint) =>
   defineCommand({
     permission: may.issueBills,
     input: issueBillInput,
     async run({ tx, actor, input }) {
-      const { staffId } = staffOf(actor);
-      // Held, so that numbers are consecutive and a merge cannot move the patient meanwhile.
       await holdPatients(tx);
-      const patient = await inUse(tx, input.patientId);
-      const clinic = await findClinic(tx);
-      const branch = await branchOfStaff(tx, staffId, input.branchId);
-      if (!clinic) throw new AppError('not_found', 'That clinic was not found.');
-      const gstin =
-        (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
-      const lines = (await charges(tx, input.lines)).map((one) => billLine(one, gstin !== null));
-      const totals = billTotals(lines);
-      if (totals.totalPaise > MAX_BILL_PAISE) {
-        throw new AppError('validation_failed', 'The bill is too large.');
+      if (input.discount) {
+        const { grossPaise } = await priced(tx, input.lines, input.discount.paise);
+        const percent = discountLimit(staffOf(actor).roles, await listDiscountLimits(tx));
+        if (input.discount.paise > mostDiscount(grossPaise, percent)) {
+          throw new AppError('forbidden', 'That discount needs the owner’s approval.');
+        }
       }
-      const now = new Date();
-      const date = todayInIndia(now);
-      const series = billSeries(branch.id, point);
-      const year = financialYear(date);
-      const sequence = (await lastBillSequence(tx, series, year)) + 1;
-      const number = billNumber(series, year, sequence);
-      const { name, address, city, state, pinCode, phone } = branch;
-      const billId = await addBill(tx, {
-        clinicId: actor.clinicId,
-        patientId: patient.id,
-        branchId: branch.id,
-        membershipId: staffId,
-        series,
-        financialYear: year,
-        sequence,
-        number,
-        date,
-        issuedAt: now,
-        document: billDocument(lines, gstin !== null),
-        lines,
-        sheet: {
-          clinicName: clinic.name,
-          branch: { name, address, city, state, pinCode, phone },
-          gstin,
-          patientName: patient.fullName,
-        },
-        ...totals,
-      });
-      return {
-        result: { billId, number },
-        audit: [
-          {
-            entityType: 'bill',
-            entityId: patient.id,
-            after: {
-              number,
-              date,
-              items: lines.map((line) => `${line.quantity} × ${line.description}`),
-              ...totals,
-            },
-          },
-        ],
-      };
+      return writeBill(tx, actor, point, input);
     },
   });
 

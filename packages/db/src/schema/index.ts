@@ -35,6 +35,9 @@ export { prescriptionTemplates } from './templates.ts';
 export {
   creditNotes,
   refunds,
+  discountLimits,
+  discountRequests,
+  discountDecisions,
   advanceUses,
   bills,
   paymentChecks,

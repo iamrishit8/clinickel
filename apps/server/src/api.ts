@@ -19,8 +19,9 @@ export function apiRoutes(database: Database, auth: Auth) {
     c: Context<AppEnv>,
     definition: Query<Schema, Result>,
     input: () => Promise<unknown>,
+    inUse = true,
   ) {
-    const { actor } = await requireSession(c, auth);
+    const { actor } = await requireSession(c, auth, inUse);
     const requestId = c.get('requestId');
     const request = { actor, input: await input(), requestId };
     return c.json((await query(database, definition, request)) as object);
@@ -30,6 +31,9 @@ export function apiRoutes(database: Database, auth: Auth) {
     routes,
     read: <Schema extends z.ZodType, Result>(path: string, definition: Query<Schema, Result>) =>
       routes.get(path, (c) => answer(c, definition, () => Promise.resolve({}))),
+    /** A read the app makes by itself, which so must not hold off the idle limit. */
+    poll: <Schema extends z.ZodType, Result>(path: string, definition: Query<Schema, Result>) =>
+      routes.get(path, (c) => answer(c, definition, () => Promise.resolve({}), false)),
     /** A read whose question holds personal details, which do not belong in an address. */
     ask: <Schema extends z.ZodType, Result>(path: string, definition: Query<Schema, Result>) =>
       routes.post(path, (c) => answer(c, definition, () => jsonBody(c))),

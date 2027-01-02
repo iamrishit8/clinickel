@@ -14,6 +14,7 @@ import { allows } from '../patients/allows.ts';
 import { summaryLine } from '../patients/describe.ts';
 import { useAnswer } from '../patients/useAnswer.ts';
 import { BillForm } from './BillForm.tsx';
+import { DiscountRequests } from './DiscountRequests.tsx';
 import { BillList } from './BillList.tsx';
 import { PaymentList } from './PaymentList.tsx';
 import { useRefreshOnReturn } from './useRefreshOnReturn.ts';
@@ -80,6 +81,8 @@ export function DayBills({ roles, active }: { roles: readonly StaffRole[]; activ
   const [starting, setStarting] = useState(false);
   const [patient, setPatient] = useState<PatientSummary>();
   const [issued, setIssued] = useState<string>();
+  /** How many discounts were asked for here, so that the list is read again. */
+  const [asked, setAsked] = useState(0);
   const close = () => {
     setStarting(false);
     setPatient(undefined);
@@ -91,6 +94,10 @@ export function DayBills({ roles, active }: { roles: readonly StaffRole[]; activ
   return (
     <div className="flex flex-col gap-4">
       {issued && <p role="status">{words.issued(issued)}</p>}
+      {asked > 0 && !patient && !issued && <p role="status">{t.discounts.sent}</p>}
+      {allows(roles, BILLING_PERMISSIONS.readDiscounts) && (
+        <DiscountRequests roles={roles} asked={asked} onChanged={refresh} />
+      )}
       {allows(roles, BILLING_PERMISSIONS.issueBills) &&
         (patient ? (
           <BillForm
@@ -101,6 +108,10 @@ export function DayBills({ roles, active }: { roles: readonly StaffRole[]; activ
               setIssued(number);
               setDate('');
               refresh();
+            }}
+            onAsked={() => {
+              close();
+              setAsked((times) => times + 1);
             }}
             onDiscard={close}
           />

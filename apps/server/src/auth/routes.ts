@@ -28,8 +28,8 @@ function readDevice(c: Context): DeviceKey | undefined {
   return clinicIds.length > 0 ? { secret, clinicIds } : undefined;
 }
 
-export async function requireSession(c: Context, auth: Auth): Promise<Current> {
-  const current = await auth.current(getCookie(c, SESSION_COOKIE));
+export async function requireSession(c: Context, auth: Auth, inUse = true): Promise<Current> {
+  const current = await auth.current(getCookie(c, SESSION_COOKIE), inUse);
   if (!current) throw new AppError('unauthenticated', 'Please sign in.');
   return current;
 }

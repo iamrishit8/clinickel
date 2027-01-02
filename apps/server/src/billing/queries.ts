@@ -1,6 +1,7 @@
 /** The price list, issued bills and what has been paid. Run through `query`. */
 import {
   billsOnInput,
+  DISCOUNT_ROLES,
   type Dues,
   type Refund,
   patientInput,
@@ -19,6 +20,7 @@ import {
   AppError,
   BILLING_PERMISSIONS as may,
   countsAsMoney,
+  discountLimit,
   mayBeStruckOff,
   newId,
   todayInIndia,
@@ -31,7 +33,9 @@ import {
   billsOn,
   currentPatients,
   findClinic,
+  discountDecisionsFor,
   findMembership,
+  listDiscountLimits,
   currentPatientsById,
   listBranches,
   listDoctorProfiles,
@@ -64,6 +68,7 @@ export const readPriceList = defineQuery({
     const profiles = await listDoctorProfiles(tx);
     const registrations = await listTaxRegistrations(tx);
     const accounts = await listUpiAccounts(tx);
+    const limits = await listDiscountLimits(tx);
     const result: PriceList = {
       today: todayInIndia(new Date()),
       services: (await listServices(tx)).map(
@@ -85,6 +90,11 @@ export const readPriceList = defineQuery({
           const { consultationFeePaise, followUpFeePaise } = profile;
           return [{ doctorId: one.id, name: one.fullName, consultationFeePaise, followUpFeePaise }];
         }),
+      discountLimitPercent: discountLimit(staffOf(actor).roles, limits),
+      discountLimits: DISCOUNT_ROLES.map((role) => ({
+        role,
+        maxPercent: limits.find((one) => one.role === role)?.maxPercent ?? 0,
+      })),
       branches: (await listBranches(tx))
         .filter(
           (one) =>
@@ -152,6 +162,10 @@ async function shownRefunds(tx: TenantTx, rows: RefundRow[]): Promise<Refund[]> 
 async function shown(tx: TenantTx, rows: BillRow[]): Promise<Bill[]> {
   const staff = await names(tx);
   const stood = await standings(tx, rows);
+  const approvals = await discountDecisionsFor(
+    tx,
+    rows.flatMap((row) => row.discountRequestId ?? []),
+  );
   const paid = await shownPayments(
     tx,
     stood.flatMap((one) => one.payments),
@@ -171,6 +185,13 @@ async function shown(tx: TenantTx, rows: BillRow[]): Promise<Bill[]> {
     cgstPaise: row.cgstPaise,
     sgstPaise: row.sgstPaise,
     issuedBy: staff.get(row.membershipId) ?? null,
+    discountPaise: row.discountPaise,
+    discountReason: row.discountReason,
+    discountApprovedBy:
+      staff.get(
+        approvals.find((one) => one.approved && one.requestId === row.discountRequestId)
+          ?.membershipId ?? '',
+      ) ?? null,
     standing,
     payments: paid.filter((one) => one.billId === row.id),
     creditNote: creditNote

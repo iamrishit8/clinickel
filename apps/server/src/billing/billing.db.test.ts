@@ -20,7 +20,7 @@ import {
   seedDemoClinic,
 } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
@@ -36,6 +36,14 @@ import {
   setUpiId,
   takePayment,
 } from './commands.ts';
+import {
+  askDiscount,
+  decideDiscount,
+  issueApprovedBill,
+  readDiscountRequests,
+  readDiscountsWaiting,
+  setDiscountLimit,
+} from './discounts.ts';
 import {
   readDayBills,
   readDues,
@@ -551,5 +559,113 @@ describe('credit notes, refunds and dues', () => {
     expect(after.totalDuePaise).toBe(before.totalDuePaise + 75_000);
     await pay(id, [cash(75_000)], { billId });
     expect((await dues()).count).toBe(before.count);
+  });
+});
+
+describe('discounts', () => {
+  const run = <Input, Result>(
+    command: Parameters<typeof execute>[1],
+    actor: Actor,
+    input: Input,
+    key = newId(),
+  ) => execute(test.database, command, { actor, input, idempotencyKey: key }) as Promise<Result>;
+  const limit = (maxPercent: number, actor: Actor = owner) =>
+    run(setDiscountLimit, actor, { role: 'receptionist', maxPercent });
+
+  async function wanted(paise: number) {
+    const patientId = await patient();
+    const item = await service({ pricePaise: 100_000, gstRate: null });
+    const bill = {
+      patientId,
+      branchId,
+      lines: [line(item)],
+      discount: { paise, reason: 'Senior citizen' },
+    };
+    return { patientId, item, bill };
+  }
+  const ask = (bill: object, actor: Actor = desk) =>
+    run<object, { requestId: string }>(askDiscount, actor, bill);
+  const decide = (requestId: string, approve: boolean, actor: Actor = owner) =>
+    run(decideDiscount, actor, { requestId, approve });
+  const billIt = (requestId: string, key = newId()) =>
+    run<object, { number: string }>(issueApprovedBill('H'), desk, { requestId }, key);
+  const requestOf = async (requestId: string) =>
+    (await query(test.database, readDiscountRequests, { actor: desk, input: {} })).requests.find(
+      (one) => one.id === requestId,
+    );
+
+  it('lets a role give only its own limit, set by the owner, and the owner any', async () => {
+    const { patientId, bill } = await wanted(10_000);
+    await limit(0);
+    await expect(run(issueBill('H'), desk, bill)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(limit(50, desk)).rejects.toMatchObject({ code: 'forbidden' });
+    await limit(10);
+    await run(issueBill('H'), desk, bill);
+    expect((await billsOfPatient(patientId))[0]).toMatchObject({
+      totalPaise: 90_000,
+      discountPaise: 10_000,
+      discountReason: 'Senior citizen',
+      discountApprovedBy: null,
+      lines: [{ unitPricePaise: 100_000, discountPaise: 10_000, amountPaise: 90_000 }],
+    });
+    const over = { ...bill, discount: { ...bill.discount, paise: 10_001 } };
+    await expect(run(issueBill('H'), desk, over)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(ask(bill)).rejects.toMatchObject({ code: 'conflict' });
+    const all = { ...bill, discount: { ...bill.discount, paise: 100_000 } };
+    await run(issueBill('H'), owner, all);
+    const tooMuch = { ...bill, discount: { ...bill.discount, paise: 100_001 } };
+    await expect(run(issueBill('H'), owner, tooMuch)).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+  });
+
+  it('bills a larger one once, exactly as the owner approved it', async () => {
+    await limit(10);
+    const { patientId, bill } = await wanted(40_000);
+    const { requestId } = await ask(bill);
+    await expect(billIt(requestId)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(decide(requestId, true, desk)).rejects.toMatchObject({ code: 'forbidden' });
+    await decide(requestId, true);
+    await expect(decide(requestId, false)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await requestOf(requestId)).toMatchObject({ state: 'approved', grossPaise: 100_000 });
+
+    const key = newId();
+    const { number } = await billIt(requestId, key);
+    expect(await billIt(requestId, key)).toMatchObject({ number });
+    await expect(billIt(requestId)).rejects.toMatchObject({ code: 'conflict' });
+    const [issued, ...rest] = await billsOfPatient(patientId);
+    expect(rest).toEqual([]);
+    expect(issued).toMatchObject({ number, totalPaise: 60_000, discountPaise: 40_000 });
+    expect(issued?.discountApprovedBy).toBeTruthy();
+    expect(await requestOf(requestId)).toMatchObject({ state: 'billed', billNumber: number });
+    const counts = await query(test.database, readDiscountsWaiting, { actor: desk, input: {} });
+    expect(counts.billed).toBeGreaterThan(0);
+
+    const log = await query(test.database, readAudit, { actor: owner, input: {} });
+    const actions = log.entries.map((entry) => entry.action);
+    expect(actions).toEqual(
+      expect.arrayContaining(['discount.ask', 'discount.decide', 'discount.limit']),
+    );
+  });
+
+  it('bills nothing on a refusal, a changed price or an earlier day', async () => {
+    await limit(0);
+    const refused = await ask((await wanted(5_000)).bill);
+    await decide(refused.requestId, false);
+    await expect(billIt(refused.requestId)).rejects.toMatchObject({ code: 'forbidden' });
+
+    const { item, bill } = await wanted(5_000);
+    const changed = await ask(bill);
+    await decide(changed.requestId, true);
+    await service({ ...item, pricePaise: 200_000 });
+    await expect(billIt(changed.requestId)).rejects.toMatchObject({ code: 'conflict' });
+
+    const old = await ask((await wanted(5_000)).bill);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 86_400_000 });
+    try {
+      await expect(decide(old.requestId, true)).rejects.toMatchObject({ code: 'conflict' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

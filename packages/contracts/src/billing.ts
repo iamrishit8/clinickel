@@ -63,11 +63,68 @@ export const billLineInput = z.discriminatedUnion('kind', [
 ]);
 export type BillLineInput = z.infer<typeof billLineInput>;
 
+export const MAX_DISCOUNT_REASON = 200;
+
+/** Taken off the whole bill, in paise, and why. */
+export const discountInput = z.strictObject({
+  paise: z.int().min(1).max(MAX_BILL_PAISE),
+  reason: z.string().trim().min(3).max(MAX_DISCOUNT_REASON),
+});
+export type DiscountInput = z.infer<typeof discountInput>;
+
 export const issueBillInput = z.strictObject({
   patientId: z.uuid(),
   branchId: z.uuid(),
   lines: z.array(billLineInput).min(1).max(MAX_BILL_LINES),
+  /** Only within the asker's own limit; anything more needs the owner's approval. */
+  discount: discountInput.optional(),
 });
+
+/** Roles that raise bills and have a discount limit. The owner has none. */
+export const DISCOUNT_ROLES = ['receptionist'] as const;
+export type DiscountRole = (typeof DISCOUNT_ROLES)[number];
+
+export const setDiscountLimitInput = z.strictObject({
+  role: z.enum(DISCOUNT_ROLES),
+  /** Percent of the bill before discount. */
+  maxPercent: z.int().min(0).max(100),
+});
+
+/** A bill with a discount over the asker's limit, put to the owner. */
+export const askDiscountInput = issueBillInput.required({ discount: true });
+export const decideDiscountInput = z.strictObject({ requestId: z.uuid(), approve: z.boolean() });
+export const issueApprovedBillInput = z.strictObject({ requestId: z.uuid() });
+
+export type DiscountState = 'waiting' | 'approved' | 'refused' | 'billed';
+
+export interface DiscountRequest {
+  id: string;
+  patientId: string;
+  patientName: string;
+  items: string[];
+  /** The bill before the discount. */
+  grossPaise: number;
+  discountPaise: number;
+  reason: string;
+  askedBy: string | null;
+  askedAt: string;
+  state: DiscountState;
+  decidedBy: string | null;
+  billNumber: string | null;
+}
+
+export interface DiscountRequests {
+  /** Today's, newest first. An approval lasts until the day ends. */
+  requests: DiscountRequest[];
+}
+
+/** Counts only, so that it may be asked often and shows nothing about a patient. */
+export interface DiscountsWaiting {
+  waiting: number;
+  approved: number;
+  refused: number;
+  billed: number;
+}
 
 export const PAYMENT_METHODS = ['cash', 'upi', 'card'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -226,6 +283,9 @@ export interface PriceList {
   today: string;
   services: Service[];
   /** Doctors with fees set, from the clinic's setup. Consultations are exempt from GST. */
+  /** How large a discount the person asking may give without approval, in percent. */
+  discountLimitPercent: number;
+  discountLimits: { role: DiscountRole; maxPercent: number }[];
   consultations: {
     doctorId: string;
     name: string;
@@ -244,6 +304,9 @@ export interface BillLine {
   unitPricePaise: number;
   /** Null: no GST on this line. */
   gstRate: GstRate | null;
+  /** This line's share of a discount on the bill; absent when there was none. */
+  discountPaise?: number;
+  /** What is charged: quantity × price, less the discount. */
   amountPaise: number;
   /** The amount less its tax. */
   taxablePaise: number;
@@ -291,6 +354,10 @@ export interface Bill extends BillTotals {
   lines: BillLine[];
   sheet: BillSheet;
   issuedBy: string | null;
+  discountPaise: number;
+  discountReason: string | null;
+  /** The owner who approved it, where it needed approval. */
+  discountApprovedBy: string | null;
   standing: BillStanding;
   payments: Payment[];
   /** Present when the bill has been cancelled. */

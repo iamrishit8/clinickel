@@ -23,4 +23,9 @@ export const BILLING_PERMISSIONS = {
   strikePayments: { action: 'payment.strike', roles: ['owner', 'accountant'] },
   /** Where patients' money goes. */
   setUpiId: { action: 'upi.set', roles: ['owner'] },
+  setDiscountLimit: { action: 'discount.limit', roles: ['owner'] },
+  readDiscounts: { action: 'discount.read', roles: counter },
+  askDiscount: { action: 'discount.ask', roles: counter },
+  /** The owner, who is past the second factor when the role counts. */
+  decideDiscount: { action: 'discount.decide', roles: ['owner'] },
 } satisfies Record<string, Permission>;

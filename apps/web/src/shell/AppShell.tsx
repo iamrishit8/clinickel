@@ -10,6 +10,7 @@ import type { SessionControls } from '../auth/session.ts';
 import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
 import { OutboxBanner } from '../device/OutboxBanner.tsx';
 import { BillingScreen } from '../billing/BillingScreen.tsx';
+import { DiscountNotice } from '../billing/DiscountNotice.tsx';
 import { HubScreen } from '../hub/HubScreen.tsx';
 import { MedicinesScreen } from '../medicines/MedicinesScreen.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
@@ -261,6 +262,7 @@ export function AppShell({
             <h1 ref={heading} tabIndex={-1} className="text-title">
               {title}
             </h1>
+            {current !== 'billing' && <DiscountNotice roles={usable} />}
             {current && open.includes(current) ? (
               <Screen
                 section={current}

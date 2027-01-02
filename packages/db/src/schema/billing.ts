@@ -2,6 +2,8 @@
  * is a ledger. */
 import type {
   BillDocument,
+  BillLineInput,
+  DiscountRole,
   BillLine,
   BillSheet,
   GstRate,
@@ -86,6 +88,11 @@ export const bills = pgTable(
     lines: jsonb('lines').$type<BillLine[]>().notNull(),
     sheet: jsonb('sheet').$type<BillSheet>().notNull(),
     totalPaise: integer('total_paise').notNull(),
+    /** Already taken off each line and the totals. */
+    discountPaise: integer('discount_paise').notNull().default(0),
+    discountReason: text('discount_reason'),
+    /** The owner's approval it was issued on. */
+    discountRequestId: uuid('discount_request_id'),
     taxablePaise: integer('taxable_paise').notNull(),
     cgstPaise: integer('cgst_paise').notNull(),
     sgstPaise: integer('sgst_paise').notNull(),
@@ -306,5 +313,79 @@ export const refunds = pgTable(
     }),
     check('refunds_amount', sql`${table.amountPaise} > 0`),
     check('refunds_method', sql`${table.method} in ('cash', 'upi', 'card')`),
+  ],
+);
+
+/** The largest discount a role may give unasked, as a percent of the bill. */
+export const discountLimits = pgTable(
+  'discount_limits',
+  {
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id),
+    role: text('role').$type<DiscountRole>().notNull(),
+    maxPercent: integer('max_percent').notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.clinicId, table.role] }),
+    check('discount_limits_percent', sql`${table.maxPercent} between 0 and 100`),
+  ],
+);
+
+/** A bill with a discount, waiting for the owner. Only ever added. */
+export const discountRequests = pgTable(
+  'discount_requests',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    /** What the bill is to hold, as it was asked for. */
+    asked: jsonb('asked').$type<BillLineInput[]>().notNull(),
+    items: jsonb('items').$type<string[]>().notNull(),
+    grossPaise: integer('gross_paise').notNull(),
+    discountPaise: integer('discount_paise').notNull(),
+    reason: text('reason').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('discount_requests_clinic_id_id').on(table.clinicId, table.id),
+    foreignKey({
+      name: 'discount_requests_patient_fk',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: 'discount_requests_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    index('discount_requests_day').on(table.clinicId, table.date),
+    check(
+      'discount_requests_amount',
+      sql`${table.discountPaise} > 0 and ${table.discountPaise} <= ${table.grossPaise}`,
+    ),
+  ],
+);
+
+/** The owner's answers. Only ever added. */
+export const discountDecisions = pgTable(
+  'discount_decisions',
+  {
+    ...tenantColumns(),
+    requestId: uuid('request_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    approved: boolean('approved').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'discount_decisions_request_fk',
+      columns: [table.clinicId, table.requestId],
+      foreignColumns: [discountRequests.clinicId, discountRequests.id],
+    }),
+    index('discount_decisions_request').on(table.clinicId, table.requestId),
   ],
 );

@@ -144,12 +144,25 @@ function Detail({ bill }: { bill: Bill }) {
                 {' · '}
                 {line.gstRate === null ? words.exempt : words.taxNote(String(line.gstRate))}
                 {line.taxCode && ` · ${line.taxCode}`}
+                {line.discountPaise !== undefined &&
+                  ` · ${t.discounts.off(money(line.discountPaise))}`}
               </span>
             </span>
             <span className="shrink-0">{money(line.amountPaise)}</span>
           </li>
         ))}
       </ul>
+      {bill.discountPaise > 0 && (
+        <p className="ck-user-text">
+          {[
+            t.discounts.given(money(bill.discountPaise)),
+            bill.discountReason && t.discounts.because(bill.discountReason),
+            bill.discountApprovedBy && t.discounts.answeredBy(bill.discountApprovedBy),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       <dl className="flex flex-col gap-1">
         {sums.map(([label, paise]) => (
           <div key={label} className="flex justify-between gap-3">

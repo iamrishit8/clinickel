@@ -3,9 +3,22 @@
  * The hub numbers and prices it, so it needs the hub but no internet. Nothing is queued on the
  * device: with the hub out of reach the choices stay on screen, and pressing again issues once.
  */
-import { MAX_BILL_LINES, MAX_QUANTITY, type PriceList } from '@clinickel/contracts';
-import { billDocument, billLine, billTotals, type Charge } from '@clinickel/core';
-import { formatMoney } from '@clinickel/i18n';
+import {
+  MAX_BILL_LINES,
+  MAX_BILL_PAISE,
+  MAX_DISCOUNT_REASON,
+  MAX_QUANTITY,
+  type PriceList,
+} from '@clinickel/contracts';
+import {
+  billDocument,
+  billLines,
+  billTotals,
+  mostDiscount,
+  paiseFromRupees,
+  type Charge,
+} from '@clinickel/core';
+import { formatMoney, formatNumber } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, SelectField, TextField } from '@clinickel/ui';
 import { useState, type FormEvent } from 'react';
@@ -45,10 +58,13 @@ function offers(prices: PriceList, words: ReturnType<typeof useI18n>['t']['billi
 export function BillForm({
   patient,
   onIssued,
+  onAsked,
   onDiscard,
 }: {
   patient: { id: string; fullName: string };
   onIssued: (number: string) => void;
+  /** The discount has gone to the owner, and no bill has been issued. */
+  onAsked: () => void;
   onDiscard: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -58,6 +74,8 @@ export function BillForm({
   const send = useRepeatablePost();
   const [branch, setBranch] = useState('');
   const [chosen, setChosen] = useState<Chosen[]>([]);
+  const [discount, setDiscount] = useState('');
+  const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -79,16 +97,24 @@ export function BillForm({
     const whole = Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_QUANTITY;
     return offer ? [{ ...one, offer, count: whole ? quantity : 0 }] : [];
   });
-  const priced = lines.map((one) => {
-    const charge: Charge = {
-      ...one.offer.charge,
-      description: one.offer.label,
-      quantity: one.count,
-    };
-    return billLine(charge, registered);
-  });
+  const charged = lines.map((one): Charge => ({
+    ...one.offer.charge,
+    description: one.offer.label,
+    quantity: one.count,
+  }));
+  const grossPaise = charged.reduce((sum, one) => sum + one.unitPricePaise * one.quantity, 0);
+  const typed = discount.trim() === '' ? 0 : paiseFromRupees(discount, MAX_BILL_PAISE);
+  const wrongDiscount = typed === undefined || typed > grossPaise;
+  const discountPaise = wrongDiscount ? 0 : typed;
+  const most = mostDiscount(grossPaise, prices.discountLimitPercent);
+  const needsOwner = discountPaise > most;
+  const priced = billLines(charged, registered, discountPaise);
   const totals = billTotals(priced);
-  const ready = lines.length > 0 && lines.every((one) => one.count > 0);
+  const ready =
+    lines.length > 0 &&
+    lines.every((one) => one.count > 0) &&
+    !wrongDiscount &&
+    (discountPaise === 0 || reason.trim().length >= 3);
 
   const change = (next: Chosen[]) => {
     setChosen(next);
@@ -101,7 +127,7 @@ export function BillForm({
     setPending(true);
     setError(undefined);
     try {
-      const { result } = await send<{ result: { number: string } }>('/api/billing/issue', {
+      const bill = {
         patientId: patient.id,
         branchId,
         lines: lines.map((one) => ({
@@ -109,14 +135,23 @@ export function BillForm({
           quantity: one.count,
           pricePaise: one.offer.charge.unitPricePaise,
         })),
-      });
-      onIssued(result.number);
+        ...(discountPaise > 0 && { discount: { paise: discountPaise, reason: reason.trim() } }),
+      };
+      if (needsOwner) {
+        await send('/api/billing/discounts/ask', bill);
+        onAsked();
+      } else {
+        const { result } = await send<{ result: { number: string } }>('/api/billing/issue', bill);
+        onIssued(result.number);
+      }
     } catch (thrown) {
       const code = thrown instanceof ApiError ? thrown.code : 'internal';
       if (code === 'conflict') refresh();
       setError(
         code === 'unreachable'
-          ? words.notIssued
+          ? needsOwner
+            ? t.discounts.notAsked
+            : words.notIssued
           : code === 'conflict'
             ? words.pricesChanged
             : code === 'forbidden' || code === 'unauthenticated'
@@ -229,6 +264,45 @@ export function BillForm({
               · {words.sgst} {money(totals.sgstPaise)}
             </p>
           )}
+          {all.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <TextField
+                label={t.discounts.amount}
+                inputMode="decimal"
+                autoComplete="off"
+                value={discount}
+                onChange={(event) => {
+                  setDiscount(event.target.value);
+                  setError(undefined);
+                }}
+              />
+              <p className="text-muted">
+                {prices.discountLimitPercent < 100 &&
+                  t.discounts.yourLimit(
+                    formatNumber(locale, prices.discountLimitPercent),
+                    money(most),
+                  )}
+              </p>
+              {wrongDiscount && (
+                <p role="alert" className="text-danger">
+                  {t.discounts.wrongAmount}
+                </p>
+              )}
+              {discountPaise > 0 && (
+                <TextField
+                  label={t.discounts.reason}
+                  maxLength={MAX_DISCOUNT_REASON}
+                  autoComplete="off"
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setError(undefined);
+                  }}
+                />
+              )}
+              {needsOwner && <p className="text-warning">{t.discounts.needsOwner}</p>}
+            </div>
+          )}
           <p className="flex justify-between gap-3 text-heading">
             <span>{words.total}</span>
             <output>{money(totals.totalPaise)}</output>
@@ -243,7 +317,7 @@ export function BillForm({
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={!ready || pending}>
-          {words.issue}
+          {needsOwner ? t.discounts.ask : words.issue}
         </Button>
         <Button variant="quiet" onClick={onDiscard}>
           {words.discard}

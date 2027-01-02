@@ -72,6 +72,8 @@ async function hub(page: Page) {
     bills: [] as object[],
     payments: [] as Record<string, unknown>[],
     held: 0,
+    limit: 100,
+    discounts: [] as Record<string, unknown>[],
     /** The next issue is refused, as when a price has changed. */
     conflict: false,
     writes: [] as { path: string; body: Record<string, unknown>; key: string }[],
@@ -88,6 +90,8 @@ async function hub(page: Page) {
         json: {
           today,
           services: state.services,
+          discountLimitPercent: state.limit,
+          discountLimits: [{ role: 'receptionist', maxPercent: 10 }],
           consultations: [
             {
               doctorId: '019b76da-a800-7000-8000-0000000000d1',
@@ -135,6 +139,21 @@ async function hub(page: Page) {
       });
     }
     if (path === 'billing/upi/status') return route.fulfill({ json: { status: 'unpaid' } });
+    if (path === 'billing/discounts/waiting') {
+      const count = (wanted: string) =>
+        state.discounts.filter((one) => one['state'] === wanted).length;
+      return route.fulfill({
+        json: {
+          waiting: count('waiting'),
+          approved: count('approved'),
+          refused: count('refused'),
+          billed: count('billed'),
+        },
+      });
+    }
+    if (path === 'billing/discounts') {
+      return route.fulfill({ json: { requests: state.discounts } });
+    }
     const body = request.postDataJSON() as Record<string, unknown>;
     state.writes.push({ path, body, key: request.headers()['idempotency-key'] ?? '' });
     if (path === 'billing/payment-check') {
@@ -584,4 +603,95 @@ test('the desk gives back money held, and cannot cancel a bill', async ({ page }
     reason: 'Not needed',
   });
   await look(page, info, 'refunded');
+});
+
+const askedFor = {
+  id: '019b76da-a800-7000-8000-0000000000a9',
+  patientId,
+  patientName: patient.fullName,
+  items: ['1 × Dressing'],
+  grossPaise: 15_000,
+  discountPaise: 5_000,
+  reason: 'Cannot pay it all today',
+  askedBy: 'Sunita Jadhav',
+  askedAt: new Date().toISOString(),
+  state: 'waiting',
+  decidedBy: null,
+  billNumber: null,
+};
+
+test('the desk gives a small discount itself and asks the owner for a larger one', async ({
+  page,
+}, info) => {
+  test.slow();
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  state.limit = 10;
+  await page.goto('/#/billing');
+  await page.getByRole('button', { name: 'New bill' }).click();
+  await page.getByLabel('Patient’s name or phone number').fill('Asha');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.getByRole('button', { name: /Asha Pawar/ }).click();
+
+  const form = page.getByRole('form', { name: 'New bill for Asha Pawar' });
+  await form.getByLabel('Add an item').selectOption({ label: 'Dressing · ₹150' });
+  await expect(form.getByText('you may give up to 10% (₹15)')).toBeVisible();
+  await form.getByLabel('Discount (₹)').fill('15');
+  // A discount is never given without saying why.
+  await expect(form.getByRole('button', { name: 'Issue bill' })).toBeDisabled();
+  await form.getByLabel('Reason for the discount').fill('Cannot pay it all today');
+  await expect(form.getByRole('status')).toHaveText('₹135');
+  await expect(form.getByRole('button', { name: 'Issue bill' })).toBeEnabled();
+
+  await form.getByLabel('Discount (₹)').fill('50');
+  await expect(form.getByText('more than your limit')).toBeVisible();
+  await look(page, info, 'discount-over-limit');
+  state.reachable = false;
+  await form.getByRole('button', { name: 'Ask the owner' }).click();
+  await expect(form.getByRole('alert')).toContainText('nothing was sent');
+  state.reachable = true;
+  await form.getByRole('button', { name: 'Ask the owner' }).click();
+  await expect(page.getByText('Sent to the owner.', { exact: false })).toBeVisible();
+  expect(state.writes.at(-1)).toMatchObject({
+    path: 'billing/discounts/ask',
+    body: { discount: { paise: 5_000, reason: 'Cannot pay it all today' } },
+  });
+
+  // The owner's answer arrives while the screen stays open.
+  state.discounts = [{ ...askedFor, state: 'approved', decidedBy: 'Dr. Meera Kulkarni' }];
+  const list = page.getByRole('region', { name: 'Discounts today' });
+  await expect(list.getByText('Approved, not yet billed')).toBeVisible({ timeout: 20_000 });
+  await expect(list.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+  await list.getByRole('button', { name: 'Issue the bill for Asha Pawar' }).click();
+  await expect.poll(() => state.writes.at(-1)?.path).toBe('billing/discounts/issue');
+  expect(state.writes.at(-1)?.body).toEqual({ requestId: askedFor.id });
+});
+
+test('the owner is told of a discount and approves it on a phone', async ({ page }, info) => {
+  const state = await hub(page);
+  state.discounts = [askedFor];
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/#/today');
+  await page.getByRole('link', { name: 'Discounts waiting for your approval: 1' }).click();
+  const list = page.getByRole('region', { name: 'Discounts today' });
+  await expect(list.getByText('₹50 off ₹150 · ₹100 to pay')).toBeVisible();
+  await look(page, info, 'discount-approval');
+  await list.getByRole('button', { name: 'Approve the discount for Asha Pawar' }).click();
+  await expect(list.getByRole('status')).toHaveText('Approved for Asha Pawar.');
+  expect(state.writes.at(-1)).toMatchObject({
+    path: 'billing/discounts/decide',
+    body: { requestId: askedFor.id, approve: true },
+  });
+
+  state.limit = 10;
+  await page.getByRole('tab', { name: 'Price list' }).click();
+  const limit = page.getByLabel('Reception: largest discount without approval (%)');
+  await expect(limit).toHaveValue('10');
+  await limit.fill('120');
+  await page.getByRole('button', { name: 'Save discount limit' }).click();
+  await expect(page.getByText('Enter a whole number from 0 to 100.')).toBeVisible();
+  await limit.fill('15');
+  await page.getByRole('button', { name: 'Save discount limit' }).click();
+  await expect.poll(() => state.writes.at(-1)?.path).toBe('billing/discount-limit');
+  expect(state.writes.at(-1)?.body).toEqual({ role: 'receptionist', maxPercent: 15 });
 });

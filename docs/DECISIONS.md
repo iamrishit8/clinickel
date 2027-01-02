@@ -661,3 +661,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Refunds** (`refunds`) come only out of that pot, never more than is held, and not UPI money nobody has seen. So a live bill cannot be refunded without first cancelling it. By owner or receptionist, with a reason. Clinickel records the refund; it sends no money.
 - **Wrong entry:** a `payment_checks` row with a reason (“struck off”) stops a payment counting, so no money is said to have moved. Owner or accountant only, since it removes money from the books. Not for UPI the gateway confirmed, nor where the money has since been used or given back.
 - **Dues** are every bill not cancelled with money still to pay, oldest first (the oldest 200 are shown; the total counts all).
+
+## D100 A discount over a role’s limit is a request the owner answers, and the approval is for that bill only (2027-01-02)
+
+- **Limits** are a percent of the bill before discount, set by the owner for each role that raises bills (today only reception). Unset means 0: every discount is approved. The owner, past the second factor, has no limit. Rejected: limits in rupees, which mean little across a ₹50 dressing and a ₹5,000 procedure.
+- **One discount on the whole bill**, in rupees, always with a reason. It is shared over the lines in proportion and reduces the value GST is worked out on, as a discount given on the invoice does. Rejected: a discount line of its own (no rate to tax it at), per-line discounts (more typing). **Ask the accountant** before go-live.
+- **Approval** is the owner signing in to Clinickel on their phone: on the clinic’s network with no internet, or in the cloud once the request has synced. A notice on every screen says one is waiting. No message is sent: rejected until there is a real message service (8.x), since a text would reach nobody from an offline hub.
+- **What is approved** is stored with the request (items, prices, discount, reason). The desk issues the bill from the request alone, once, the same day; a changed price means asking again. Rejected: a code the owner reads out (can be passed around); the bill issuing itself on approval (the patient may have left).
+- **Two servers:** requests and answers are only added. A refusal beats an approval given on the other side. If both issued on one approval while apart, both bills are kept; cancel one.
+- Cancelling, striking off and refunds stay as they are (D098, D099): no phone approval.

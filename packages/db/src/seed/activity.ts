@@ -6,7 +6,7 @@
 import {
   momentInIndia,
   billDocument,
-  billLine,
+  billLines,
   billNumber,
   billSeries,
   creditNoteSeries,
@@ -23,6 +23,9 @@ import { eq } from 'drizzle-orm';
 import {
   addAdvanceUse,
   addBill,
+  addDiscountDecision,
+  addDiscountRequest,
+  setDiscountLimitRow,
   lastCreditNoteSequence,
   addRefund,
   addPaymentCheck,
@@ -648,6 +651,7 @@ async function demoBill(
   who: Who,
   names: string[],
   issuedAt: Date,
+  discount?: { paise: number; reason: string },
 ) {
   const { clinicId, id } = context;
   const clinic = await findClinic(tx);
@@ -655,20 +659,16 @@ async function demoBill(
   if (!clinic || !branch) throw new Error('The demo clinic is not seeded');
   const gstin =
     (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
-  const lines = (await listServices(tx))
+  const charges = (await listServices(tx))
     .filter((item) => names.includes(item.name))
-    .map((item) =>
-      billLine(
-        {
-          description: item.name,
-          taxCode: item.taxCode,
-          quantity: 1,
-          unitPricePaise: item.pricePaise,
-          gstRate: item.gstRate,
-        },
-        gstin !== null,
-      ),
-    );
+    .map((item) => ({
+      description: item.name,
+      taxCode: item.taxCode,
+      quantity: 1,
+      unitPricePaise: item.pricePaise,
+      gstRate: item.gstRate,
+    }));
+  const lines = billLines(charges, gstin !== null, discount?.paise);
   // A clinic whose price list was changed by hand is left alone.
   if (lines.length === 0) return undefined;
   const date = dayFrom(issuedAt, 0);
@@ -697,6 +697,8 @@ async function demoBill(
       gstin,
       patientName: member(who)[0],
     },
+    discountPaise: discount?.paise ?? 0,
+    discountReason: discount?.reason ?? null,
     ...totals,
   });
   return { billId, branchId: branch.id, ...totals };
@@ -713,6 +715,58 @@ async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
     // Never later than now, and in the order numbered.
     const issuedAt = new Date(now.getTime() - (bills.length - n) * MINUTE);
     await demoBill(tx, context, who, names, issuedAt);
+  }
+}
+
+/**
+ * Discounts: reception's limit, a bill within it, and two requests for the owner, one still
+ * waiting and one refused.
+ */
+async function seedDiscounts(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const [branch] = await listBranches(tx);
+  if (!branch) throw new Error('The demo clinic is not seeded');
+  const staff = (role: 'owner' | 'receptionist') =>
+    id(`staff:${DEMO_STAFF.findIndex(([, each]) => each === role)}`);
+  const at = new Date(now.getTime() - MINUTE);
+  await setDiscountLimitRow(tx, { clinicId, role: 'receptionist', maxPercent: 10 });
+  const services = await listServices(tx);
+  const priceOf = (name: string) => services.find((one) => one.name === name);
+  const dressing = priceOf('Dressing');
+  if (dressing) {
+    await demoBill(tx, context, [1, 0], [dressing.name], at, {
+      paise: Math.floor(dressing.pricePaise / 10),
+      reason: 'Senior citizen',
+    });
+  }
+
+  const ask = async (who: Who, name: string, share: number, reason: string) => {
+    const item = priceOf(name);
+    if (!item) return undefined;
+    return addDiscountRequest(tx, {
+      clinicId,
+      patientId: patientOf(context, who),
+      branchId: branch.id,
+      membershipId: staff('receptionist'),
+      asked: [{ kind: 'service', serviceId: item.id, quantity: 1, pricePaise: item.pricePaise }],
+      items: [`1 × ${item.name}`],
+      grossPaise: item.pricePaise,
+      discountPaise: Math.floor(item.pricePaise * share),
+      reason,
+      date: dayFrom(now, 0),
+      askedAt: at,
+    });
+  };
+  await ask([2, 0], 'ECG', 0.5, 'Cannot pay the whole amount today');
+  const refused = await ask([3, 0], 'Nebulisation', 1, 'Relative of a staff member');
+  if (refused) {
+    await addDiscountDecision(tx, {
+      clinicId,
+      requestId: refused,
+      membershipId: staff('owner'),
+      approved: false,
+      decidedAt: now,
+    });
   }
 }
 
@@ -888,6 +942,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: `demo-bills:${dayFrom(now, 0)}`,
       run: (tx, context) => seedBills(tx, context, now),
+    },
+    {
+      name: `demo-discounts:${dayFrom(now, 0)}`,
+      run: (tx, context) => seedDiscounts(tx, context, now),
     },
     {
       name: 'demo-payments',
