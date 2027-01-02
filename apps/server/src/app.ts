@@ -3,6 +3,7 @@ import { AppError } from '@clinickel/core';
 import type {
   DrugCatalogue,
   PageReader,
+  SpokenReader,
   Transcriber,
   Sms,
   SmsSimulator,
@@ -79,6 +80,7 @@ export interface AppOptions {
   pageReader?: PageReader;
   /** The connected speech service. Without one, there is no dictation. */
   transcriber?: Transcriber;
+  spokenReader?: SpokenReader;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -107,6 +109,7 @@ export function createApp({
   drugs,
   pageReader,
   transcriber,
+  spokenReader,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -201,7 +204,10 @@ export function createApp({
       '/api/paper',
       paperRoutes(api.database, api.auth, readerFor(pageReader), referenceFor(drugs)),
     );
-    app.route('/api/dictation', dictationRoutes(api.database, api.auth, transcriber));
+    app.route(
+      '/api/dictation',
+      dictationRoutes(api.database, api.auth, referenceFor(drugs), transcriber, spokenReader),
+    );
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

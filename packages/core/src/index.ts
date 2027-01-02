@@ -93,3 +93,4 @@ export {
 } from '@clinickel/contracts';
 export * from './dictation/headings.ts';
 export * from './dictation/score.ts';
+export * from './dictation/medicines.ts';

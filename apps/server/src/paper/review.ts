@@ -2,14 +2,12 @@
  * What a doctor does with a photographed page: takes what they have checked into today's note and
  * prescription, or sets the page aside. Both stay drafts until signed, like anything typed.
  */
-import { setAsidePageInput, usePageInput, type UsedPage } from '@clinickel/contracts';
+import { setAsidePageInput, usePageInput } from '@clinickel/contracts';
 import {
-  addReadLines,
   addToNote,
   AppError,
   applyLearnt,
   CLINICAL_PERMISSIONS as may,
-  describeSalts,
   isAllowed,
   NOTE_SECTIONS,
   PRESCRIPTION_PERMISSIONS,
@@ -22,13 +20,13 @@ import {
   latestReadings,
   paperReviewsFor,
   saveNoteSection,
-  savePrescriptionRow,
   type TenantTx,
 } from '@clinickel/db';
 import { notesOf, noteOf } from '../encounters/notes.ts';
 import { holdPatients } from '../patients/commands.ts';
 import { defineCommand, staffOf } from '../pipeline/command.ts';
-import { asWritten, logged, writtenFor } from '../prescribing/prescriptions.ts';
+import { addToPrescription } from '../prescribing/append.ts';
+import { writtenFor } from '../prescribing/prescriptions.ts';
 import { learntBy } from './learning.ts';
 import { readingOf } from './reading.ts';
 
@@ -79,21 +77,7 @@ export const usePage = defineCommand({
       await saveNoteSection(tx, { ...ids, section, text: nextNote[section] });
     }
 
-    const written = prescribed.find(
-      (row) => row.patientId === patient.id && row.membershipId === author && row.date === date,
-    );
-    const prescription = asWritten(written);
-    const lines = addReadLines(prescription.items, review.medicines);
-    if (!lines) throw new AppError('validation_failed', 'The prescription would be too long.');
-    const nextPrescription = { ...prescription, items: lines.items };
-    if (lines.added.length > 0) {
-      await savePrescriptionRow(tx, {
-        ...ids,
-        items: lines.items,
-        advice: prescription.advice,
-        overrides: prescription.overrides?.length ? prescription.overrides : null,
-      });
-    }
+    const lines = await addToPrescription(tx, ids, prescribed, review.medicines);
 
     await insertPaperReview(tx, {
       clinicId: actor.clinicId,
@@ -106,12 +90,8 @@ export const usePage = defineCommand({
 
     const sections = (from: typeof note) =>
       Object.fromEntries([['date', date], ...changed.map((section) => [section, from[section]])]);
-    const result: UsedPage = {
-      added: lines.added.length,
-      alreadyThere: lines.alreadyThere.map((line) => line.brand ?? describeSalts(line.salts)),
-    };
     return {
-      result: { ...result },
+      result: { ...lines.result },
       audit: [
         { entityType: 'paper_page', entityId: patient.id, after: { pageId: page.id, date } },
         ...(changed.length > 0
@@ -124,16 +104,7 @@ export const usePage = defineCommand({
               },
             ]
           : []),
-        ...(lines.added.length > 0
-          ? [
-              {
-                entityType: 'prescription',
-                entityId: patient.id,
-                before: logged(date, prescription),
-                after: logged(date, nextPrescription),
-              },
-            ]
-          : []),
+        ...lines.audit,
       ],
     };
   },

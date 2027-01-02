@@ -180,7 +180,11 @@ Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/a
 
 ## Dictation
 
-A doctor records on the visit note. The device cuts the recording into clips of 25 seconds, keeps each in IndexedDB (`device/clips.ts`) and sends it to `POST /api/dictation/transcribe`. The server authorises, records in the audit log that it is leaving, then calls the `Transcriber` adapter outside any transaction and answers the words; it keeps neither. The device drops the sound once it has the words. `splitDictation` (`core/dictation`) sorts them by spoken headings; the doctor edits, places each part and adds it to the note draft, which saves as any typing does. With the hub or the service out of reach, the clip waits and is tried again. Medicines are only words in the note (6.6b).
+A doctor records on the visit note. The device cuts the recording into clips of 25 seconds, keeps each in IndexedDB (`device/clips.ts`) and sends it to `POST /api/dictation/transcribe`. The server authorises, records in the audit log that it is leaving, then calls the `Transcriber` adapter outside any transaction and answers the words; it keeps neither. The device drops the sound once it has the words. `splitDictation` (`core/dictation`) sorts them by spoken headings; the doctor edits, places each part and adds it to the note draft, which saves as any typing does. With the hub or the service out of reach, the clip waits and is tried again.
+
+**Medicines said** (D091): on "Find the medicines", `POST /api/dictation/medicines` records the asking, sends the checked words to the `SpokenReader` adapter outside any transaction, and `tidySpoken` (`core/dictation`) turns the answer into a medicines-only `PaperDraft` with the words each part came from. It is matched as a page's is, answered and not kept. `patients/SpokenMedicines.tsx` reuses the paper review's medicine fields and rules; `/add-medicines` checks the ticks (`reviewProblem`) and appends to today's unsigned prescription (`prescribing/append.ts`, shared with paper).
+
+- **Offline:** with the hub or the reading service out of reach it says "Not checked"; the words stay, medicines can be typed, and nothing is queued. A review is held only on screen and is lost on reload or on leaving the patient; if the words were already added to the note they are safe there. Adding is refused while today's prescription has changes still on the device.
 
 ## Medicine catalogue
 

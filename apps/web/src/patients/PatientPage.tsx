@@ -118,6 +118,7 @@ function Profile({
   const phone = patient.phone.replace(/^\+91/, '');
   const [recordChanges, setRecordChanges] = useState(0);
   const [paperUses, setPaperUses] = useState(0);
+  const [spokenAdds, setSpokenAdds] = useState(0);
   const [signings, setSignings] = useState(0);
   return (
     <div className="flex flex-col gap-6">
@@ -170,6 +171,7 @@ function Profile({
           key={`note ${patient.id} ${String(paperUses)}`}
           patient={patient}
           records={merged.length}
+          onPrescribed={() => setSpokenAdds((count) => count + 1)}
         />
       )}
 
@@ -188,7 +190,7 @@ function Profile({
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (
         <PrescriptionWriter
-          key={`prescription ${patient.id} ${String(paperUses)}`}
+          key={`prescription ${patient.id} ${String(paperUses)} ${String(spokenAdds)}`}
           patient={patient}
           records={merged.length}
           revision={recordChanges + merged.length}

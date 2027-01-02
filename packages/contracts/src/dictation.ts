@@ -1,5 +1,12 @@
 /** Dictation: short recordings a doctor makes, written out for them to check. */
 import { z } from 'zod';
+import {
+  pageReview,
+  paperDraft,
+  type DraftMedicine,
+  type MedicineMatching,
+  type PaperDraft,
+} from './paper.ts';
 
 /** Each recording is cut before this, within what speech services take at once. */
 export const CLIP_SECONDS = 25;
@@ -30,4 +37,35 @@ export interface Transcript {
 /** What this server can do with a recording: the demonstration invents what it answers. */
 export interface DictationState {
   state: 'ready' | 'demonstration' | 'not_set_up';
+  /** The same for picking medicines out of the words. */
+  medicines: 'ready' | 'demonstration' | 'not_set_up';
 }
+
+/** Several minutes of speech. */
+export const MAX_SPOKEN_TEXT = 6000;
+
+export const findSpokenInput = z.strictObject({
+  patientId: z.uuid(),
+  /** The words as the doctor has checked them. */
+  text: z.string().trim().min(1).max(MAX_SPOKEN_TEXT),
+});
+
+/** The words of the dictation that each part of a medicine came from. */
+export type MedicineQuotes = Partial<Record<keyof DraftMedicine, string>>;
+
+export interface SpokenMedicines {
+  /** Medicines only. A draft: nothing of it is on a prescription. */
+  draft: PaperDraft;
+  /** One for each medicine of the draft, in its order, as `matches` is. */
+  heard: MedicineQuotes[];
+  matches: MedicineMatching[];
+  databaseSearched: boolean;
+  demonstration: boolean;
+}
+
+/** What the doctor made of it. The draft says what had to be ticked. */
+export const addSpokenInput = z.strictObject({
+  patientId: z.uuid(),
+  draft: paperDraft,
+  review: pageReview,
+});

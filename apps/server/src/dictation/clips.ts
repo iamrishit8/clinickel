@@ -2,30 +2,32 @@
  * Writing out a doctor's recording. That it is leaving is recorded first, then the speech service
  * is called outside any transaction. Neither the sound nor the words are kept on the server.
  */
-import { TranscriberError, type Transcriber } from '@clinickel/adapters';
+import { TranscriberError, type SpokenReader, type Transcriber } from '@clinickel/adapters';
 import { transcribeClipInput, type DictationState, type Transcript } from '@clinickel/contracts';
 import { AppError, CLINICAL_PERMISSIONS as may } from '@clinickel/core';
 import { DEMO_CLINIC_ID, findPatient, type Database } from '@clinickel/db';
 import { z } from 'zod';
 import { defineCommand, defineQuery, execute, type Request } from '../pipeline/command.ts';
 import { parseInput } from '../validate.ts';
+import { offeredReader } from './medicines.ts';
 
 // Invented words never reach a clinic treating people, whatever the server was given.
 const offeredTo = (transcriber: Transcriber | undefined, clinicId: string) =>
   transcriber?.demonstration && clinicId !== DEMO_CLINIC_ID ? undefined : transcriber;
 
-export const dictationState = (transcriber: Transcriber | undefined) =>
+const stateOf = (offered: { demonstration: boolean } | undefined): DictationState['state'] =>
+  !offered ? 'not_set_up' : offered.demonstration ? 'demonstration' : 'ready';
+
+export const dictationState = (transcriber: Transcriber | undefined, reader?: SpokenReader) =>
   defineQuery({
     permission: may.dictate,
     input: z.strictObject({}),
     run({ actor }) {
-      const offered = offeredTo(transcriber, actor.clinicId);
-      const state: DictationState['state'] = !offered
-        ? 'not_set_up'
-        : offered.demonstration
-          ? 'demonstration'
-          : 'ready';
-      return Promise.resolve({ result: { state }, viewed: [] });
+      const result: DictationState = {
+        state: stateOf(offeredTo(transcriber, actor.clinicId)),
+        medicines: stateOf(offeredReader(reader, actor.clinicId)),
+      };
+      return Promise.resolve({ result: { ...result }, viewed: [] });
     },
   });
 

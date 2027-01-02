@@ -23,10 +23,20 @@ function Candidate({ candidate: { medicine, times } }: { candidate: MatchCandida
   );
 }
 
-export function CatalogueMatch({ matching }: { matching: MedicineMatching }) {
+export function CatalogueMatch({
+  matching,
+  spoken = false,
+}: {
+  matching: MedicineMatching;
+  /** From a dictation: some doubts are said in other words. */
+  spoken?: boolean;
+}) {
   const { t } = useI18n();
   const words = t.clinical.paper.match;
   const { suggested, others, doubts, lookAlikes } = matching;
+  const said = spoken
+    ? { ...words.doubts, ...t.clinical.dictation.medicines.doubts }
+    : words.doubts;
   return (
     <div role="group" aria-label={words.title} className="mt-1">
       <p>
@@ -35,7 +45,7 @@ export function CatalogueMatch({ matching }: { matching: MedicineMatching }) {
       </p>
       {doubts.map((doubt) => (
         <p key={doubt} className="text-warning">
-          {words.doubts[doubt]}
+          {said[doubt]}
         </p>
       ))}
       {lookAlikes.length > 0 && (

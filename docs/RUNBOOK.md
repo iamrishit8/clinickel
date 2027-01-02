@@ -20,7 +20,7 @@
 | `CLINICKEL_DATABASE_PORT`      | Port of that database                                        | `54329` |
 | `CLINICKEL_SEED_DEMO`          | `true` adds the demo clinic. Refused in cloud                | `false` |
 | `CLINICKEL_SEED_DEMO_ACTIVITY` | Demo clinic's invented visits, today's queue and bookings    | `true`  |
-| `CLINICKEL_CLAUDE_API_KEY`     | Secret. Reads photos of paper; unset, only the demo clinic's | none    |
+| `CLINICKEL_CLAUDE_API_KEY`     | Secret. Reads paper and dictated medicines; else demo only   | none    |
 | `CLINICKEL_SARVAM_API_KEY`     | Secret. Writes out dictation; unset, only the demo clinic's  | none    |
 
 | Hub variable                | Meaning                                               | Default |

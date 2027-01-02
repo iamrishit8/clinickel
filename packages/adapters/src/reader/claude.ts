@@ -2,13 +2,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import {
-  MEDICINE_PARTS,
-  ReaderError,
-  type MedicinePart,
-  type PageReader,
-  type RawReading,
-} from './reader.ts';
+import { MEDICINE_PARTS, ReaderError, type MedicinePart, type PageReader } from './reader.ts';
 
 export const CLAUDE_READER_MODEL = 'claude-opus-5-6';
 
@@ -69,7 +63,7 @@ export interface ClaudeClient {
   };
 }
 
-const retryable = (error: unknown) =>
+export const retryable = (error: unknown) =>
   error instanceof Anthropic.APIConnectionError ||
   (error instanceof Anthropic.APIError &&
     (error.status === undefined || error.status === 429 || error.status >= 500));
@@ -111,12 +105,16 @@ export function createClaudeReader(client: ClaudeClient): PageReader {
       } catch (error) {
         throw new ReaderError(retryable(error) ? 'unreachable' : 'rejected');
       }
-      return answerOf(answer);
+      return parsedAnswer(answer, reading);
     },
   };
 }
 
-function answerOf({ stop_reason, content }: Anthropic.Beta.BetaMessage): RawReading {
+/** The answer as the schema has it, or why there is none. */
+export function parsedAnswer<Answer>(
+  { stop_reason, content }: Anthropic.Beta.BetaMessage,
+  schema: z.ZodType<Answer>,
+): Answer {
   if (stop_reason === 'refusal') throw new ReaderError('refused');
   if (stop_reason !== 'end_turn') throw new ReaderError('unusable');
   // What a model that declined had begun to write comes before the fallback block.
@@ -126,7 +124,7 @@ function answerOf({ stop_reason, content }: Anthropic.Beta.BetaMessage): RawRead
     .map((block) => (block.type === 'text' ? block.text : ''))
     .join('');
   try {
-    return reading.parse(JSON.parse(text));
+    return schema.parse(JSON.parse(text));
   } catch {
     throw new ReaderError('unusable');
   }

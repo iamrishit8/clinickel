@@ -3,7 +3,7 @@
  * hub out of reach waits on the device. Run from the patients test, as the doctor, after the note.
  * The microphone and the recorder are stand-ins; no sound is recorded.
  */
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect } from './fixtures.ts';
 import { look } from './look.ts';
 
@@ -24,6 +24,30 @@ function standInMicrophone() {
     value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
     configurable: true,
   });
+}
+
+/** The medicines said, onto the prescription only after each part is ticked. */
+async function medicines(page: Page, info: TestInfo, section: Locator) {
+  const said = section.getByRole('group', { name: 'Medicines said' });
+  const find = said.getByRole('button', { name: 'Find the medicines' });
+  await page.route('**/api/dictation/medicines', (route) => route.abort());
+  await find.click();
+  await expect(said.getByRole('alert')).toContainText('Not checked');
+  await page.unroute('**/api/dictation/medicines');
+  await find.click();
+
+  const lines = said.getByRole('list', { name: 'Medicines said' });
+  await expect(lines).toContainText('From the words: “रात को एक”');
+  const add = said.getByRole('button', { name: 'Add to prescription' });
+  await add.click();
+  await expect(lines).toContainText('Check it, then tick.');
+  await look(page, info, 'dictation-medicines');
+  // One is left out.
+  await said.getByRole('button', { name: /^Leave out .*2$/ }).click();
+  for (const box of await said.getByRole('checkbox').all()) await box.check();
+  await add.click();
+  await expect(said).toBeHidden();
+  await expect(page.getByRole('region', { name: /prescription/i })).toContainText('Febrinil');
 }
 
 export async function dictation(page: Page, info: TestInfo) {
@@ -60,6 +84,7 @@ export async function dictation(page: Page, info: TestInfo) {
   await look(page, info, 'dictation-heard');
   await section.getByRole('button', { name: 'Add to note' }).click();
   await expect(plan).toHaveValue(/गर्म पानी पिएं/);
+  await medicines(page, info, section);
   await expect(section.getByRole('textbox', { name: 'Part 1' })).toBeHidden();
   await expect(note.getByRole('status')).toHaveText('Saved');
   await page.reload();

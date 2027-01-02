@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   claudeReaderWithKey,
+  claudeSpokenReaderWithKey,
+  createDemoSpokenReader,
   createDemoTranscriber,
   sarvamTranscriber,
   createDemoDrugCatalogue,
@@ -87,6 +89,12 @@ async function start(): Promise<void> {
     : config.seedDemo
       ? createDemoTranscriber()
       : undefined;
+  // The same key and rule as for photos of paper.
+  const spokenReader = config.claudeApiKey
+    ? claudeSpokenReaderWithKey(config.claudeApiKey)
+    : config.seedDemo
+      ? createDemoSpokenReader()
+      : undefined;
   const webDir = config.webDir ?? WEB_DIR;
   const webBuilt = existsSync(join(webDir, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
@@ -101,6 +109,7 @@ async function start(): Promise<void> {
     api: { database, auth: createAuth({ database, sms, logger }) },
     ...(reader && { pageReader: reader }),
     ...(transcriber && { transcriber }),
+    ...(spokenReader && { spokenReader }),
     // Invented medicines go with invented people. No real medicine database is connected yet.
     ...(config.seedDemo && { drugs: createDemoDrugCatalogue() }),
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.

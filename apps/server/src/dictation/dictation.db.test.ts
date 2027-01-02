@@ -1,4 +1,12 @@
-import { createDemoTranscriber, TranscriberError, type Transcriber } from '@clinickel/adapters';
+import {
+  createDemoSpokenReader,
+  createDemoTranscriber,
+  DEMO_DICTATION,
+  ReaderError,
+  TranscriberError,
+  type SpokenReader,
+  type Transcriber,
+} from '@clinickel/adapters';
 import { dateOfBirthFromAge, newId, todayInIndia, type Actor } from '@clinickel/core';
 import { DEMO_CLINIC_ID, seedDemoClinic } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
@@ -7,6 +15,7 @@ import { readAudit } from '../audit/queries.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { dictationState, transcribeClip } from './clips.ts';
+import { addSpokenMedicines, findSpokenMedicines } from './medicines.ts';
 
 let test: TestDatabase;
 let patientId: string;
@@ -34,6 +43,79 @@ beforeAll(async () => {
   patientId = (await execute(test.database, registerPatient, { actor: doctor, input })).patientId;
 }, 120_000);
 afterAll(() => test.database.close());
+
+const none = () => Promise.resolve(null);
+const find = (reader: SpokenReader | undefined, actor = doctor) =>
+  findSpokenMedicines(test.database, reader, none, {
+    actor,
+    input: { patientId, text: DEMO_DICTATION },
+  });
+
+describe('medicines said in a dictation', () => {
+  it('picks them out and matches them, keeping no words', async () => {
+    const found = await find(createDemoSpokenReader());
+    expect(found.demonstration).toBe(true);
+    expect(found.draft.medicines.map((one) => one.name.text)).toEqual(['Febrinil', 'Cetzen']);
+    expect(found.heard[1]?.frequency).toBe('रात को एक');
+    expect(found.matches).toHaveLength(2);
+    const log = await query(test.database, readAudit, {
+      actor: { ...doctor, roles: ['owner'] },
+      input: { entityId: patientId },
+    });
+    expect(JSON.stringify(log)).not.toContain('Febrinil');
+    await expect(find(undefined)).rejects.toMatchObject({ code: 'conflict' });
+    const desk: Actor = { ...doctor, roles: ['receptionist'] };
+    await expect(find(createDemoSpokenReader(), desk)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const other: Actor = { ...doctor, clinicId: newId() };
+    await expect(find(createDemoSpokenReader(), other)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    const away: SpokenReader = {
+      model: 'away',
+      demonstration: false,
+      read: () => Promise.reject(new ReaderError('unreachable')),
+    };
+    await expect(find(away)).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('adds to the prescription only once every part is ticked', async () => {
+    const { draft } = await find(createDemoSpokenReader());
+    const line = {
+      id: newId(),
+      brand: 'Febrinil 650',
+      salts: [],
+      form: null,
+      dose: '1 tablet',
+      frequency: 'TDS',
+      food: null,
+      duration: { count: 3, unit: 'days' },
+      instructions: '',
+    };
+    const note = { complaints: [], examination: [], diagnosis: [], plan: [] };
+    const ticks = ['medicine', 'dose', 'frequency', 'duration', 'instructions'].map(
+      (part) => `medicines.0.${part}`,
+    );
+    const add = (confirmed: string[], actor = doctor) =>
+      execute(test.database, addSpokenMedicines, {
+        actor,
+        input: {
+          patientId,
+          draft,
+          review: { note, followUp: null, medicines: [line, null], confirmed },
+        },
+      });
+    await expect(add(ticks.slice(1))).rejects.toMatchObject({ code: 'validation_failed' });
+    const desk: Actor = { ...doctor, roles: ['receptionist'] };
+    await expect(add(ticks, desk)).rejects.toMatchObject({ code: 'forbidden' });
+    const other: Actor = { ...doctor, clinicId: newId() };
+    await expect(add(ticks, other)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await add(ticks)).toMatchObject({ added: 1, alreadyThere: [] });
+    // Sent again, nothing is written twice.
+    expect(await add(ticks)).toMatchObject({ added: 0, alreadyThere: ['Febrinil 650'] });
+  });
+});
 
 describe('dictation', () => {
   it('writes a recording out and records that it was sent, without its words', async () => {

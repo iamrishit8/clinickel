@@ -5,7 +5,7 @@
 
 const DEVANAGARI_ZERO = '०'.charCodeAt(0);
 
-function words(text: string): string[] {
+export function spokenWords(text: string): string[] {
   return (
     text
       .normalize('NFD')
@@ -55,15 +55,15 @@ const numbers = (list: string[]) => list.filter((word) => /\d/.test(word));
 
 /** `terms` are the words that matter most, such as medicine names and doses. */
 export function scoreClip(said: string, heard: string, terms: readonly string[]): ClipScore {
-  const reference = words(said);
-  const answer = words(heard);
+  const reference = spokenWords(said);
+  const answer = spokenWords(heard);
   const joined = ` ${answer.join(' ')} `;
   const left = numbers(reference);
   return {
     words: reference.length,
     wordErrors: distance(reference, answer),
     terms: terms.length,
-    missedTerms: terms.filter((term) => !joined.includes(` ${words(term).join(' ')} `)),
+    missedTerms: terms.filter((term) => !joined.includes(` ${spokenWords(term).join(' ')} `)),
     inventedNumbers: numbers(answer).filter((number) => {
       const at = left.indexOf(number);
       if (at >= 0) left.splice(at, 1);

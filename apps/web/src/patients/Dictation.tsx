@@ -15,6 +15,7 @@ import { useI18n } from '@clinickel/i18n/react';
 import { Button, SelectField, TextArea } from '@clinickel/ui';
 import { liveQuery } from 'dexie';
 import { useCallback, useEffect, useState } from 'react';
+import { SpokenMedicines } from './SpokenMedicines.tsx';
 import { clipsOf, discardClips, keepClip, writeOut } from '../device/clips.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { device, type Clip } from '../device/store.ts';
@@ -23,20 +24,35 @@ import { useRecorder } from './useRecorder.ts';
 
 const TRY_EVERY_MS = 15_000;
 
+/** The parts as one text again, as they stand after correcting. */
+const wordsOf = (parts: DictatedPart[]) =>
+  parts
+    .map((part) => part.text.trim())
+    .filter(Boolean)
+    .join('\n');
+
 function Heard({
   text,
   note,
+  findable,
+  onEdit,
   onAdd,
 }: {
   text: string;
   note: NoteText;
+  /** Medicines can be picked out of the words. */
+  findable: boolean;
+  onEdit: (words: string) => void;
   onAdd: (next: NoteText) => void;
 }) {
   const words = useI18n().t.clinical;
   const [parts, setParts] = useState<DictatedPart[]>(() => splitDictation(text));
   const [tooLong, setTooLong] = useState(false);
-  const change = (index: number, part: DictatedPart) =>
-    setParts(parts.map((one, at) => (at === index ? part : one)));
+  function change(index: number, part: DictatedPart) {
+    const next = parts.map((one, at) => (at === index ? part : one));
+    setParts(next);
+    onEdit(wordsOf(next));
+  }
   const filled = parts.filter((part) => part.text.trim() !== '');
 
   function add() {
@@ -53,7 +69,9 @@ function Heard({
   return (
     <div className="flex flex-col gap-2">
       <p className="font-medium">{words.dictation.check}</p>
-      <p className="text-muted">{words.dictation.wordsOnly}</p>
+      <p className="text-muted">
+        {findable ? words.dictation.alsoNote : words.dictation.wordsOnly}
+      </p>
       {parts.map((part, index) => (
         <div key={index} className="flex flex-col gap-1">
           <TextArea
@@ -96,10 +114,13 @@ export function Dictation({
   patientId,
   note,
   onAdd,
+  onPrescribed,
 }: {
   patientId: string;
   note: NoteText;
   onAdd: (next: NoteText) => void;
+  /** Medicines said here have been added to today's prescription. */
+  onPrescribed: () => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.clinical.dictation;
@@ -109,6 +130,9 @@ export function Dictation({
   const [clips, setClips] = useState<Clip[]>([]);
   const [waiting, setWaiting] = useState(false);
   const [cannotKeep, setCannotKeep] = useState(false);
+  // The words as corrected, and those that went into the note while medicines may be wanted.
+  const [edited, setEdited] = useState<{ of: string; words: string }>();
+  const [inNote, setInNote] = useState<string>();
 
   useEffect(() => {
     const watched = liveQuery(() => clipsOf(device, owner, patientId)).subscribe({
@@ -158,6 +182,9 @@ export function Dictation({
     answer?.state === 'demonstration' || clips.some((clip) => clip.demonstration);
   const first = clips[0];
   const recordedOn = first && todayInIndia(new Date(first.madeAt));
+  const findable = answer?.medicines !== 'not_set_up';
+  const current = settled && text ? (edited?.of === text ? edited.words : text) : undefined;
+  const spoken = inNote ?? current;
   const discard = () => {
     setWaiting(false);
     void discardClips(device, clips).catch(() => setCannotKeep(true));
@@ -167,7 +194,13 @@ export function Dictation({
     <section aria-label={words.title} className="flex flex-col items-start gap-2">
       {answer?.state !== 'not_set_up' && (
         <>
-          <Button onClick={recorder.recording ? recorder.stop : recorder.start}>
+          <Button
+            onClick={() => {
+              if (recorder.recording) return recorder.stop();
+              setInNote(undefined);
+              recorder.start();
+            }}
+          >
             {recorder.recording ? words.stop : words.start}
           </Button>
           <p className="text-muted">{words.privacy}</p>
@@ -204,7 +237,10 @@ export function Dictation({
             key={text}
             text={text}
             note={note}
+            findable={findable}
+            onEdit={(words) => setEdited({ of: text, words })}
             onAdd={(next) => {
+              if (findable) setInNote(current);
               onAdd(next);
               discard();
             }}
@@ -212,8 +248,26 @@ export function Dictation({
         </div>
       )}
       {settled && !text && !refused && <p>{words.nothing}</p>}
+      {findable && spoken && (
+        <SpokenMedicines
+          patientId={patientId}
+          text={spoken}
+          onAdded={() => {
+            setInNote(undefined);
+            onPrescribed();
+          }}
+          onClose={inNote === undefined ? undefined : () => setInNote(undefined)}
+        />
+      )}
       {!recorder.recording && clips.length > 0 && (
-        <Button onClick={discard}>{words.discard}</Button>
+        <Button
+          onClick={() => {
+            setInNote(undefined);
+            discard();
+          }}
+        >
+          {words.discard}
+        </Button>
       )}
     </section>
   );

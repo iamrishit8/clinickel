@@ -591,3 +591,13 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Clips of 25 seconds:** Sarvam takes at most 30 at once. A word at a cut may be lost; the doctor reads everything. Rejected: streaming, which has nothing to offer a weak connection.
 - **Nothing kept on the server:** the words are a draft on the device until the doctor adds them. So a sending is not idempotent: a lost answer is sent, and billed, again.
 - **Into the note only:** headings said aloud sort the words; where none was heard the doctor chooses. Medicines are not turned into prescription lines: that needs structured reading, matching and confirmation (6.6b).
+
+## D091 Medicines are picked out of a dictation on request, and stand only on words that are there (2027-01-02)
+
+- **Reader:** `claude-opus-5-6`, medium effort (the doctor is waiting), structured output, behind the `SpokenReader` adapter, with the same key as for paper. Rejected: rules of our own (Hindi and English word order and number words), and a smaller model before anything is measured (6.7).
+- **When:** only when the doctor presses "Find the medicines", on the words as they have corrected them.
+- **Nothing unsaid:** each part comes with the words it was taken from. Core blanks a part whose words are not in the transcript, a name that is not in it as spelt, and figures that differ from the figures said. Figures said as words cannot be compared, so they are marked doubtful.
+- **Frequency:** turned into `TDS` or `0-0-1`, unlike paper, because speech has no notation; shown as worked out, beside the words.
+- **Confirmation:** as for paper (D088): medicine, dose, frequency, duration and heard instructions are ticked. The server keeps no draft, so the request carries it; the rule for the four main parts does not depend on what the draft says.
+- **Not kept:** no table and no learning from these corrections; the audit log has the asking and the prescription before and after. Rejected: a ledger like `paper_reviews`, until the scorecard or learning needs it.
+- **Offline:** not queued. A list arriving later, away from the patient, is worse than typing two medicines.

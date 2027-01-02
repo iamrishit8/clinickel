@@ -55,6 +55,8 @@ Not a service: WHO numbers bundled in the code, so they need no internet, accoun
 
 - **Simulator** (`demo.ts`): answers every photo with one invented reading, matching the page seeded for the demo clinic. Used only with demo data on and no key, and only for the demo clinic.
 - **Real** (`claude.ts`, `claude-opus-5-6`): used whenever `CLINICKEL_CLAUDE_API_KEY` is set. **Never yet called with a real key**; its tests use a stand-in client.
+  `SpokenReader.read(transcript)` (D091) picks the medicines out of a dictation with the same key. The request carries only the words (which may name the patient). Its simulator (`spoken-demo.ts`) knows only the two medicines of the speech simulator's recording and gives those named in the words. **The real one has never been called.**
+
 - **To go live:** create a Claude Console account, agree the data terms (30-day retention for this model) and take advice on patient consent; set the key in the server's environment (`hub.env` on a hub, again after restoring one) and restart; then read real, consented pages and check them (6.7).
 
 ## Speech (dictation)

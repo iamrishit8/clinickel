@@ -66,10 +66,12 @@ function Clash({ draft, onChosen }: { draft: NoteDraft; onChosen: (text: NoteTex
 export function VisitNote({
   patient,
   records,
+  onPrescribed,
 }: {
   patient: PatientSummary;
   /** How many other records were merged into this one. */
   records: number;
+  onPrescribed: () => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.clinical;
@@ -107,6 +109,7 @@ export function VisitNote({
           <Dictation
             key={patient.id}
             patientId={patient.id}
+            onPrescribed={onPrescribed}
             note={open.value}
             onAdd={(next) => {
               note.change(next);

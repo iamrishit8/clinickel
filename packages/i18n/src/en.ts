@@ -584,6 +584,50 @@ export const en = {
       tooLong: 'That would make a section too long. Shorten it first.',
       discard: 'Throw away',
       unreadable: 'This browser cannot keep recordings, so dictation is off.',
+      alsoNote:
+        'Medicines said here go into the note as words. To put them on the prescription, find them below.',
+      medicines: {
+        title: 'Medicines said',
+        find: 'Find the medicines',
+        again: 'Find them again',
+        close: 'Nothing to add',
+        privacy:
+          'The words, not the patient’s record, are sent to a reading service. Nothing reaches the prescription until you check it.',
+        demonstration: 'No reading service is connected: this is a demonstration answer.',
+        changed: 'The words have changed since these were found.',
+        none: 'No medicine was found in the words.',
+        draftWarning: 'A draft. Check every part against what you meant, then tick it.',
+        missed: 'A medicine was said that is not listed here. Add it to the prescription yourself.',
+        said: (text: string) => `Said: ${text}`,
+        heard: (text: string) => `From the words: “${text}”`,
+        notSaid: 'Not said',
+        confidence: {
+          high: 'Clearly said',
+          medium: 'Worked out from the words',
+          low: 'Doubtful',
+          unreadable: 'Left blank: not clear in the words',
+        },
+        doubts: {
+          name_unread: 'The name was not clear',
+          unsure_reading: 'The name, strength or form is not certain',
+        },
+        checked: 'Checked',
+        checkedNamed: (field: string) => `Checked: ${field}`,
+        unticked: 'Check it, then tick.',
+        add: 'Add to prescription',
+        added: 'Added. Check the prescription and sign it when ready.',
+        unsent:
+          'Changes to today’s prescription are still waiting on this device. Add these once they have been sent.',
+        notFound: {
+          unreachable:
+            'Not checked: the reading service cannot be reached. The words are not lost; try again or type the medicines.',
+          failed: 'The medicines could not be picked out. Type them on the prescription.',
+        },
+        notAdded: {
+          unreachable: 'Not added: the clinic server cannot be reached. Your checks are kept.',
+          failed: 'Not added. The prescription may be full. Check what you entered and try again.',
+        },
+      },
     },
     noteClash: 'This note was changed somewhere else. What you typed has not been saved.',
     noteSavedVersion: 'Saved now',

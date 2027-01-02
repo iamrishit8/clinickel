@@ -356,13 +356,15 @@ export function Review({
   );
 }
 
-function Medicine({
+export function Medicine({
   number,
   read,
   matching,
   item,
   onItem,
   row,
+  writtenAs,
+  spoken = false,
 }: {
   number: number;
   read: DraftMedicine;
@@ -371,6 +373,9 @@ function Medicine({
   /** `changed` names the part whose tick no longer stands. */
   onItem: (item: MedicineItem, changed?: 'medicine' | (typeof LINE_PARTS)[number]) => void;
   row: (part: 'medicine' | (typeof LINE_PARTS)[number], children: ReactNode) => ReactNode;
+  /** What to call the name, strength and form as they were taken in; by default, as read. */
+  writtenAs?: (text: string) => string;
+  spoken?: boolean;
 }) {
   const { t } = useI18n();
   const words = t.clinical.paper;
@@ -410,7 +415,7 @@ function Medicine({
       {row(
         'medicine',
         <>
-          {written && <p className="ck-user-text">{check.written(written)}</p>}
+          {written && <p className="ck-user-text">{(writtenAs ?? check.written)(written)}</p>}
           <SelectField
             label={name}
             placeholder={check.choose}
@@ -425,7 +430,7 @@ function Medicine({
           {chosen && chosen.salts.length > 0 && (
             <p className="ck-user-text text-muted">{describeSalts(chosen.salts)}</p>
           )}
-          {matching && <CatalogueMatch matching={matching} />}
+          {matching && <CatalogueMatch matching={matching} spoken={spoken} />}
           <Button
             variant="quiet"
             className="self-start"
