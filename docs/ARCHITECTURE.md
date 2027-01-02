@@ -194,7 +194,7 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 
 **Signing and printing** (D078): rules in `core/prescribing/signing.ts`, server `prescribing/sign.ts` (`POST /api/prescriptions/sign`), screen `Signing.tsx`, `SignedPrescriptions.tsx`, `PrintSheet.tsx`.
 
-- `signed_prescriptions` is append-only, one row a version, synced both ways. The version that stands is the highest for its doctor and date, then the latest signed (`currentVersions`).
+- `signed_prescriptions` is append-only, one row a version, synced both ways. The version that stands is the highest for its record, doctor and date, then the latest signed (`currentVersions`); records merged later each keep theirs (D082). A signing refused because the hub holds something else brings the screen up to date (`useDraft.reload`).
 - The request names the content signed, which must equal what the hub has saved, and the safety findings the doctor was shown (`findingsOf`). The check runs again; a new finding or an unexplained severe warning refuses.
 - Each row holds the letterhead, branches, doctor, registration number, patient and safety report as they stood. Only the logo is taken from today's letterhead.
 - `/read` returns the signed versions. "Repeat last" takes a signed one where there is one.

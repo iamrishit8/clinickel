@@ -70,7 +70,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 5.8 Vitals entry and trend graphs, child growth charts
 - [x] 5.9 Medical certificates, fitness certificates, referral letters, with a QR code to verify them
 - [x] 5.10 Stylus writing on tablets, kept as ink beside the structured record
-- [ ] 5.R Phase 5 review and exit test
+- [x] 5.R Phase 5 review and exit test
 
 ## Phase 6: Paper and voice to digital (standout 1)
 
@@ -206,6 +206,8 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 None.
 
 ## Handoff notes
+
+- **5.R:** Phase 5 is reviewed. **Exit test passes, as far as software can measure it.** A repeat patient's prescription (two medicines) is opened, repeated and signed in three taps, in 1.1 to 3.5 s in browser runs against the 30 s limit (`e2e/repeat-patient.ts`, desktop and iPhone WebKit); no doctor has been timed, and a severe warning adds typing a reason. The safety rules have tests, unknown medicines included (`safety.test.ts`, `safety.db.test.ts`); coverage was not measured by a tool. Fixed: merged records hid one of two same-day signed prescriptions from the safety check (D082); after signing was refused for a change elsewhere the screen stayed stale and was refused again; earlier notes, handwriting and prescriptions were not reloaded after a merge; the summary did not mention handwriting. `pnpm check` (899) and the full browser run on macOS (368, 16 skipped) pass; one medicine search timed out once in a partial run under load and passed in both full runs after; CI has not run them. The review read the safety, signing, notes, certificate, vitals and sync code closely; forms, dialogs, medicine search, growth tables and translations not line by line. Still open: the demo drug data is not for live use, no real printer, tablet or stylus has been tried, and Hindi words (one new) need native review. 6.x: reach drafts through `useDraft`.
 
 - **5.10:** Handwriting is under the visit note for doctors (D081; ARCHITECTURE "Handwriting"). Migrations 0051, 0052: hub and cloud must both update. 5.R: the summary's "last visit" does not show or mention handwriting (it is only under "Earlier handwriting"); the sheet is taller than a landscape tablet and fingers cannot scroll on it while writing. Phase 6 can read `ink_entries`. Not covered: a real tablet or stylus (pressure, palm and eraser end are untested; browser tests draw with a mouse), a real phone or hub. Hindi words need native review.
 - **5.9:** Certificates and referral letters with a checking code are on the patient's page, under the prescription (D080; ARCHITECTURE "Certificates and letters"). Migrations 0049, 0050: hub and cloud must both update. The public check is at `visit.html#/c/…`; a real clinic's codes work only once a cloud is hosted (INTEGRATIONS). New sections on the patient's page shift what sits under the top bar or a notice in browser tests (`e2e/consent.ts` now scrolls up first). Not covered: a real printer, phone camera, hub or cloud. Hindi words need native review; the wording of the three documents needs a doctor's check.

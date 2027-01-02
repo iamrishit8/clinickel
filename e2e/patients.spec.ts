@@ -16,6 +16,7 @@ import { vitals } from './vitals.ts';
 import { prescriptionWriter } from './prescriptions.ts';
 import { quickPrescribing } from './quick-prescribing.ts';
 import { safetyCheck } from './safety.ts';
+import { repeatPatient } from './repeat-patient.ts';
 import { signing } from './signing.ts';
 import { patientSummary } from './summary.ts';
 import { throughAnOutage } from './offline.ts';
@@ -202,6 +203,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await safetyCheck(page, info);
   await signing(page, info);
   await certificates(page, info);
+  await repeatPatient(page, info);
   await medicineCatalogue(page, info);
   await page.goto('/#/patients');
   const { away, awayPhone } = project;
