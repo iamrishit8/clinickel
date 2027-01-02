@@ -119,6 +119,21 @@ export async function supervise({
       await pause(timings.tickMs, server.exited);
       if (signal.aborted) break;
 
+      // A check that began before an update may report what is now in use.
+      if (found && isNewer(found, state.current) && !state.bad.includes(found)) {
+        if (state.staged) await rm(at.release(state.staged), { recursive: true, force: true });
+        state = { ...state, staged: found };
+        await writeState(at, state);
+        log('update ready', { version: found });
+      }
+      found = undefined;
+      // A check replaces the folder of the release it fetches, so an update never runs beside one.
+      if (state.staged && !checking && quietHour(now(), hour)) {
+        await server.stop();
+        state = await applyStaged(context, state);
+        server = undefined;
+      }
+      // Last, so that it is given the state as it now is.
       if (url && publicKey && !checking && Date.now() >= nextCheck) {
         checking = true;
         nextCheck = Date.now() + timings.checkMs;
@@ -132,19 +147,6 @@ export async function supervise({
             log('update check failed', { error: error instanceof Error ? error.name : 'unknown' }),
           )
           .finally(() => (checking = false));
-      }
-      // A check that began before an update may report what is now in use.
-      if (found && isNewer(found, state.current) && !state.bad.includes(found)) {
-        if (state.staged) await rm(at.release(state.staged), { recursive: true, force: true });
-        state = { ...state, staged: found };
-        await writeState(at, state);
-        log('update ready', { version: found });
-      }
-      found = undefined;
-      if (state.staged && quietHour(now(), hour)) {
-        await server.stop();
-        state = await applyStaged(context, state);
-        server = undefined;
       }
     }
   } finally {
