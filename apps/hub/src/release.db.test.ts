@@ -17,8 +17,11 @@ import { newSigningKey } from './manifest.ts';
 import { run } from './run.ts';
 import { runtimeOf } from './server-process.ts';
 import { supervise, SUPERVISOR_TIMINGS } from './supervisor.ts';
+import { TRIAL_TIMINGS } from './update.ts';
 
-const SLOW = 8 * 60_000;
+const SLOW = 15 * 60_000;
+/** Longer than the hub's own limit for a new version, so a busy machine is not taken for a fault. */
+const PATIENCE = TRIAL_TIMINGS.readyMs + 60_000;
 
 const made: string[] = [];
 afterAll(async () => {
@@ -26,7 +29,7 @@ afterAll(async () => {
 });
 
 async function until(found: () => Promise<boolean> | boolean, what: string): Promise<void> {
-  const deadline = Date.now() + 3 * 60_000;
+  const deadline = Date.now() + PATIENCE;
   while (!(await found())) {
     if (Date.now() > deadline) throw new Error(`Gave up waiting for ${what}`);
     await new Promise((done) => setTimeout(done, 250));
@@ -105,6 +108,8 @@ describe('an installed hub', () => {
         await publish(await built('1.1.0'));
         await until(async () => {
           const state = await readState(at);
+          // Say so at once: waiting cannot help a version the hub has given up on.
+          if (state.bad.includes('1.1.0')) throw new Error('The hub rejected the good update');
           return state.current === '1.1.0' && !state.trial;
         }, 'the update');
         await until(() => healthy(port), 'the new version');
