@@ -2,9 +2,10 @@
  * What was read from a page, to compare with the paper. Every item says how sure the reader was;
  * what it could not read is shown as blank.
  */
-import type { DraftField, DraftMedicine, PaperDraft } from '@clinickel/contracts';
+import type { DraftField, DraftMedicine, MedicineMatching, PaperDraft } from '@clinickel/contracts';
 import { NOTE_SECTIONS } from '@clinickel/contracts';
 import { useI18n } from '@clinickel/i18n/react';
+import { CatalogueMatch } from './CatalogueMatch.tsx';
 
 const PARTS = [
   'name',
@@ -47,9 +48,13 @@ function Group({ title, fields }: { title: string; fields: DraftField[] }) {
 export function ReadingDraft({
   draft,
   demonstration,
+  matches,
+  databaseSearched,
 }: {
   draft: PaperDraft;
   demonstration: boolean;
+  matches: MedicineMatching[];
+  databaseSearched: boolean;
 }) {
   const { t } = useI18n();
   const words = t.clinical.paper;
@@ -78,6 +83,7 @@ export function ReadingDraft({
       {medicines.length > 0 && (
         <div>
           <h4 className="font-medium">{words.medicines}</h4>
+          {!databaseSearched && <p className="text-warning">{words.match.ownListOnly}</p>}
           <ol aria-label={words.medicines} className="flex flex-col gap-2">
             {medicines.map((medicine, index) => (
               <li key={index} className="border-l-2 border-border pl-2">
@@ -87,6 +93,7 @@ export function ReadingDraft({
                     return field && <Read key={part} field={field} label={words.medicine[part]} />;
                   })}
                 </ul>
+                {matches[index] && <CatalogueMatch matching={matches[index]} />}
               </li>
             ))}
           </ol>

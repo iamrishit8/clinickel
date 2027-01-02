@@ -78,5 +78,10 @@ export async function paper(page: Page, info: TestInfo) {
   await expect(draft.getByRole('list', { name: 'Medicines' })).toContainText(
     'MedicineCould not be read',
   );
+  // Each medicine is looked up in the catalogue, and what is not certain is said.
+  const matches = draft.getByRole('group', { name: 'In the catalogue' });
+  await expect(matches.nth(0)).toContainText('Febrinil (Paracetamol 650 mg)');
+  await expect(matches.nth(1)).toContainText('Looks or sounds like: Levzen');
+  await expect(matches.nth(2)).toContainText('No medicine chosen');
   await look(page, info, 'paper-reading');
 }

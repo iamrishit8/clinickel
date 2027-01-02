@@ -36,7 +36,12 @@ const ASK_AGAIN_MS = 10 * 60_000;
 /** A page not read within this time is given up; the doctor can ask again. */
 const GIVE_UP_MS = 3 * 24 * 60 * 60_000;
 
-export function readingOf(request: ReadingRequest | undefined): PageReading {
+/** As it is kept: without what the draft's medicines may be. */
+type Kept =
+  | Exclude<PageReading, { status: 'read' }>
+  | { status: 'read'; demonstration: boolean; draft: PaperDraft };
+
+export function readingOf(request: ReadingRequest | undefined): Kept {
   if (!request) return { status: 'none' };
   const read = request.outcomes.findLast((one) => one.draft);
   if (read?.draft) {

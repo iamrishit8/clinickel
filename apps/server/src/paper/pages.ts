@@ -1,5 +1,12 @@
 /** Photos of paper: kept, listed and shown. Doctors only, with the visit note's permissions. */
-import { keepPageInput, patientInput, readPageInput, type PaperPages } from '@clinickel/contracts';
+import {
+  keepPageInput,
+  patientInput,
+  readPageInput,
+  type PageReading,
+  type PaperPage,
+  type PaperPages,
+} from '@clinickel/contracts';
 import { AppError, CLINICAL_PERMISSIONS as may, newId, todayInIndia } from '@clinickel/core';
 import {
   currentPatients,
@@ -12,6 +19,8 @@ import {
 } from '@clinickel/db';
 import { holdPatients, inUse } from '../patients/commands.ts';
 import { defineCommand, defineQuery, staffOf } from '../pipeline/command.ts';
+import type { ReferenceFor } from '../prescribing/reference.ts';
+import { matcherFor, type Matcher } from './matching.ts';
 import { readerState, type ReaderFor } from './reader.ts';
 import { readingOf } from './reading.ts';
 
@@ -51,7 +60,7 @@ export const keepPage = defineCommand({
   },
 });
 
-export const listPages = (readers: ReaderFor) =>
+export const listPages = (readers: ReaderFor, referenceFor: ReferenceFor) =>
   defineQuery({
     permission: may.readNotes,
     input: patientInput,
@@ -68,12 +77,20 @@ export const listPages = (readers: ReaderFor) =>
         tx,
         rows.map((row) => row.id),
       );
+      let matcher: Matcher | undefined;
+      const pages: PaperPage[] = [];
+      for (const { membershipId, ...page } of rows) {
+        let reading: PageReading;
+        const kept = readingOf(readings.get(page.id));
+        if (kept.status === 'read') {
+          matcher ??= await matcherFor(tx, actor, referenceFor, patient);
+          const { databaseSearched } = matcher;
+          reading = { ...kept, matches: matcher.match(kept.draft), databaseSearched };
+        } else reading = kept;
+        pages.push({ ...page, doctor: staff.get(membershipId) ?? null, reading });
+      }
       const result: PaperPages = {
-        pages: rows.map(({ membershipId, ...page }) => ({
-          ...page,
-          doctor: staff.get(membershipId) ?? null,
-          reading: readingOf(readings.get(page.id)),
-        })),
+        pages,
         reader: readerState(readers(actor.clinicId)),
       };
       return { result, viewed: [{ entityType: 'paper_page', entityId: patient.id }] };

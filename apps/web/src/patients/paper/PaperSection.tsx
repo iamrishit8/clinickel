@@ -57,7 +57,14 @@ function Reading({
   }
 
   if (reading.status === 'read') {
-    return <ReadingDraft draft={reading.draft} demonstration={reading.demonstration} />;
+    return (
+      <ReadingDraft
+        draft={reading.draft}
+        demonstration={reading.demonstration}
+        matches={reading.matches}
+        databaseSearched={reading.databaseSearched}
+      />
+    );
   }
   return (
     <>

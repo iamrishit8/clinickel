@@ -39,10 +39,11 @@ const line = (
   instructions: '',
 });
 
-const DIABETES = line('Demo Metformin', 'Metformin', '500 mg', '1-0-1', 30);
-const PRESSURE = line('Demo Amlodipine', 'Amlodipine', '5 mg', '1-0-0', 30);
-const FEVER = line('Demo Paracetamol', 'Paracetamol', '650 mg', '1-0-1', 3);
-const COLD = line('Demo Cetirizine', 'Cetirizine', '10 mg', '0-0-1', 5);
+// Brands of the demonstration catalogue, so that a page read in the demo clinic shows the habit hint.
+const DIABETES = line('Glycomet-D', 'Metformin', '500 mg', '1-0-1', 30);
+const PRESSURE = line('Amlocor', 'Amlodipine', '5 mg', '1-0-0', 30);
+const FEVER = line('Febrinil', 'Paracetamol', '650 mg', '1-0-1', 3);
+const COLD = line('Cetzen', 'Cetirizine', '10 mg', '0-0-1', 5);
 
 export const DEMO_MEDICINES = { DIABETES, PRESSURE, FEVER, COLD };
 

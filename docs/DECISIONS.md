@@ -556,3 +556,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Kept:** `paper_reading_requests` and `paper_readings`, append-only and synced, so that 6.5 and 6.7 can compare a draft with what the doctor made of it.
 - **Without a key:** the demo clinic gets the simulator, which says it invented its answer; any other clinic is told reading is not set up.
 - **Cost:** one call per page with thinking, likely a few US cents at most; not measured. The key is the clinic server's own, so each hub holds it.
+
+## D087 A medicine read from paper is suggested only where the paper bears it out (2027-01-02)
+
+- **Suggested:** only a catalogue entry whose name is the one written, and whose strength and form do not contradict what is written. A name that is merely close, an unlisted or unreadable strength, or another form gives a list to choose from and no suggestion. Rejected: taking the best score of the misspelling search, which always has an answer.
+- **Habit:** the asking doctor's adult prescriptions settle only what the paper left open (a strength or form not written), flagged, and never for a child or a patient of unknown age. Rejected: using habit to repair a doubtful name.
+- **Look-alikes:** flagged by rule (a few letters apart, roughly alike in sound, or one name beginning or ending the other), even when the name was read exactly. There is no curated list of confused pairs; a licensed database (16.4) should add one.
+- **Totals:** `625` is taken as 500 + 125 of a combination, and said to be a total.
+- **When:** worked out each time a page is shown and not stored, so that it follows today's catalogue. Rejected: storing it with the reading, which goes stale. 6.4 must keep what the doctor chose.
+- **Offline:** matching is done by the hub; with the hub out of reach no draft is shown.

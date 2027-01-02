@@ -425,6 +425,32 @@ export const en = {
       vitals: 'Measurements',
       medicines: 'Medicines',
       followUp: 'Follow-up',
+      match: {
+        title: 'In the catalogue',
+        none: 'No medicine chosen',
+        others: 'It could be',
+        lookAlikes: 'Looks or sounds like',
+        ownListOnly: 'No medicine database is connected: only the clinic’s own list was searched.',
+        prescribed: (times: number) =>
+          times === 1
+            ? 'you have prescribed it once'
+            : `you have prescribed it ${String(times)} times`,
+        doubts: {
+          name_unread: 'The name was not read',
+          not_found: 'No medicine of this name was found',
+          name_differs: 'The name written is not quite this one',
+          look_alike: 'Other names are easily taken for this one',
+          generic_written: 'Written by its salt: a brand has to be chosen',
+          strength_unread: 'The strength could not be read',
+          strength_not_written: 'The strength is not written',
+          strength_differs: 'The strength written is not one listed',
+          strength_total: 'The strength written is the total of its parts',
+          form_unread: 'The form was not understood',
+          form_differs: 'The form written is not one listed',
+          several: 'More than one medicine fits',
+          unsure_reading: 'The writing was not read with certainty',
+        },
+      },
       medicine: {
         name: 'Medicine',
         strength: 'Strength',

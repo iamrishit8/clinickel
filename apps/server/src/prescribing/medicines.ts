@@ -37,7 +37,7 @@ const medicineOf = ({ id, brand, salts, form }: MedicineRow): Medicine => ({
   source: 'clinic',
 });
 
-const own = async (tx: TenantTx) => (await ownMedicines(tx)).map(medicineOf);
+export const own = async (tx: TenantTx) => (await ownMedicines(tx)).map(medicineOf);
 
 /** As the activity log shows it. */
 const recorded = ({ brand, salts, form }: Pick<Medicine, 'brand' | 'salts' | 'form'>) => ({

@@ -1,12 +1,20 @@
 /** The connected medicine database, indexed once and offered only where it may be. */
 import type { DrugCatalogue, DrugSafetyData } from '@clinickel/adapters';
 import type { Medicine, ReferenceCatalogue } from '@clinickel/contracts';
-import { createMedicineIndex, medicineKey, type Actor, type MedicineIndex } from '@clinickel/core';
+import {
+  createMedicineIndex,
+  createNameIndex,
+  medicineKey,
+  type Actor,
+  type MedicineIndex,
+  type NameIndex,
+} from '@clinickel/core';
 import { DEMO_CLINIC_ID } from '@clinickel/db';
 
 export interface Reference {
   catalogue: ReferenceCatalogue;
   index: MedicineIndex;
+  names: NameIndex;
   keys: ReadonlySet<string>;
   /** Each brand with everything ever in it, for reading a name typed as free text. */
   brands: { brand: string; salts: string[] }[];
@@ -32,6 +40,7 @@ async function load(source: DrugCatalogue): Promise<Reference> {
     safety: await source.safety(),
     catalogue: { name: source.name, demonstration: source.demonstration },
     index: createMedicineIndex(medicines),
+    names: createNameIndex(medicines),
     keys: new Set(medicines.map(medicineKey)),
   };
 }

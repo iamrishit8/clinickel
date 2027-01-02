@@ -14,13 +14,13 @@ const wordsOf = (text: string): string[] =>
 const isFigure = (word: string) => /^\d/.test(word);
 
 /** Letters that may be wrong in a word of this length. Short words must be right. */
-const allowedErrors = (length: number) => (length < 4 ? 0 : length < 6 ? 1 : 2);
+export const allowedErrors = (length: number) => (length < 4 ? 0 : length < 6 ? 1 : 2);
 
 /**
  * Edits from `typed` to `word` and to its nearest beginning: a letter added, dropped or changed,
  * or two swapped, counts one each.
  */
-function distances(typed: string, word: string) {
+export function distances(typed: string, word: string) {
   // Every place read below has been written; the fallback only satisfies the compiler.
   const read = (row: number[], j: number) => row[j] ?? Infinity;
   let before: number[] = [];

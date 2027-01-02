@@ -22,6 +22,7 @@ import {
   markTemplateRemoved,
   recentlyWrittenBy,
   templatesOf,
+  type TenantTx,
 } from '@clinickel/db';
 import { z } from 'zod';
 import { defineCommand, defineQuery, staffOf } from '../pipeline/command.ts';
@@ -35,24 +36,25 @@ const logged = (name: string, { items, advice }: Prescription) => ({
   advice,
 });
 
+/** What the doctor has lately written, as the usual medicines are worked out from it. */
+export const pastPrescriptions = async (tx: TenantTx, staffId: string) =>
+  (await recentlyWrittenBy(tx, staffId, LEARNT_FROM)).map(({ date, items, dateOfBirth }) => ({
+    items,
+    adult: dateOfBirth !== null && ageOn(dateOfBirth, date) >= USUAL_DOSE_AGE,
+  }));
+
 export const readHabits = defineQuery({
   permission: may.readPrescriptions,
   input: z.strictObject({}),
   async run({ tx, actor }) {
     const { staffId } = staffOf(actor);
-    const past = await recentlyWrittenBy(tx, staffId, LEARNT_FROM);
     const result: PrescribingHabits = {
       templates: (await templatesOf(tx, staffId)).map(({ id, name, items, advice }) => ({
         id,
         name,
         prescription: { items, advice },
       })),
-      medicines: usualMedicines(
-        past.map(({ date, items, dateOfBirth }) => ({
-          items,
-          adult: dateOfBirth !== null && ageOn(dateOfBirth, date) >= USUAL_DOSE_AGE,
-        })),
-      ),
+      medicines: usualMedicines(await pastPrescriptions(tx, staffId)),
     };
     // No patient's record is shown, and none can be told from it.
     return { result, viewed: [] };

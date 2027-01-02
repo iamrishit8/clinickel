@@ -1,5 +1,6 @@
 /** Photos of paper, straightened on the device and kept with what the device's checks said. */
 import { z } from 'zod';
+import type { Medicine } from './medicines.ts';
 
 /** How the corners of the page were set: found by the device, moved by a person, or neither. */
 export const EDGE_RESULTS = ['found', 'moved', 'not_found'] as const;
@@ -101,10 +102,53 @@ export type PaperDraft = z.infer<typeof paperDraft>;
 export const READING_FAILURES = ['refused', 'unusable', 'rejected', 'gave_up'] as const;
 export type ReadingFailure = (typeof READING_FAILURES)[number];
 
+/** Why a medicine read from a page must be looked at before it is taken as that medicine. */
+export const MATCH_DOUBTS = [
+  'name_unread',
+  'not_found',
+  'name_differs',
+  'look_alike',
+  'generic_written',
+  'strength_unread',
+  'strength_not_written',
+  'strength_differs',
+  'strength_total',
+  'form_unread',
+  'form_differs',
+  'several',
+  'unsure_reading',
+] as const;
+export type MatchDoubt = (typeof MATCH_DOUBTS)[number];
+
+export interface MatchCandidate {
+  medicine: Medicine;
+  /** Of the asking doctor's recent prescriptions for adults, how many had it. */
+  times: number;
+}
+
+/** What in the catalogue a medicine read from a page may be. A suggestion, never a decision. */
+export interface MedicineMatching {
+  /** Only where name, strength and form as written allow it. */
+  suggested: MatchCandidate | null;
+  others: MatchCandidate[];
+  /** With none, what was written names the suggestion and nothing else. */
+  doubts: MatchDoubt[];
+  /** Other names in the catalogue that could be taken for the one written. */
+  lookAlikes: string[];
+}
+
 export type PageReading =
   | { status: 'none' | 'waiting' }
   | { status: 'failed'; why: ReadingFailure }
-  | { status: 'read'; demonstration: boolean; draft: PaperDraft };
+  | {
+      status: 'read';
+      demonstration: boolean;
+      draft: PaperDraft;
+      /** One for each medicine of the draft, in its order. */
+      matches: MedicineMatching[];
+      /** False: no medicine database is connected, and only the clinic's own list was searched. */
+      databaseSearched: boolean;
+    };
 
 /** What this server can do with a page: the demonstration reader invents what it answers. */
 export type ReaderState = 'ready' | 'demonstration' | 'not_set_up';

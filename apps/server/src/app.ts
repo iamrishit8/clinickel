@@ -33,6 +33,7 @@ import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
 import { readerFor } from './paper/reader.ts';
 import { paperRoutes } from './paper/routes.ts';
+import { referenceFor } from './prescribing/reference.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
@@ -178,7 +179,10 @@ export function createApp({
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
-    app.route('/api/paper', paperRoutes(api.database, api.auth, readerFor(pageReader)));
+    app.route(
+      '/api/paper',
+      paperRoutes(api.database, api.auth, readerFor(pageReader), referenceFor(drugs)),
+    );
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

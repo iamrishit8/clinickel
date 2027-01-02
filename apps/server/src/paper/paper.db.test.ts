@@ -13,6 +13,7 @@ import { readAudit } from '../audit/queries.ts';
 import { mergePatients, registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { keepPage, listPages, readPage } from './pages.ts';
+import { referenceFor } from '../prescribing/reference.ts';
 
 let test: TestDatabase;
 
@@ -61,7 +62,7 @@ const list = async (patientId: string, actor = doctor) =>
   (
     await query(
       test.database,
-      listPages(() => undefined),
+      listPages(() => undefined, referenceFor(undefined)),
       { actor, input: { patientId } },
     )
   ).pages;

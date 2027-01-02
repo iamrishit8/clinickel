@@ -1,4 +1,9 @@
-import { createDemoPageReader, ReaderError, type PageReader } from '@clinickel/adapters';
+import {
+  createDemoDrugCatalogue,
+  createDemoPageReader,
+  ReaderError,
+  type PageReader,
+} from '@clinickel/adapters';
 import {
   dateOfBirthFromAge,
   newId,
@@ -14,6 +19,8 @@ import { createLogger } from '../logger.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { workOutbox } from '../pipeline/outbox.ts';
+import { savePrescription } from '../prescribing/prescriptions.ts';
+import { referenceFor } from '../prescribing/reference.ts';
 import { keepPage, listPages } from './pages.ts';
 import { readerFor } from './reader.ts';
 import { askReading, paperEvents, readPageJob } from './reading.ts';
@@ -66,7 +73,10 @@ async function page() {
 }
 
 const list = (patientId: string) =>
-  query(test.database, listPages(readers), { actor: doctor, input: { patientId } });
+  query(test.database, listPages(readers, referenceFor(createDemoDrugCatalogue())), {
+    actor: doctor,
+    input: { patientId },
+  });
 const readingOf = async (patientId: string) => (await list(patientId)).pages[0]?.reading;
 const ask = (id: string, actor = doctor) =>
   execute(test.database, askReading(readers), { actor, input: { id } });
@@ -120,6 +130,58 @@ describe('reading a photographed page', () => {
     expect(sent).toHaveLength(1);
   }, 90_000);
 
+  it("says what each medicine may be, with the asking doctor's own habit as a hint", async () => {
+    answer = demo.read;
+    const { patientId, id } = await page();
+    await execute(test.database, savePrescription, {
+      actor: doctor,
+      input: {
+        patientId,
+        date: todayInIndia(new Date()),
+        seen: { items: [], advice: '' },
+        prescription: {
+          items: [
+            {
+              id: newId(),
+              brand: 'Febrinil',
+              salts: [{ name: 'Paracetamol', strength: '650 mg' }],
+              form: 'tablet',
+              dose: '1 tablet',
+              frequency: '1-0-1',
+              food: 'after_food',
+              duration: { count: 3, unit: 'days' },
+              instructions: '',
+            },
+          ],
+          advice: '',
+        },
+      },
+      idempotencyKey: newId(),
+    });
+    await ask(id);
+    await waitFor(patientId, 'read');
+    const reading = await readingOf(patientId);
+    if (reading?.status !== 'read') throw new Error('not read');
+    expect(reading.databaseSearched).toBe(true);
+    const [febrinil, cetzen, unread] = reading.matches;
+    expect(febrinil).toMatchObject({
+      suggested: { times: 1, medicine: { brand: 'Febrinil' } },
+      doubts: [],
+    });
+    expect(cetzen?.doubts).toEqual(expect.arrayContaining(['look_alike', 'unsure_reading']));
+    expect(unread).toMatchObject({ suggested: null, others: [], doubts: ['name_unread'] });
+
+    // Another doctor's habits say nothing.
+    const other = await query(test.database, listPages(readers, referenceFor(undefined)), {
+      actor: as('doctor'),
+      input: { patientId },
+    });
+    const shown = other.pages[0]?.reading;
+    if (shown?.status !== 'read') throw new Error('not read');
+    expect(shown.databaseSearched).toBe(false);
+    expect(shown.matches[0]).toMatchObject({ suggested: null, doubts: ['not_found'] });
+  }, 90_000);
+
   it('says why a page was not read, and lets it be asked again', async () => {
     answer = () => Promise.reject(new ReaderError('refused'));
     const { patientId, id } = await page();
@@ -149,7 +211,7 @@ describe('reading a photographed page', () => {
     await expect(
       execute(test.database, askReading(none), { actor: doctor, input: { id } }),
     ).rejects.toMatchObject({ code: 'conflict' });
-    const shown = await query(test.database, listPages(none), {
+    const shown = await query(test.database, listPages(none, referenceFor(undefined)), {
       actor: doctor,
       input: { patientId },
     });
