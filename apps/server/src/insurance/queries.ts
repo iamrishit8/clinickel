@@ -221,7 +221,8 @@ export const readClaimPack = defineQuery({
           lines: bill.lines,
           totalPaise: bill.totalPaise,
           discountPaise: bill.discountPaise,
-          paidPaise: standing.paidPaise + standing.advanceUsedPaise,
+          // Advance used on the bill is already counted in this.
+          paidPaise: standing.paidPaise,
         })),
       doctor: doctor
         ? { name: doctor.fullName, registrationNumber: doctor.registrationNumber }

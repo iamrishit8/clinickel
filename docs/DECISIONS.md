@@ -719,3 +719,9 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Money:** payments that count, UPI not yet seen marked "not yet verified", and the balance due, as the screen has them when printed. A cancelled bill says so; its credit note prints separately for the whole bill. Money given back is not tied to a bill, so it is not printed.
 - **Language:** English, like other documents.
 - **Not done:** numbered receipts for payments, "original/duplicate" marking (prints are not counted), the patient's address (a tax invoice of ₹50,000 or more to an unregistered buyer needs it) and a print log. An accountant must check the wording.
+
+## D106 Phase 7 review: money that moved stays in the books, and branch limits cover every correction (2027-01-02)
+
+- **Struck-off expense with a payment standing** (one server paid what the other struck off): the Tally file keeps the payment, as the cash drawer does. The vendor then shows as owing it back. Rejected: dropping it, which left Tally's cash higher than the drawer.
+- **Branch:** striking off a payment and saying whether UPI money arrived now need the payment's branch, like cancelling a bill and striking off an expense.
+- **Exit test:** Tally's format is checked by our own reading of its import envelope, as there is no Tally here. Importing the files into a trial company stays a go-live step (INTEGRATIONS).

@@ -452,6 +452,7 @@ export const checkPayment = defineCommand({
     await holdPatients(tx);
     const payment = await paymentById(tx, paymentId);
     if (!payment) throw new AppError('not_found', 'That payment was not found.');
+    await branchOfStaff(tx, staffOf(actor).staffId, payment.branchId);
     if (!payment.toVerify || (await checksOn(tx, [paymentId])).length > 0) {
       throw new AppError('conflict', 'That payment has already been checked.');
     }
@@ -580,6 +581,7 @@ export const strikePayment = defineCommand({
     await holdPatients(tx);
     const row = await paymentById(tx, paymentId);
     if (!row) throw new AppError('not_found', 'That payment was not found.');
+    await branchOfStaff(tx, staffOf(actor).staffId, row.branchId);
     const [payment] = await withState(tx, [row]);
     if (!payment || !mayBeStruckOff(payment)) {
       throw new AppError('conflict', 'That payment cannot be struck off.');

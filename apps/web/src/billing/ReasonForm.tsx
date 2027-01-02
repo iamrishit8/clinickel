@@ -6,8 +6,8 @@ import { MAX_MONEY_REASON } from '@clinickel/contracts';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, TextField } from '@clinickel/ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { writeFailure } from '../auth/writeFailure.ts';
 
 export function ReasonForm<Result>({
   title,
@@ -49,15 +49,12 @@ export function ReasonForm<Result>({
       });
       onDone(result);
     } catch (thrown) {
-      const code = thrown instanceof ApiError ? thrown.code : 'internal';
       setError(
-        code === 'unreachable'
-          ? words.notSaved
-          : code === 'conflict' || code === 'validation_failed'
-            ? (thrown as ApiError).message
-            : code === 'forbidden' || code === 'unauthenticated'
-              ? words.notAllowed
-              : words.actionFailed,
+        writeFailure(thrown, {
+          unreachable: words.notSaved,
+          refused: words.notAllowed,
+          failed: words.actionFailed,
+        }),
       );
     } finally {
       setPending(false);

@@ -312,6 +312,15 @@ export const recordExpense = defineCommand({
   },
 });
 
+/** Which of these payments have been struck off. */
+async function struckAmong(tx: TenantTx, paid: readonly { id: string }[]) {
+  const strikes = await strikesOf(
+    tx,
+    paid.map((one) => one.id),
+  );
+  return new Set(strikes.map((one) => one.paymentId));
+}
+
 export const payExpense = defineCommand({
   permission: may.payVendors,
   input: payExpenseInput,
@@ -323,14 +332,7 @@ export const payExpense = defineCommand({
     const expense = await expenseById(tx, expenseId);
     if (!expense) throw new AppError('not_found', 'That expense was not found.');
     const paid = await paymentsOfExpense(tx, expenseId);
-    const struck = new Set(
-      (
-        await strikesOf(
-          tx,
-          paid.map((one) => one.id),
-        )
-      ).map((one) => one.paymentId),
-    );
+    const struck = await struckAmong(tx, paid);
     const { duePaise } = expenseStanding(
       expense.amountPaise,
       paid.map((one) => ({ amountPaise: one.amountPaise, struck: struck.has(one.id) })),
@@ -367,14 +369,7 @@ export const strikeExpense = defineCommand({
     }
     await branchOfStaff(tx, staffId, expense.branchId);
     const paid = await paymentsOfExpense(tx, expense.id);
-    const struck = new Set(
-      (
-        await strikesOf(
-          tx,
-          paid.map((one) => one.id),
-        )
-      ).map((one) => one.paymentId),
-    );
+    const struck = await struckAmong(tx, paid);
     const already = payment
       ? struck.has(payment.id)
       : (await strikeOfExpense(tx, expense.id)) !== undefined;

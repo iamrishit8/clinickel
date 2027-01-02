@@ -5,8 +5,8 @@
 import { useI18n } from '@clinickel/i18n/react';
 import { Button } from '@clinickel/ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { writeFailure } from '../auth/writeFailure.ts';
 
 export function SaveForm({
   title,
@@ -43,15 +43,12 @@ export function SaveForm({
       await send(path, body);
       onSaved();
     } catch (thrown) {
-      const code = thrown instanceof ApiError ? thrown.code : 'internal';
       setError(
-        code === 'unreachable'
-          ? words.notSaved
-          : code === 'conflict' || code === 'validation_failed'
-            ? (thrown as ApiError).message
-            : code === 'forbidden' || code === 'unauthenticated'
-              ? t.payments.notAllowed
-              : words.failed,
+        writeFailure(thrown, {
+          unreachable: words.notSaved,
+          refused: t.payments.notAllowed,
+          failed: words.failed,
+        }),
       );
     } finally {
       setPending(false);

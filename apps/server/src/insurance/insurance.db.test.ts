@@ -11,7 +11,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type * as z from 'zod';
-import { cancelBill, issueBill, saveService } from '../billing/commands.ts';
+import { cancelBill, issueBill, takePayment, saveService } from '../billing/commands.ts';
 import { issueCertificate } from '../certificates/commands.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query, type Command, type Json } from '../pipeline/command.ts';
@@ -210,6 +210,22 @@ describe('insurance claims', () => {
     const claim = (await read(accountant)).claims.find((one) => one.id === claimId);
     expect(claim?.release).toMatchObject({ diagnosis: null, certificates: 1 });
     await expect(pack(claimId, accountant)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('counts advance used on a bill once in what was paid', async () => {
+    const billId = await bill();
+    const take = (more: object) =>
+      run(takePayment(undefined), desk, {
+        patientId,
+        branchId,
+        parts: [],
+        fromAdvancePaise: 0,
+        ...more,
+      });
+    await take({ parts: [{ method: 'cash', amountPaise: 5_000 }] });
+    await take({ billId, fromAdvancePaise: 5_000 });
+    const claimId = await prepare([billId]);
+    expect((await pack(claimId)).bills).toMatchObject([{ totalPaise: 20_000, paidPaise: 5_000 }]);
   });
 
   it('will not print a cancelled bill', async () => {

@@ -17,8 +17,9 @@ import { formatMoney } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, QrCode, SelectField, TextField } from '@clinickel/ui';
 import { useState, type FormEvent } from 'react';
-import { ApiError, post } from '../auth/api.ts';
+import { post } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { writeFailure } from '../auth/writeFailure.ts';
 import { useAnswer } from '../patients/useAnswer.ts';
 import { usePriceList } from './usePriceList.ts';
 
@@ -103,16 +104,12 @@ export function PaymentForm({
     return way === 'advance' ? Math.min(left, held) : left;
   };
 
-  const failure = (thrown: unknown) => {
-    const code = thrown instanceof ApiError ? thrown.code : 'internal';
-    return code === 'unreachable'
-      ? words.notRecorded
-      : code === 'conflict' || code === 'validation_failed'
-        ? (thrown as ApiError).message
-        : code === 'forbidden' || code === 'unauthenticated'
-          ? words.refused
-          : words.failed;
-  };
+  const failure = (thrown: unknown) =>
+    writeFailure(thrown, {
+      unreachable: words.notRecorded,
+      refused: words.refused,
+      failed: words.failed,
+    });
 
   async function showCode(amountPaise: number) {
     setError(undefined);

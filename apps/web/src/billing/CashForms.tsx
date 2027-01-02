@@ -10,6 +10,7 @@ import { Button, TextField } from '@clinickel/ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
+import { writeFailure } from '../auth/writeFailure.ts';
 
 function AmountForm({
   title,
@@ -60,17 +61,14 @@ function AmountForm({
       await send(path, { ...body(paise), ...(differs && { reason: reason.trim() }) });
       onSaved();
     } catch (thrown) {
-      const code = thrown instanceof ApiError ? thrown.code : 'internal';
       setError(
-        code === 'unreachable'
-          ? words.notSaved
-          : code === 'conflict' || code === 'validation_failed'
-            ? (thrown as ApiError).message
-            : code === 'forbidden' || code === 'unauthenticated'
-              ? t.payments.notAllowed
-              : words.failed,
+        writeFailure(thrown, {
+          unreachable: words.notSaved,
+          refused: t.payments.notAllowed,
+          failed: words.failed,
+        }),
       );
-      if (code === 'conflict') onStale?.();
+      if (thrown instanceof ApiError && thrown.code === 'conflict') onStale?.();
     } finally {
       setPending(false);
     }

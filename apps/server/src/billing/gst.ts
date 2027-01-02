@@ -90,8 +90,8 @@ async function ledgers(tx: TenantTx, actor: Actor, { from, to }: Period) {
   const strikes = await listExpenseStrikes(tx);
   const struckExpenses = new Set(strikes.map((one) => one.expenseId));
   const struckPayments = new Set(strikes.map((one) => one.paymentId));
-  const expenses = (await listExpenses(tx))
-    .filter((row) => works(row.branchId) && !struckExpenses.has(row.id))
+  const recorded = (await listExpenses(tx))
+    .filter((row) => works(row.branchId))
     .map((row) => ({
       ...row,
       vendorName: row.vendorId ? (vendors.get(row.vendorId) ?? null) : null,
@@ -103,8 +103,10 @@ async function ledgers(tx: TenantTx, actor: Actor, { from, to }: Period) {
     registrations,
     bills: bills.filter((bill) => works(bill.branchId)),
     credits,
-    /** All that stand, whatever their date: a payment may settle an earlier one. */
-    expenses,
+    /** All that stand, whatever their date. */
+    expenses: recorded.filter((row) => !struckExpenses.has(row.id)),
+    /** Struck off or not: one server may have paid what the other struck off. */
+    recorded,
     struckPayments,
   };
 }
@@ -207,7 +209,7 @@ async function vouchers(tx: TenantTx, found: Ledgers, { from, to }: Period) {
     ).map((bill) => [bill.id, bill.number]),
   );
   const refunds = (await refundsBetween(tx, from, to)).filter((one) => works(one.branchId));
-  const owed = new Map(expenses.map((one) => [one.id, one]));
+  const owed = new Map(found.recorded.map((one) => [one.id, one]));
 
   return [
     ...found.bills.flatMap((bill) => saleVoucher(bill)),
