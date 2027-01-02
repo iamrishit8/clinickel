@@ -14,6 +14,7 @@ import {
   samePrescription,
   todayInIndia,
   unexplained,
+  visitKey,
   WEIGHT_ON_PRESCRIPTION_UNDER,
 } from '@clinickel/core';
 import {
@@ -82,7 +83,11 @@ export function signingOperations(referenceFor: ReferenceFor) {
             tx,
             records.map((record) => record.id),
           )
-        ).filter((row) => row.membershipId === actor.staffId && row.date === date);
+        ).filter(
+          (row) =>
+            visitKey(row) ===
+            visitKey({ patientId: patient.id, membershipId: actor.staffId, date }),
+        );
         const last = Math.max(0, ...versions.map((row) => row.version));
         const before = versions.find((row) => row.version === last);
         // An empty one withdraws what was signed before, and means nothing otherwise.

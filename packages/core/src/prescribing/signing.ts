@@ -28,6 +28,7 @@ export const findingsOf = ({
 
 export interface SignedVersion {
   id: string;
+  patientId: string;
   membershipId: string;
   date: string;
   version: number;
@@ -38,11 +39,22 @@ export interface SignedVersion {
 const later = (a: SignedVersion, b: SignedVersion) =>
   a.version - b.version || a.signedAt.getTime() - b.signedAt.getTime() || (a.id < b.id ? -1 : 1);
 
-/** The version that stands for each doctor and visit, latest visit first. */
+/**
+ * One prescription is a doctor's, for one visit of one record. Two records of one person keep both
+ * after a merge: neither was written to replace the other.
+ */
+export const visitKey = ({
+  patientId,
+  membershipId,
+  date,
+}: Pick<SignedVersion, 'patientId' | 'membershipId' | 'date'>) =>
+  `${patientId} ${membershipId} ${date}`;
+
+/** The version of each prescription that stands, latest visit first. */
 export function currentVersions<V extends SignedVersion>(versions: readonly V[]): V[] {
   const found = new Map<string, V>();
   for (const one of versions) {
-    const key = `${one.membershipId} ${one.date}`;
+    const key = visitKey(one);
     const held = found.get(key);
     if (!held || later(one, held) > 0) found.set(key, one);
   }

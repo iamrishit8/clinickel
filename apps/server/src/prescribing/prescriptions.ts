@@ -15,6 +15,7 @@ import {
   PRESCRIPTION_PERMISSIONS as may,
   samePrescription,
   todayInIndia,
+  visitKey,
 } from '@clinickel/core';
 import {
   currentPatients,
@@ -131,16 +132,14 @@ export const readPrescriptions = defineQuery({
       tx,
       (await patientGroup(tx, patient.id)).map((record) => record.id),
     );
-    const standing = new Map(
-      currentVersions(versions).map((one) => [`${one.membershipId} ${one.date}`, one]),
-    );
+    const standing = new Map(currentVersions(versions).map((one) => [visitKey(one), one]));
     const result: Prescriptions = {
       today,
       mine: asWritten(mine),
       earlier: rows
         .filter((row) => row !== mine)
         .map((row) => {
-          const signed = standing.get(`${row.membershipId} ${row.date}`);
+          const signed = standing.get(visitKey(row));
           return {
             date: row.date,
             doctor: staff.get(row.membershipId) ?? null,
@@ -157,8 +156,9 @@ export const readPrescriptions = defineQuery({
         prescription: asWritten(row),
         safety: row.safety,
         sheet: row.sheet,
-        current: standing.get(`${row.membershipId} ${row.date}`) === row,
-        mine: row.membershipId === author,
+        current: standing.get(visitKey(row)) === row,
+        // Only what this screen writes is signed again from it.
+        mine: row.membershipId === author && row.patientId === patient.id,
       })),
     };
     return { result, viewed: [{ entityType: 'prescription', entityId: patient.id }] };

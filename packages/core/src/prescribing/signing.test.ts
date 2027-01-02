@@ -16,6 +16,7 @@ const line = (brand: string, duration: PrescriptionLine['duration']): Prescripti
 
 const version = (date: string, number: number, items: PrescriptionLine[], doctor = 'a') => ({
   id: `${date}-${doctor}-${String(number)}`,
+  patientId: 'p',
   membershipId: doctor,
   date,
   version: number,
@@ -45,6 +46,20 @@ describe('the version that stands', () => {
     const first = version('2027-01-01', 2, []);
     const second = { ...first, id: 'x', signedAt: new Date('2027-01-01T06:00:00Z') };
     expect(currentVersions([second, first])).toEqual([second]);
+  });
+});
+
+describe('two records of one person, merged', () => {
+  it('keep the prescription of each, though of one doctor and day', () => {
+    const one = version('2027-01-01', 1, [line('Kept', 'continue')]);
+    const other = { ...version('2027-01-01', 1, [line('Merged', 'continue')]), id: 'x' };
+    const both = [one, { ...other, patientId: 'q' }];
+    expect(currentVersions(both)).toHaveLength(2);
+    expect(
+      medicinesInUse(both, '2027-01-02')
+        .map((found) => found.name)
+        .sort(),
+    ).toEqual(['Kept', 'Merged']);
   });
 });
 

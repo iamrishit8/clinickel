@@ -521,3 +521,9 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Offline:** waits on the device through the same queue as notes (D073).
 - **Opened on purpose:** the sheet is read-only until "Write by hand", so that scrolling with a finger cannot mark it. A finger writes until a stylus has been used; after that touches are taken for the palm.
 - **One sheet:** about 30,000 points. More pages can be added if doctors fill it.
+
+## D082 Merging two records keeps both signed prescriptions (2027-01-02)
+
+- **Found in the Phase 5 review:** versions were grouped by doctor and date across merged records, so one doctor's prescriptions for two duplicate records on one day left one shown as replaced and out of the safety check.
+- **Chosen:** a prescription is one doctor's, for one visit of one record (`visitKey`). After a merge both stand and count as current medicines, which can only warn more.
+- **Cost:** a signed prescription of the merged-away record cannot be corrected or withdrawn from the record in use; it ends with its course. Separating the records and signing there does it. Rejected: treating the later one as a correction, which drops medicines nobody chose to stop.

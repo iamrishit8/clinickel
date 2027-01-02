@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { addClinicalEntry } from '../encounters/commands.ts';
 import { readClinicalSummary } from '../encounters/queries.ts';
-import { registerPatient } from '../patients/commands.ts';
+import { mergePatients, registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { recordVitals } from '../vitals/commands.ts';
 import { readPrescriptions, savePrescription } from './prescriptions.ts';
@@ -97,6 +97,33 @@ const recordAllergy = (patientId: string, name: string) =>
     input: { patientId, kind: 'allergy', name, note: null },
     idempotencyKey: newId(),
   });
+
+describe('two records signed for on one day, then merged', () => {
+  it('keeps both standing and in use, and offers only its own to sign again', async () => {
+    const kept = await patient();
+    const duplicate = await patient();
+    for (const [id, salt] of [
+      [kept, 'Paracetamol'],
+      [duplicate, 'Amlodipine'],
+    ] as const) {
+      await save(id, { items: [line(salt)], advice: '' });
+      await signShown(id);
+    }
+    await execute(test.database, mergePatients, {
+      actor: doctor,
+      input: { keepId: kept, duplicateId: duplicate },
+      idempotencyKey: newId(),
+    });
+    const { signed } = await read(kept);
+    expect(signed.map((one) => one.current)).toEqual([true, true]);
+    expect(signed.filter((one) => one.mine)).toHaveLength(1);
+    const summary = await query(test.database, readClinicalSummary, {
+      actor: doctor,
+      input: { patientId: kept },
+    });
+    expect(summary.prescribed).toHaveLength(2);
+  });
+});
 
 describe('signing', () => {
   it('keeps what was signed, with its letterhead, registration number and gaps', async () => {
