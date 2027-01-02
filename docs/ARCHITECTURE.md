@@ -274,6 +274,12 @@ The price list, GSTINs and bills (D094, D095): rules in `core/billing`, server i
 
 Tables: `devices`, `device_people`, `sessions`, `pins`, `second_factors` (all per clinic) and `otp_challenges` (per number, read through `withPhone`).
 
+## WhatsApp
+
+The adapter is `packages/adapters/src/whatsapp` (INTEGRATIONS "WhatsApp", D107). With demo data, `main.ts` makes the simulator, `server/src/whatsapp/simulator-routes.ts` serves the patient's side under `/api/dev/whatsapp`, and `web/src/phone` draws it at `#/phone`. Nothing is in the database yet, and no server code subscribes to it: the simulator holds events until something does.
+
+**Offline:** `send` rejects while the clinic has no internet, so senders queue a job; incoming messages wait and arrive afterwards. The on-screen phone keeps what it last showed and says it is not connected.
+
 ## Writes, events and jobs
 
 All changes to clinic data go through `execute` (`apps/server/src/pipeline/command.ts`); reads that show patient records go through `query`. The only other writers are seeds, sign-in, and sync applying another server's changes.

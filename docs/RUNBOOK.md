@@ -52,6 +52,8 @@ The owner signs in **to the cloud**, opens "Hub and devices", names the clinic c
 
 With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner and doctor) to `5550000107`. No message is sent: read the code from `curl localhost:3000/api/dev/messages`. With `pnpm dev:web`, start the hub beside it. The demo clinic has past visits, certificates and a week of bookings; today's queue is added when the hub starts, so restart it on a new day.
 
+**WhatsApp:** open `#/phone` (such as `http://localhost:3000/#/phone`) for a patient's phone, with three demo families' conversations. Write as the patient, have the clinic send a sample of each kind of message, and take away the phone's signal or the clinic's internet. It forgets on restart, and nothing in the clinic answers yet.
+
 - Locked PIN: the person signs in with a code.
 - Lost or stolen device: an owner opens their account (top right), unlocks owner actions, and chooses "Sign out device". This works on the hub with no internet.
 - Lost authenticator: another owner resets it (`POST /api/identity/reset-second-factor`; a screen comes in 2.7). A clinic's only owner has no self-service recovery: delete their row in `second_factors` as the database owner.

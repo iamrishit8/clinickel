@@ -31,3 +31,4 @@ export * from './billing.ts';
 export * from './expenses.ts';
 export * from './gst.ts';
 export * from './insurance.ts';
+export * from './whatsapp.ts';

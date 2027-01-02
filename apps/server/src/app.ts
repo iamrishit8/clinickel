@@ -8,6 +8,7 @@ import type {
   Sms,
   SmsSimulator,
   UpiGateway,
+  WhatsAppSimulator,
 } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
@@ -16,6 +17,7 @@ import {
   MAX_LOGO_URL_LENGTH,
   MAX_INK_BODY,
   MAX_PAGE_BODY,
+  MAX_PHONE_BODY,
   MAX_REVIEW_BODY,
 } from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
@@ -45,6 +47,7 @@ import { queueRoutes } from './queue/routes.ts';
 import { screenRoutes } from './queue/screen-routes.ts';
 import { scheduleRoutes } from './schedule/routes.ts';
 import { createPhoneProof } from './visit/phone.ts';
+import { whatsAppSimulatorRoutes } from './whatsapp/simulator-routes.ts';
 import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
 import { readerFor } from './paper/reader.ts';
@@ -69,6 +72,8 @@ export interface AppOptions {
   api?: { database: Database; auth: Auth };
   /** For development with invented people only: shows the messages the simulator holds. */
   smsInbox?: SmsSimulator;
+  /** For development with invented people only: the patient's side of the WhatsApp simulator. */
+  whatsappSimulator?: WhatsAppSimulator;
   /** The hub's HTTPS listener. With it, clinic data is refused to other devices over HTTP. */
   localTls?: LocalTls;
   /**
@@ -109,6 +114,7 @@ export function createApp({
   webDir,
   api,
   smsInbox,
+  whatsappSimulator,
   localTls,
   hubMachine,
   publicPages,
@@ -206,6 +212,8 @@ export function createApp({
       if (c.req.path === '/api/paper/keep') return ofPage(c, next);
       if (c.req.path === '/api/dictation/transcribe') return ofClip(c, next);
       if (reviews.has(c.req.path)) return ofReview(c, next);
+      // The demo's on-screen phone has a limit of its own, for the files it attaches.
+      if (c.req.path.startsWith('/api/dev/whatsapp/')) return next();
       return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
     });
     // Only the cloud is synced to.
@@ -247,6 +255,12 @@ export function createApp({
     app.route('/api/site', siteRoutes(api.auth, publicUrl));
   }
   if (smsInbox) app.get('/api/dev/messages', (c) => c.json(smsInbox.sent()));
+
+  if (whatsappSimulator) {
+    const path = '/api/dev/whatsapp';
+    app.use(`${path}/*`, bodyLimit({ maxSize: MAX_PHONE_BODY }));
+    app.route(path, whatsAppSimulatorRoutes(whatsappSimulator));
+  }
 
   if (webDir) app.use('*', webFiles(webDir));
 

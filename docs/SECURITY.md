@@ -211,6 +211,7 @@ D040 to D042 give the rules; the limits are `ACCESS_LIMITS` in `core/identity/ac
 - Audited: sessions starting and ending, device registration and sign-out, PIN set and locked, second factor set up, confirmed, entered, locked and reset. Codes, PINs and keys never appear.
 - The app keeps the signed-in name, roles and clinic in the browser so that it opens without the hub. It holds no clinic data, and every request is checked again.
 - `/api/dev/messages` shows the SMS simulator's messages, codes included. It exists only with demo data on, which the cloud refuses. Never turn demo data on for a real clinic.
+- `/api/dev/whatsapp` is the patient's side of the WhatsApp simulator, with no sign-in (D107): anyone who can reach the hub can read and write those conversations. Like `/api/dev/messages` it exists only with demo data. A file attached there is limited to JPEG, PNG or PDF of 1 MB and is served only as a download. When the real adapter comes, its webhook must verify Meta's signature.
 
 Known gaps:
 

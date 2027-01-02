@@ -725,3 +725,11 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Struck-off expense with a payment standing** (one server paid what the other struck off): the Tally file keeps the payment, as the cash drawer does. The vendor then shows as owing it back. Rejected: dropping it, which left Tally's cash higher than the drawer.
 - **Branch:** striking off a payment and saying whether UPI money arrived now need the payment's branch, like cancelling a bill and striking off an expense.
 - **Exit test:** Tally's format is checked by our own reading of its import envelope, as there is no Tally here. Importing the files into a trial company stays a go-live step (INTEGRATIONS).
+
+## D107 WhatsApp is one adapter that behaves as Meta does, with a demo-only phone on screen (2027-01-02)
+
+**Choice.** One `WhatsApp` interface for sending and receiving. The simulator enforces WhatsApp's sizes and the 24-hour reply window, redelivers events until handled, and models a phone or a clinic without internet. The patient's side is a screen at `#/phone`, signed in to nothing, whose routes exist only when the simulator is given: with demo data, which the cloud refuses. Conversations are held in memory; no tables yet.
+
+**Why.** A lenient simulator would let later packages send things the real service refuses. Storing messages belongs with delivery tracking and the inbox (8.2, 8.7), which know what must be kept.
+
+**Consequences.** Offline: sending fails as `unreachable`, so whoever sends must queue it as a job (8.2); what patients send waits with WhatsApp. A real webhook can reach only the cloud, so 8.3 must decide what the hub learns by sync. Demo conversations live in the adapter (`demo.ts`), not the database seed, and go at 16.8 with the simulator's screen.

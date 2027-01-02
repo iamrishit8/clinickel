@@ -16,3 +16,6 @@ export * from './speech/deepgram.ts';
 export * from './speech/demo.ts';
 export * from './upi/upi.ts';
 export * from './upi/simulator.ts';
+export * from './whatsapp/whatsapp.ts';
+export * from './whatsapp/simulator.ts';
+export * from './whatsapp/demo.ts';

@@ -8,12 +8,20 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | Speech              | 6.6            | in place  | provider key                                  |
 | Payments            | 7.2            | in place  | gateway account, KYC; the clinic's UPI ID     |
 | SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
-| WhatsApp            | 8              | pending   | business account, number, sender registration |
+| WhatsApp            | 8              | in place  | business account, number, sender registration |
 | Hub updates         | 3.5            | in place  | a web address for files; a signing key        |
 | Video               | 8              | pending   | provider key                                  |
 | Drug database       | 5.3            | in place  | licence (e.g. MIMS/CIMS)                      |
 | Labs                | 11             | pending   | partner agreements                            |
 | ABDM / ABHA         | 14             | pending   | sandbox access, certification                 |
+
+## WhatsApp
+
+`WhatsApp` in `packages/adapters/src/whatsapp`: `send` a text, up to 3 buttons, a list of up to 10 rows, a PDF or picture, or an approved template; `subscribe` to what patients send and to delivery, reading and failure. `send` rejects with `unreachable` (try again), `window_closed` (over 24 hours since the patient wrote: templates only) or `invalid`; failure may also arrive later as an event. Events are given again until handled, so handlers must be idempotent.
+
+- **Simulator** (`simulator.ts`): keeps every conversation in memory (forgotten on restart). A phone can have signal, none, or no WhatsApp, and the clinic's internet can be down. Given only with demo data, and worked from the on-screen phone at `#/phone` (RUNBOOK). **No real clinic has WhatsApp yet**, and nothing in the product sends or answers messages yet (8.2, 8.3).
+- **Limits and rules** are written from memory of Meta's Cloud API, **not checked against its current documents**.
+- **Go live (16.3):** business account, number and sender name; approve each template in each language; write the real adapter (Cloud API) with its token from the environment and a timeout. Incoming messages need a public HTTPS webhook, so they arrive at the cloud, never the hub (D107): verify Meta's signature, store before answering, download media at once. The real API takes no idempotency key, so a send retried after a lost answer can arrive twice. Confirm the limits, the 24-hour rule and current India prices.
 
 ## Payments (UPI)
 
