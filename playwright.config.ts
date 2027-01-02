@@ -45,6 +45,8 @@ export default defineConfig({
         CLINICKEL_DATABASE_PORT: String(DATABASE_PORT),
         CLINICKEL_DATA_DIR: DATA_DIR,
         CLINICKEL_SEED_DEMO: 'true',
+        // The journeys count tokens and bookings of their own, so the clinic starts with none.
+        CLINICKEL_SEED_DEMO_ACTIVITY: 'false',
       },
     },
   ],

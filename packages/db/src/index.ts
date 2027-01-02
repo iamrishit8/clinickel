@@ -61,4 +61,5 @@ export {
 export * from './schema/index.ts';
 export { DEMO_CLINIC_ID, DEMO_SEEDS, seedDemoClinic } from './seed/demo.ts';
 export { runSeeds, seedContext, type Seed, type SeedContext } from './seed/framework.ts';
+export { seedDemoActivity } from './seed/activity.ts';
 export * from './certificates.ts';

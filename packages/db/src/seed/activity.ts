@@ -1,0 +1,523 @@
+/**
+ * Invented activity for the demo clinic: past visits once, and each day a queue and bookings.
+ * Rows are written as the screens would have left them, except that signed prescriptions say
+ * their safety check did not run, because here none does.
+ */
+import {
+  momentInIndia,
+  NOTE_SECTIONS,
+  NOTICE_VERSION,
+  priorityOnArrival,
+  weekdayOf,
+  type PrescriptionLine,
+  type PrescriptionSheet,
+} from '@clinickel/core';
+import { eq } from 'drizzle-orm';
+import { insertConsentEvent } from '../consent.ts';
+import { addCancellation, addCertificate } from '../certificates.ts';
+import { insertClinicalEntry, insertInkEntry, saveNoteSection } from '../clinical.ts';
+import type { Database, TenantTx } from '../database.ts';
+import { findClinic, findMembership, listBranches } from '../identity.ts';
+import { addSignedPrescription, savePrescriptionRow } from '../prescriptions.ts';
+import { queueOn } from '../queue.ts';
+import {
+  appointments,
+  holidays,
+  medicines,
+  patients,
+  prescriptionTemplates,
+  queueEntries,
+} from '../schema/index.ts';
+import { findLetterhead, listDoctorProfiles } from '../setup.ts';
+import { insertVitalReading } from '../vitals.ts';
+import {
+  DEMO_CERTIFICATES,
+  DEMO_FACTS,
+  DEMO_GROWTH,
+  DEMO_MEDICINES,
+  DEMO_VISITS,
+  type Who,
+} from './activity-data.ts';
+import { DEMO_CLINIC_ID } from './demo.ts';
+import { DEMO_HOUSEHOLDS } from './demo-data.ts';
+import { runSeeds, type Seed, type SeedContext } from './framework.ts';
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+
+const dayFrom = (now: Date, days: number) =>
+  momentInIndia(new Date(now.getTime() + days * DAY)).date;
+
+const patientOf = ({ id }: SeedContext, [household, member]: Who) =>
+  id(`patient:${household}:${member}`);
+
+const member = ([household, index]: Who) => {
+  const found = DEMO_HOUSEHOLDS[household]?.members[index];
+  if (!found) throw new Error(`No demo patient ${household}:${index}`);
+  return found;
+};
+
+const lines = (
+  { id }: SeedContext,
+  key: string,
+  items: readonly Omit<PrescriptionLine, 'id'>[],
+): PrescriptionLine[] => items.map((item, n) => ({ id: id(`line:${key}:${n}`), ...item }));
+
+/** The letterhead, doctor and patient copied onto a signed document. */
+async function sheet(
+  tx: TenantTx,
+  context: SeedContext,
+  doctor: number,
+  who: Who,
+): Promise<PrescriptionSheet> {
+  const staffId = context.id(`staff:${doctor}`);
+  const clinic = await findClinic(tx);
+  const staff = await findMembership(tx, staffId);
+  if (!clinic || !staff?.registrationNumber) throw new Error('The demo clinic is not seeded');
+  const letterhead = await findLetterhead(tx);
+  const profile = (await listDoctorProfiles(tx)).find((one) => one.staffId === staffId);
+  const [fullName, sex, dateOfBirth] = member(who);
+  return {
+    clinic: {
+      name: clinic.name,
+      tagline: letterhead?.tagline ?? null,
+      footer: letterhead?.footer ?? null,
+    },
+    branches: (await listBranches(tx)).map(({ name, address, city, state, pinCode, phone }) => ({
+      name,
+      address,
+      city,
+      state,
+      pinCode,
+      phone,
+    })),
+    doctor: {
+      name: staff.fullName,
+      registrationNumber: staff.registrationNumber,
+      qualifications: profile?.qualifications ?? null,
+    },
+    patient: { name: fullName, sex, dateOfBirth, dateOfBirthEstimated: false },
+  };
+}
+
+const noReadings = {
+  weightKg: null,
+  heightCm: null,
+  headCm: null,
+  temperatureF: null,
+  pulse: null,
+  systolic: null,
+  diastolic: null,
+  spo2: null,
+  respiratory: null,
+};
+
+async function seedRecords(tx: TenantTx, context: SeedContext) {
+  const { clinicId, id } = context;
+  for (const [n, fact] of DEMO_FACTS.entries()) {
+    await insertClinicalEntry(tx, {
+      id: id(`fact:${n}`),
+      clinicId,
+      patientId: patientOf(context, fact.who),
+      kind: fact.kind,
+      name: fact.name,
+      note: fact.note ?? null,
+      recordedBy: id('staff:0'),
+    });
+  }
+  // Care and messages agreed to by everyone with a history; a parent agrees for a child.
+  const agreed: readonly [Who, { name: string; relation: 'mother' | 'father' } | null][] = [
+    [[0, 0], null],
+    [[0, 1], null],
+    [[0, 3], { name: 'Anita Shinde', relation: 'mother' }],
+    [[1, 0], null],
+    [[1, 1], null],
+    [[2, 0], null],
+    [[3, 0], null],
+    [[6, 0], null],
+    [[11, 1], { name: 'Pooja Kale', relation: 'mother' }],
+  ];
+  for (const [who, guardian] of agreed) {
+    for (const purpose of ['care', 'messages'] as const) {
+      await insertConsentEvent(tx, {
+        clinicId,
+        patientId: patientOf(context, who),
+        purpose,
+        decision: 'given',
+        language: 'en',
+        noticeLanguage: 'en',
+        noticeVersion: NOTICE_VERSION,
+        method: 'verbal',
+        guardianName: guardian?.name ?? null,
+        guardianRelation: guardian?.relation ?? null,
+        recordedBy: id('staff:3'),
+      });
+    }
+  }
+}
+
+async function seedVisits(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const branchId = id('branch:1');
+  const tokens = new Map<string, number>();
+  for (const [n, visit] of DEMO_VISITS.entries()) {
+    const patientId = patientOf(context, visit.who);
+    const membershipId = id(`staff:${visit.doctor}`);
+    const date = dayFrom(now, -visit.daysAgo);
+    const at = (minutes: number) =>
+      new Date(Date.parse(`${date}T10:00:00+05:30`) + minutes * MINUTE);
+    const place = `${date}:${visit.doctor}`;
+    const number = (tokens.get(place) ?? 0) + 1;
+    tokens.set(place, number);
+    const appointmentId = id(`visit-booking:${n}`);
+    await tx.insert(appointments).values({
+      id: appointmentId,
+      clinicId,
+      patientId,
+      branchId,
+      membershipId,
+      date,
+      time: '10:00',
+      status: 'attended',
+      channel: 'phone',
+    });
+    await tx.insert(queueEntries).values({
+      id: id(`visit-token:${n}`),
+      clinicId,
+      patientId,
+      branchId,
+      membershipId,
+      date,
+      number,
+      status: 'done',
+      appointmentId,
+      checkedInAt: at(0),
+      consultingAt: at(8),
+      doneAt: at(17),
+    });
+    for (const section of NOTE_SECTIONS) {
+      await saveNoteSection(tx, {
+        clinicId,
+        patientId,
+        membershipId,
+        date,
+        section,
+        text: visit[section],
+      });
+    }
+    const items = lines(context, `visit:${n}`, visit.items);
+    const written = { clinicId, patientId, membershipId, date, items, advice: visit.advice };
+    await savePrescriptionRow(tx, { ...written, overrides: null });
+    await addSignedPrescription(tx, {
+      ...written,
+      version: 1,
+      signedAt: at(16),
+      overrides: null,
+      safety: { source: null, warnings: [], notChecked: [{ what: 'database_missing' }] },
+      sheet: await sheet(tx, context, visit.doctor, visit.who),
+    });
+    if (visit.readings) {
+      const [systolic, diastolic, weightKg] = visit.readings;
+      await insertVitalReading(tx, {
+        ...noReadings,
+        clinicId,
+        patientId,
+        takenAt: at(5),
+        systolic,
+        diastolic,
+        weightKg,
+        pulse: 78,
+        spo2: 98,
+        recordedBy: membershipId,
+      });
+    }
+  }
+  // One who did not come and one who called off.
+  for (const [n, status] of (['no_show', 'cancelled'] as const).entries()) {
+    await tx.insert(appointments).values({
+      id: id(`missed:${n}`),
+      clinicId,
+      patientId: patientOf(context, [8, n]),
+      branchId,
+      membershipId: id('staff:1'),
+      date: dayFrom(now, -3),
+      time: `11:${n}0`,
+      status,
+      channel: 'phone',
+      cancelReason: status === 'cancelled' ? 'patient' : null,
+    });
+  }
+}
+
+async function seedGrowth(tx: TenantTx, context: SeedContext, now: Date) {
+  for (const { who, readings } of DEMO_GROWTH) {
+    const born = member(who)[2];
+    if (!born) continue;
+    for (const [months, weightKg, heightCm, headCm] of readings) {
+      const takenAt = new Date(Date.parse(`${born}T11:00:00+05:30`) + months * 30.44 * DAY);
+      if (takenAt > now) continue;
+      await insertVitalReading(tx, {
+        ...noReadings,
+        clinicId: context.clinicId,
+        patientId: patientOf(context, who),
+        takenAt,
+        weightKg,
+        heightCm,
+        headCm,
+        recordedBy: context.id('staff:0'),
+      });
+    }
+  }
+}
+
+async function seedDocuments(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const certificates = DEMO_CERTIFICATES((days) => dayFrom(now, days));
+  for (const [n, certificate] of certificates.entries()) {
+    const issuedAt = new Date(now.getTime() - certificate.daysAgo * DAY);
+    const certificateId = await addCertificate(tx, {
+      clinicId,
+      patientId: patientOf(context, certificate.who),
+      membershipId: id(`staff:${certificate.doctor}`),
+      date: dayFrom(now, -certificate.daysAgo),
+      issuedAt,
+      // The same shape as a real code, and as hard to guess as this public file allows.
+      code: id(`certificate-code:${n}`).replaceAll('-', '').slice(-22),
+      content: certificate.content,
+      sheet: await sheet(tx, context, certificate.doctor, certificate.who),
+    });
+    if (certificate.cancelled) {
+      await addCancellation(tx, {
+        clinicId,
+        certificateId,
+        membershipId: id(`staff:${certificate.doctor}`),
+        cancelledAt: new Date(issuedAt.getTime() + 60 * MINUTE),
+        reason: certificate.cancelled,
+      });
+    }
+  }
+}
+
+async function seedDoctorsOwn(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const { FEVER, COLD, DIABETES, PRESSURE } = DEMO_MEDICINES;
+  for (const doctor of [0, 1, 2]) {
+    for (const [n, [name, items, advice]] of (
+      [
+        ['Common cold', [FEVER, COLD], 'Warm fluids and rest.'],
+        ['Sugar and pressure', [DIABETES, PRESSURE], 'Walk 30 minutes a day.'],
+      ] as const
+    ).entries()) {
+      await tx.insert(prescriptionTemplates).values({
+        clinicId,
+        membershipId: id(`staff:${doctor}`),
+        name,
+        items: lines(context, `template:${doctor}:${n}`, items),
+        advice,
+      });
+    }
+  }
+  await tx.insert(medicines).values({
+    clinicId,
+    brand: 'Sahyadri ORS (Demo)',
+    salts: [{ name: 'Oral rehydration salts', strength: '21 g' }],
+    form: 'powder',
+    addedBy: id('staff:0'),
+  });
+  await tx.insert(holidays).values({
+    clinicId,
+    branchId: null,
+    membershipId: id('staff:2'),
+    fromDate: dayFrom(now, 20),
+    toDate: dayFrom(now, 22),
+    reason: 'At a conference',
+  });
+  // A few strokes of "handwriting": a ringed cross marking where it hurts.
+  const stroke = (n: number, xy: readonly (readonly [number, number])[]) => ({
+    id: id(`stroke:${n}`),
+    points: xy.flatMap(([x, y]) => [x, y, 5]),
+  });
+  const ring = Array.from({ length: 25 }, (_, n) => {
+    const angle = (n / 24) * 2 * Math.PI;
+    return [
+      500 + Math.round(120 * Math.cos(angle)),
+      400 + Math.round(120 * Math.sin(angle)),
+    ] as const;
+  });
+  await insertInkEntry(tx, {
+    clinicId,
+    patientId: patientOf(context, [1, 0]),
+    membershipId: id('staff:0'),
+    date: dayFrom(now, -7),
+    added: [
+      stroke(0, ring),
+      stroke(1, [
+        [450, 350],
+        [550, 450],
+      ]),
+      stroke(2, [
+        [550, 350],
+        [450, 450],
+      ]),
+    ],
+    erased: [],
+  });
+}
+
+/** Today's tokens: who, how far they have got, and how long ago they arrived. */
+const TODAY: readonly {
+  who: Who;
+  doctor: number;
+  status: 'waiting' | 'vitals' | 'ready' | 'consulting' | 'done';
+  minutesAgo: number;
+  emergency?: string;
+}[] = [
+  { who: [0, 0], doctor: 0, status: 'done', minutesAgo: 70 },
+  { who: [0, 1], doctor: 0, status: 'consulting', minutesAgo: 55 },
+  { who: [1, 0], doctor: 0, status: 'ready', minutesAgo: 40 },
+  { who: [3, 0], doctor: 0, status: 'waiting', minutesAgo: 25 },
+  { who: [0, 3], doctor: 0, status: 'waiting', minutesAgo: 5, emergency: 'High fever in a baby' },
+  { who: [2, 0], doctor: 1, status: 'done', minutesAgo: 60 },
+  { who: [6, 0], doctor: 1, status: 'consulting', minutesAgo: 35 },
+  { who: [4, 0], doctor: 1, status: 'vitals', minutesAgo: 20 },
+  { who: [5, 0], doctor: 1, status: 'waiting', minutesAgo: 10 },
+  { who: [9, 0], doctor: 2, status: 'waiting', minutesAgo: 15 },
+  { who: [10, 0], doctor: 2, status: 'waiting', minutesAgo: 8 },
+];
+
+async function seedQueue(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const branchId = id('branch:1');
+  const date = dayFrom(now, 0);
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * MINUTE);
+  const born = new Map(
+    (
+      await tx
+        .select({ id: patients.id, dateOfBirth: patients.dateOfBirth })
+        .from(patients)
+        .where(eq(patients.clinicId, clinicId))
+    ).map((row) => [row.id, row.dateOfBirth]),
+  );
+  // A doctor whose tokens have already started today is left alone.
+  const busy = new Set((await queueOn(tx, branchId, date)).map((row) => row.membershipId));
+  const numbers = new Map<number, number>();
+  for (const [n, token] of TODAY.entries()) {
+    const membershipId = id(`staff:${token.doctor}`);
+    if (busy.has(membershipId)) continue;
+    const number = (numbers.get(token.doctor) ?? 0) + 1;
+    numbers.set(token.doctor, number);
+    const patientId = patientOf(context, token.who);
+    const reached = (...states: string[]) => states.includes(token.status);
+    await tx.insert(queueEntries).values({
+      id: id(`token:${date}:${n}`),
+      clinicId,
+      patientId,
+      branchId,
+      membershipId,
+      date,
+      number,
+      status: token.status,
+      priority: token.emergency
+        ? 'emergency'
+        : priorityOnArrival(born.get(patientId) ?? null, date),
+      priorityReason: token.emergency ?? null,
+      checkedInAt: ago(token.minutesAgo),
+      vitalsAt: reached('vitals', 'ready') ? ago(token.minutesAgo - 5) : null,
+      consultingAt: reached('consulting', 'done') ? ago(Math.min(token.minutesAgo, 20)) : null,
+      doneAt: reached('done') ? ago(10) : null,
+    });
+    if (token.status === 'ready') {
+      await insertVitalReading(tx, {
+        ...noReadings,
+        clinicId,
+        patientId,
+        takenAt: ago(token.minutesAgo - 5),
+        systolic: 132,
+        diastolic: 84,
+        pulse: 80,
+        temperatureF: 98.4,
+        spo2: 98,
+        weightKg: 74,
+        recordedBy: id('staff:3'),
+      });
+    }
+  }
+}
+
+/** Patients booked ahead, none of whom are in today's queue. */
+const BOOKED: readonly Who[] = [
+  [1, 1],
+  [2, 1],
+  [3, 1],
+  [4, 1],
+  [4, 2],
+  [7, 0],
+  [8, 0],
+  [8, 1],
+  [11, 0],
+  [6, 1],
+  [0, 2],
+  [3, 2],
+];
+const TIMES = ['17:30', '17:50', '18:10', '18:30'];
+const DAYS_AHEAD = 7;
+
+/**
+ * Each day of the coming week is booked once, whichever day's seeding gets there first: its rows
+ * are named by the date booked, so a later run leaves them, and anything done to them, alone.
+ */
+async function seedBookings(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  for (let ahead = 0; ahead < DAYS_AHEAD; ahead++) {
+    const date = dayFrom(now, ahead);
+    // The demo clinic is shut on Sundays.
+    if (weekdayOf(date) === 7) continue;
+    const turn = Math.floor(Date.parse(date) / DAY);
+    await tx
+      .insert(appointments)
+      .values(
+        TIMES.map((time, n) => {
+          const who = BOOKED[(turn * TIMES.length + n) % BOOKED.length] as Who;
+          return {
+            id: id(`booking:${date}:${n}`),
+            clinicId,
+            patientId: patientOf(context, who),
+            branchId: id('branch:1'),
+            // The third doctor is away for some days, so the first two take the bookings.
+            membershipId: id(`staff:${n % 2}`),
+            date,
+            time,
+            channel: n === 3 ? ('online' as const) : ('phone' as const),
+          };
+        }),
+      )
+      .onConflictDoNothing();
+  }
+}
+
+export function demoActivitySeeds(now: Date): Seed[] {
+  return [
+    {
+      name: 'demo-history',
+      async run(tx, context) {
+        await seedRecords(tx, context);
+        await seedVisits(tx, context, now);
+        await seedGrowth(tx, context, now);
+        await seedDocuments(tx, context, now);
+        await seedDoctorsOwn(tx, context, now);
+      },
+    },
+    {
+      name: `demo-day:${dayFrom(now, 0)}`,
+      async run(tx, context) {
+        await seedQueue(tx, context, now);
+        await seedBookings(tx, context, now);
+      },
+    },
+  ];
+}
+
+/** Needs `seedDemoClinic` first. Each new day's start adds that day's queue and bookings. */
+export function seedDemoActivity(database: Database, now = new Date()): Promise<string[]> {
+  return runSeeds(database, DEMO_CLINIC_ID, demoActivitySeeds(now));
+}

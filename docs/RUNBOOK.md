@@ -19,6 +19,7 @@
 | `CLINICKEL_DATA_DIR`           | Where a hub without a URL keeps its own database             | `.data` |
 | `CLINICKEL_DATABASE_PORT`      | Port of that database                                        | `54329` |
 | `CLINICKEL_SEED_DEMO`          | `true` adds the demo clinic. Refused in cloud                | `false` |
+| `CLINICKEL_SEED_DEMO_ACTIVITY` | Demo clinic's invented visits, today's queue and bookings    | `true`  |
 
 | Hub variable                | Meaning                                               | Default |
 | --------------------------- | ----------------------------------------------------- | ------- |
@@ -47,7 +48,7 @@ The owner signs in **to the cloud**, opens "Hub and devices", names the clinic c
 
 ## Signing in
 
-With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner and doctor) to `5550000107`. No message is sent: read the code from `curl localhost:3000/api/dev/messages`. With `pnpm dev:web`, start the hub beside it.
+With `CLINICKEL_SEED_DEMO=true` the demo staff sign in with `5550000100` (owner and doctor) to `5550000107`. No message is sent: read the code from `curl localhost:3000/api/dev/messages`. With `pnpm dev:web`, start the hub beside it. The demo clinic has past visits, certificates and a week of bookings; today's queue is added when the hub starts, so restart it on a new day.
 
 - Locked PIN: the person signs in with a code.
 - Lost or stolen device: an owner opens their account (top right), unlocks owner actions, and chooses "Sign out device". This works on the hub with no internet.

@@ -1,6 +1,7 @@
 import {
   connectDatabase,
   migrateDatabase,
+  seedDemoActivity,
   seedDemoClinic,
   startLocalDatabase,
   type Database,
@@ -42,6 +43,7 @@ export async function openDatabase(config: ServerConfig, logger: Logger): Promis
     };
     if (config.seedDemo) {
       const seeds = await seedDemoClinic(connected);
+      if (config.demoActivity) seeds.push(...(await seedDemoActivity(connected)));
       if (seeds.length > 0) logger.info('demo clinic seeded', { seeds });
     }
     return { ...connected, close, adminUrl };

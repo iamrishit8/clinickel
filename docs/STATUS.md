@@ -74,7 +74,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 6: Paper and voice to digital (standout 1)
 
-- [ ] 6.0 Demo data for everything built in phases 0-5: past visits and prescriptions, today's queue, appointments, vitals, certificates (`.autopilot/demo/seed.mjs` shows what is useful)
+- [x] 6.0 Demo data for everything built in phases 0-5: past visits and prescriptions, today's queue, appointments, vitals, certificates (`.autopilot/demo/seed.mjs` shows what is useful)
 - [x] 6.1 Camera capture: edge detection, straightening, glare and blur warning, works offline
 - [ ] 6.2 Reading pipeline: Claude vision to structured draft, with a confidence level per field
 - [ ] 6.3 Matching to the medicine catalogue, using the doctor's own past prescribing as a hint
@@ -231,6 +231,7 @@ None.
 
 Newest first, a few lines per package.
 
+- **6.0:** The demo clinic now has past visits, certificates, growth readings, templates, today's queue and a week of bookings (D085; `seed/activity.ts`). Later packages add their own rows there. Try: Ramesh Gupta (history, trends), Ira Shinde (growth chart), Anita Shinde (allergy warning with paracetamol). Also fixed the queued CI failure: the long patients journey was passing its 210 s limit on iPhone; the limit is now 420 s, not yet confirmed on GitHub. It will need splitting if it keeps growing.
 - **4.9:** The desk's day view (receptionist's Today) and token slips are in (D070). No migration or new endpoint. `pnpm check` passes. Full browser run on macOS: 363 passed, 16 skipped, 1 failed (iPhone patients test at the consent step, `e2e/consent.ts:28`, before the walk-in; passed when rerun alone; cause not confirmed). CI has not run it. Screen tests use given answers and a stand-in print dialog: no real hub, printer or paper. A token kept while offline gets no slip prompt when its number arrives; print it from its row. 4.R: print on a real roll, and use the day view in the 80-patient day. Hindi words need native review.
 - **4.8:** Late-doctor alerts are in (D069; ARCHITECTURE "Late-doctor alerts"; RUNBOOK). Queue, "Running late". Migrations 0032-0033: hub and cloud update together. New `send` job queue for outside messages. `pnpm check` and the full browser run pass on macOS (352, 16 skipped); CI has not run it. A temporary browser step (not kept) showed the running server send one queued text to the SMS simulator. No real SMS; the screen tests use given answers. Hindi words need native review.
   - **Most patients will not get a text yet:** it needs `messages` consent, which online booking does not ask for and the demo data does not record. The rest are listed to phone. 8.2: add opting in.

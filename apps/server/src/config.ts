@@ -28,6 +28,8 @@ const envSchema = z.object({
   // Hub only, set by the updater: its record of releases, shown to the owner.
   CLINICKEL_HUB_STATE: z.string().optional(),
   CLINICKEL_SEED_DEMO: z.enum(['true', 'false']).default('false'),
+  // With the demo clinic: invented visits, queue and bookings. Off for the browser tests.
+  CLINICKEL_SEED_DEMO_ACTIVITY: z.enum(['true', 'false']).default('true'),
 });
 
 export type DatabaseConfig =
@@ -45,6 +47,7 @@ export interface ServerConfig {
   logLevel: z.infer<typeof envSchema>['CLINICKEL_LOG_LEVEL'];
   database: DatabaseConfig;
   seedDemo: boolean;
+  demoActivity: boolean;
   webDir: string | undefined;
   /** Absent in the cloud, with an external database, and with no key. */
   backup: { key: Buffer; dataDir: string; copyDir: string | undefined } | undefined;
@@ -116,6 +119,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
           port: values.CLINICKEL_DATABASE_PORT,
         },
     seedDemo,
+    demoActivity: seedDemo && values.CLINICKEL_SEED_DEMO_ACTIVITY === 'true',
     webDir: values.CLINICKEL_WEB_DIR,
     hubState: cloud ? undefined : values.CLINICKEL_HUB_STATE,
     backup:

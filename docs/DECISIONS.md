@@ -539,3 +539,10 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Warnings:** blur and glare warn and never block; a check that cannot judge says "Not checked". The limits are set on drawn pictures and need real photos (6.7).
 - **Kept:** the straightened page only, doctors only, never changed, through the outbox, as base64 text in `paper_pages` so sync carries it unchanged. Rejected: the original photo (large, and shows the table and whatever is on it), and files on disk (a second thing to sync and back up).
 - **Cost:** each page adds up to 600 KB to the database and backups. A page photographed on the wrong record cannot yet be taken off it.
+
+## D085 Demo activity is its own seed, renewed each day (2027-01-02)
+
+- **Where:** `packages/db/src/seed/activity.ts`, run after the demo clinic when the hub starts. History is added once; today's queue and the coming week's bookings once for each day, named by date. Rejected: filling through the API, which cannot write past visits.
+- **Honest signatures:** seeded signed prescriptions record that the safety check did not run.
+- **Off for browser tests:** `CLINICKEL_SEED_DEMO_ACTIVITY=false`, as they count their own tokens and bookings.
+- **Cost:** rows are written directly, so they have no audit entries, and a hub left running past midnight gets the new day's queue at its next start.
