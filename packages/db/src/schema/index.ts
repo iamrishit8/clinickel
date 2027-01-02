@@ -49,3 +49,4 @@ export {
   upiAccounts,
 } from './billing.ts';
 export { expensePayments, expenses, expenseStrikes, vendors } from './expenses.ts';
+export { claimEvents, claimReleases, claims, insurancePolicies } from './insurance.ts';

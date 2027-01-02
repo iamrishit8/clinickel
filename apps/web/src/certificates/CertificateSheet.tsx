@@ -68,11 +68,14 @@ function Body({ one }: { one: Certificate }) {
   }
 }
 
-function Sheet({
+export function CertificatePage({
   one,
   logo,
   address,
+  className = 'ck-slip',
 }: {
+  /** `ck-slip` prints it by itself; a pack of several gives its own. */
+  className?: string;
   one: Certificate;
   logo: string | null;
   address: string | undefined;
@@ -80,7 +83,7 @@ function Sheet({
   const words = messages.en.certificates.sheet;
   const { clinic, doctor } = one.sheet;
   return (
-    <article className="ck-slip ck-user-text p-6" lang="en">
+    <article className={`${className} ck-user-text p-6`} lang="en">
       <SheetHeader sheet={one.sheet} logo={logo} />
       <h1 className="pt-4 text-center text-heading">
         {messages.en.certificates.kinds[one.content.kind]}
@@ -122,6 +125,6 @@ export function useCertificatePrinter(
   return usePrintedSheet<Certificate>(
     (one) =>
       `${messages.en.certificates.kinds[one.content.kind]} ${one.sheet.patient.name} ${one.date}`,
-    (one) => <Sheet one={one} logo={logo} address={address(one)} />,
+    (one) => <CertificatePage one={one} logo={logo} address={address(one)} />,
   );
 }

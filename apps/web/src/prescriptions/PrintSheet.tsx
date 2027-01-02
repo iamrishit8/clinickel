@@ -14,13 +14,22 @@ import {
 } from '../documents/PrintedSheet.tsx';
 import { medicineName, takingInWords } from './describe.ts';
 
-function Sheet({ one, logo }: { one: SignedPrescription; logo: string | null }) {
+export function PrescriptionPage({
+  one,
+  logo,
+  className = 'ck-slip',
+}: {
+  one: SignedPrescription;
+  logo: string | null;
+  /** `ck-slip` prints it by itself; a pack of several gives its own. */
+  className?: string;
+}) {
   const t = messages.en;
   const words = t.prescriptions.sheet;
   const { clinic, doctor } = one.sheet;
   const { items, advice } = one.prescription;
   return (
-    <article className="ck-slip ck-user-text p-6" lang="en">
+    <article className={`${className} ck-user-text p-6`} lang="en">
       <SheetHeader sheet={one.sheet} logo={logo} />
       <SheetPatient
         sheet={one.sheet}
@@ -66,6 +75,6 @@ function Sheet({ one, logo }: { one: SignedPrescription; logo: string | null }) 
 export function usePrescriptionPrinter(logo: string | null) {
   return usePrintedSheet<SignedPrescription>(
     (one) => `Prescription ${one.sheet.patient.name} ${one.date} v${String(one.version)}`,
-    (one) => <Sheet one={one} logo={logo} />,
+    (one) => <PrescriptionPage one={one} logo={logo} />,
   );
 }

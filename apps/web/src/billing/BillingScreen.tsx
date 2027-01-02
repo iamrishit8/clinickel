@@ -1,8 +1,9 @@
 /** Billing: the day's bills, money still due, the cash drawer, expenses, GST and the price list. */
-import { BILLING_PERMISSIONS, type StaffRole } from '@clinickel/core';
+import { BILLING_PERMISSIONS, INSURANCE_PERMISSIONS, type StaffRole } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Tabs } from '@clinickel/ui';
 import { useState } from 'react';
+import { OpenClaims } from '../insurance/OpenClaims.tsx';
 import { allows } from '../patients/allows.ts';
 import { CashPanel } from './CashPanel.tsx';
 import { DayBills } from './DayBills.tsx';
@@ -35,6 +36,15 @@ export function BillingScreen({ roles }: { roles: readonly StaffRole[] }) {
             label: words.dues,
             content: <DuesList roles={roles} active={tab === 'dues'} />,
           },
+          ...(allows(roles, INSURANCE_PERMISSIONS.readClaims)
+            ? [
+                {
+                  value: 'insurance',
+                  label: t.insurance.tab,
+                  content: <OpenClaims roles={roles} active={tab === 'insurance'} />,
+                },
+              ]
+            : []),
           ...(allows(roles, BILLING_PERMISSIONS.readCash)
             ? [
                 {

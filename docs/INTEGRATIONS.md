@@ -46,6 +46,10 @@ No account or key. A hub with demo data serves them in the cloud's place; **no h
 
 The browser's `speechSynthesis` on the display; no account or key. Which voices exist depends on the device: Hindi often needs a language pack, and the screen says when one is missing. Browser tests use a stand-in that records what would be said (`e2e/tv.spec.ts`). **No real voice or TV has been listened to.** Go live (16.1): on the actual display device, install Hindi and English voices, turn on sound, call a token with the internet disconnected, and have a native speaker check the words.
 
+## Insurance
+
+No integration and no adapter: nothing is sent to an insurer or TPA (D104). The claim form is our own and is printed through the browser. No insurer has seen or accepted it, and no real printer has been tried. Cashless claims would need an insurer or TPA agreement.
+
 ## Prescription printing and PDF
 
 No integration: the signed prescription goes through the browser's print dialog, which also saves it as a PDF, so there is nothing to simulate. Browser tests stand in for the dialog and make a PDF from the print layout in Chromium. No real printer has been tried. Signing is not a digital signature: no certificate provider is connected.

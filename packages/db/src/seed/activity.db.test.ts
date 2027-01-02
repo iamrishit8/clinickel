@@ -45,6 +45,7 @@ describe('demo activity', () => {
       'demo-corrections',
       'demo-expenses',
       'demo-last-month-expense',
+      'demo-insurance',
       'demo-cash:2027-01-02',
     ]);
     expect(await seedDemoActivity(test.database, saturday)).toEqual([]);

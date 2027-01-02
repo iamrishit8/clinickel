@@ -132,6 +132,20 @@ flowchart LR
   A --> D[Tally ledgers file] --> E[Tally vouchers file] --> F[Imported in Tally by hand]
 ```
 
+## Insurance claim
+
+```mermaid
+flowchart LR
+  A[Desk records the policy] --> B[Prepare a claim from bills]
+  B --> C[Doctor attaches diagnosis and signed papers]
+  C --> D[Print the pack] --> E[Patient or desk hands it over]
+  B --> D
+  E --> F[Submitted] --> G{Insurer}
+  G -->|question| F
+  G -->|approved| H[Paid]
+  G -->|rejected| I[Bills free to claim again]
+```
+
 ## Build loop
 
 ```mermaid

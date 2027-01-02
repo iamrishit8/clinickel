@@ -1,5 +1,6 @@
 /** Who may read the audit log, and how much of each entry. */
 import { BILLING_PERMISSIONS } from './billing/permissions.ts';
+import { INSURANCE_PERMISSIONS } from './insurance/permissions.ts';
 import { CERTIFICATE_PERMISSIONS } from './certificates/permissions.ts';
 import { CONSENT_PERMISSIONS } from './consent/permissions.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
@@ -58,6 +59,9 @@ const DETAILS: Partial<Record<string, Permission>> = {
   expense: BILLING_PERMISSIONS.readExpenses,
   vendor: BILLING_PERMISSIONS.readExpenses,
   books_export: BILLING_PERMISSIONS.readGst,
+  insurance_policy: INSURANCE_PERMISSIONS.readClaims,
+  // A claim's entries may carry the diagnosis, which the books may not see.
+  claim: INSURANCE_PERMISSIONS.printClaims,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };

@@ -107,3 +107,5 @@ export {
 export * from './dictation/headings.ts';
 export * from './dictation/score.ts';
 export * from './dictation/medicines.ts';
+export * from './insurance/claim.ts';
+export * from './insurance/permissions.ts';

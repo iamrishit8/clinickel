@@ -94,7 +94,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 7.5 Daily cash matching: opening, expected, counted, difference with reason
 - [x] 7.6 Expenses and vendor payments
 - [x] 7.7 GST reports and Tally export
-- [ ] 7.8 Insurance paperwork: policy details, pre-filled claim forms, document pack, claim status
+- [x] 7.8 Insurance paperwork: policy details, pre-filled claim forms, document pack, claim status
 - [ ] 7.9 Printed bills, A4 and thermal
 - [ ] 7.R Phase 7 review and exit test
 
@@ -210,6 +210,7 @@ None.
 
 ## Handoff notes
 
+- **7.8:** Insurance is on the patient’s page and an Insurance tab on Billing: policies, claims from bills, statuses, and a printed pack (our claim form, bills, and the papers a doctor attached) (D104; ARCHITECTURE “Billing”). Migrations 0071, 0072: hub and cloud must both update. Demo: two invented policies, one claim submitted with a diagnosis, one still to send. 7.9: `insurance/PackSheet.tsx` has a plain A4 bill page to replace with the real one. Not covered: the screens against a real hub (browser tests give the answers), a real printer or phone, page breaks of a long pack, prescriptions and certificates drawn inside the printed pack, `pnpm test:e2e` beyond the insurance and billing specs. No insurer has accepted the form; Hindi words need native review.
 - **7.7:** A “GST and Tally” tab on Billing (owner, accountant): sales by rate and HSN/SAC, bill numbers, purchase GST, four CSV files and Tally ledger and voucher XML (D103). No migration. Needs the server; no device cache. Demo: last month’s three paid bills and a supplier bill. 7.R: the exit test’s Tally check is our own tests only; **no file has been imported into Tally** (INTEGRATIONS). 15.2: ledgers and all expenses are read whole on each ask. Not covered: the screen against a real server (browser tests give the answers), a real phone, two GSTINs on screen, `pnpm test:e2e` beyond the billing spec. Tax treatment needs an accountant; Hindi words need native review.
 
 - **7.6:** Expenses and vendor payments are an Expenses tab on Billing (owner, accountant), and “Pay from the drawer” on the Cash tab (owner, desk) (D102; ARCHITECTURE “Billing”). Cash paid out comes out of expected cash. Migrations 0069, 0070: hub and cloud must both update. Demo: three vendors, rent owed, a supplier part paid, petty cash and a struck-off double entry. 7.7: input tax is `expenses.gst_paise` with `vendor_gstin`, leaving out struck-off ones; Tally payments are `expense_payments` that stand. Phase 10: supplier purchases should use `vendors`. Also fixed a flaky audit test (a random device ID could contain the PIN’s digits). Not covered: the screens against a real hub (browser tests give the answers), a real phone, more than one branch on screen, `pnpm test:e2e` beyond the billing spec. Hindi words need native review.

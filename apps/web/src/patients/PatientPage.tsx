@@ -1,6 +1,7 @@
 import { PATIENT_LANGUAGES, type PatientProfile, type PatientSummary } from '@clinickel/contracts';
 import {
   BILLING_PERMISSIONS,
+  INSURANCE_PERMISSIONS,
   CERTIFICATE_PERMISSIONS,
   CLINICAL_PERMISSIONS,
   CONSENT_PERMISSIONS,
@@ -16,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../auth/api.ts';
 import { BillsSection } from '../billing/BillsSection.tsx';
 import { CertificatesSection } from '../certificates/CertificatesSection.tsx';
+import { InsuranceSection } from '../insurance/InsuranceSection.tsx';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { withWaiting } from '../device/send.ts';
@@ -216,6 +218,17 @@ function Profile({
         ) : (
           <BillsSection
             key={`bills ${patient.id} ${String(merged.length)}`}
+            patient={patient}
+            roles={roles}
+          />
+        ))}
+
+      {allows(roles, INSURANCE_PERMISSIONS.readClaims) &&
+        (copy ? (
+          <p className="text-warning">{t.insurance.needsHub}</p>
+        ) : (
+          <InsuranceSection
+            key={`insurance ${patient.id} ${String(merged.length)}`}
             patient={patient}
             roles={roles}
           />

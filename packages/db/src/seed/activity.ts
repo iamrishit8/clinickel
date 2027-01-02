@@ -52,6 +52,7 @@ import {
   expensePaymentsOn,
   listVendors,
 } from '../expenses.ts';
+import { addClaim, addClaimEvent, addClaimRelease, addPolicy } from '../insurance.ts';
 import { insertConsentEvent } from '../consent.ts';
 import { addCancellation, addCertificate } from '../certificates.ts';
 import {
@@ -64,8 +65,9 @@ import {
   saveNoteSection,
 } from '../clinical.ts';
 import type { Database, TenantTx } from '../database.ts';
+import { currentPatients } from '../patients.ts';
 import { findClinic, findMembership, listBranches } from '../identity.ts';
-import { addSignedPrescription, savePrescriptionRow } from '../prescriptions.ts';
+import { addSignedPrescription, savePrescriptionRow, signedFor } from '../prescriptions.ts';
 import { queueOn } from '../queue.ts';
 import {
   appointments,
@@ -1109,6 +1111,86 @@ async function seedLastMonthExpense(tx: TenantTx, context: SeedContext, now: Dat
 }
 
 /**
+ * Insurance paperwork: two policies, a claim submitted with the papers a doctor attached to it,
+ * and one still to be sent. All invented.
+ */
+async function seedInsurance(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const staff = (role: 'owner' | 'receptionist' | 'doctor') =>
+    id(`staff:${DEMO_STAFF.findIndex(([, one]) => one === role)}`);
+  const desk = staff('receptionist');
+  const at = lastMonthAt(now, '20');
+  const claimants = [
+    {
+      who: [0, 0] as Who,
+      insurer: 'Sahyadri General Insurance (invented)',
+      tpa: 'Demo TPA Services',
+      policyNumber: 'SGI/OPD/2026/00417',
+      validTo: dayFrom(now, 200),
+      sent: true,
+    },
+    {
+      who: [1, 0] as Who,
+      insurer: 'Deccan Health Cover (invented)',
+      tpa: null,
+      policyNumber: 'DHC-7781-2205',
+      validTo: null,
+      sent: false,
+    },
+  ];
+  for (const { who, insurer, tpa, policyNumber, validTo, sent } of claimants) {
+    const patientId = patientOf(context, who);
+    const [patient] = await currentPatients(tx, [patientId]);
+    const bill = (await billsFor(tx, [patientId])).findLast((one) => one.totalPaise > 0);
+    if (!patient || !bill) continue;
+    const policy = {
+      insurer,
+      tpa,
+      policyNumber,
+      memberId: null,
+      holderName: patient.fullName,
+      relation: 'self' as const,
+      employer: null,
+      validFrom: validTo && dayFrom(now, -165),
+      validTo,
+    };
+    const policyId = await addPolicy(tx, { clinicId, patientId, ...policy });
+    const claimId = await addClaim(tx, {
+      clinicId,
+      patientId,
+      branchId: bill.branchId,
+      membershipId: desk,
+      policyId,
+      policy,
+      billIds: [bill.id],
+      claimedPaise: bill.totalPaise,
+      preparedAt: at,
+    });
+    const event = { clinicId, claimId, membershipId: desk };
+    await addClaimEvent(tx, { ...event, status: 'prepared', date: dayFrom(at, 0), at });
+    if (!sent) continue;
+    const later = new Date(at.getTime() + 3_600_000);
+    await addClaimEvent(tx, {
+      ...event,
+      status: 'submitted',
+      date: dayFrom(later, 0),
+      reference: 'SGI-C-55012',
+      at: later,
+    });
+    const [signed] = await signedFor(tx, [patientId]);
+    await addClaimRelease(tx, {
+      clinicId,
+      claimId,
+      membershipId: staff('doctor'),
+      diagnosis: 'Minor wound, dressed (invented)',
+      prescriptionIds: signed ? [signed.id] : [],
+      certificateIds: [],
+      releasedAt: later,
+    });
+  }
+}
+
+/**
  * The cash drawer: yesterday counted a little short, with the reason, and today opened with what
  * was left. A day someone has already used is left alone.
  */
@@ -1227,6 +1309,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-last-month-expense',
       run: (tx, context) => seedLastMonthExpense(tx, context, now),
+    },
+    {
+      name: 'demo-insurance',
+      run: (tx, context) => seedInsurance(tx, context, now),
     },
     {
       name: `demo-cash:${dayFrom(now, 0)}`,

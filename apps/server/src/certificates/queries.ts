@@ -3,12 +3,14 @@ import {
   patientInput,
   verifyCertificateInput,
   type CertificateCheck,
+  type Certificate,
   type Certificates,
 } from '@clinickel/contracts';
 import { AppError, CERTIFICATE_PERMISSIONS as may, queueCopy, todayInIndia } from '@clinickel/core';
 import {
   cancellationsOf,
   certificatesFor,
+  type CertificateRow,
   currentPatients,
   findCertificate,
   findClinic,
@@ -17,6 +19,30 @@ import {
   patientGroup,
 } from '@clinickel/db';
 import { defineQuery } from '../pipeline/command.ts';
+
+/** A certificate as shown, with the first cancellation of it if there is one. */
+export function shownCertificate(
+  row: CertificateRow,
+  cancellations: Awaited<ReturnType<typeof cancellationsOf>>,
+  staff: ReadonlyMap<string, string>,
+): Certificate {
+  const cancelled = cancellations.find((one) => one.certificateId === row.id);
+  return {
+    id: row.id,
+    date: row.date,
+    issuedAt: row.issuedAt.toISOString(),
+    code: row.code,
+    content: row.content,
+    sheet: row.sheet,
+    cancelled: cancelled
+      ? {
+          at: cancelled.cancelledAt.toISOString(),
+          by: staff.get(cancelled.membershipId) ?? null,
+          reason: cancelled.reason,
+        }
+      : null,
+  };
+}
 
 export const readCertificates = defineQuery({
   permission: may.readCertificates,
@@ -36,24 +62,7 @@ export const readCertificates = defineQuery({
     const staff = new Map((await listMemberships(tx)).map((one) => [one.id, one.fullName]));
     const result: Certificates = {
       today: todayInIndia(new Date()),
-      certificates: rows.map((row) => {
-        const cancelled = cancellations.find((one) => one.certificateId === row.id);
-        return {
-          id: row.id,
-          date: row.date,
-          issuedAt: row.issuedAt.toISOString(),
-          code: row.code,
-          content: row.content,
-          sheet: row.sheet,
-          cancelled: cancelled
-            ? {
-                at: cancelled.cancelledAt.toISOString(),
-                by: staff.get(cancelled.membershipId) ?? null,
-                reason: cancelled.reason,
-              }
-            : null,
-        };
-      }),
+      certificates: rows.map((row) => shownCertificate(row, cancellations, staff)),
     };
     return { result, viewed: [{ entityType: 'certificate', entityId: patient.id }] };
   },

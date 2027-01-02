@@ -65,3 +65,4 @@ export { seedDemoActivity } from './seed/activity.ts';
 export * from './certificates.ts';
 export * from './billing.ts';
 export * from './expenses.ts';
+export * from './insurance.ts';

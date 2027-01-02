@@ -148,6 +148,14 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/cash': ['owner', 'receptionist', 'accountant'],
   'POST /api/billing/cash/open': ['owner', 'receptionist'],
   'POST /api/billing/cash/count': ['owner', 'receptionist'],
+  'POST /api/insurance/patient': ['owner', 'doctor', 'receptionist', 'accountant'],
+  'POST /api/insurance/open': ['owner', 'doctor', 'receptionist', 'accountant'],
+  'POST /api/insurance/choices': ['doctor'],
+  'POST /api/insurance/pack': ['owner', 'doctor', 'receptionist'],
+  'POST /api/insurance/policies/save': ['owner', 'receptionist'],
+  'POST /api/insurance/prepare': ['owner', 'receptionist'],
+  'POST /api/insurance/status': ['owner', 'receptionist', 'accountant'],
+  'POST /api/insurance/release': ['doctor'],
   'POST /api/billing/expenses': ['owner', 'accountant'],
   'POST /api/billing/gst': ['owner', 'accountant'],
   'POST /api/billing/books/file': ['owner', 'accountant'],
@@ -451,6 +459,8 @@ describe('another clinic', () => {
     serviceId: '',
     vendorId: '',
     expenseId: '',
+    policyId: '',
+    claimId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -601,13 +611,41 @@ describe('another clinic', () => {
         gstPaise: 0,
       })
     ).result.expenseId;
-    await body(owner, 'POST /api/billing/issue', {
-      patientId: theirs.patientId,
-      branchId: theirs.branchId,
-      lines: [{ kind: 'service', serviceId: theirs.serviceId, quantity: 1, pricePaise: 12_300 }],
-    });
+    const { result: issued } = await body<{ result: { billId: string } }>(
+      owner,
+      'POST /api/billing/issue',
+      {
+        patientId: theirs.patientId,
+        branchId: theirs.branchId,
+        lines: [{ kind: 'service', serviceId: theirs.serviceId, quantity: 1, pricePaise: 12_300 }],
+      },
+    );
+    theirs.policyId = (
+      await body<{ result: { policyId: string } }>(owner, 'POST /api/insurance/policies/save', {
+        patientId: theirs.patientId,
+        insurer: 'Zubin Assurance',
+        tpa: null,
+        policyNumber: 'ZUBIN-77',
+        memberId: null,
+        holderName: 'Zubin Contractor',
+        relation: 'self',
+        employer: null,
+        validFrom: null,
+        validTo: null,
+        active: true,
+      })
+    ).result.policyId;
+    theirs.claimId = (
+      await body<{ result: { claimId: string } }>(owner, 'POST /api/insurance/prepare', {
+        patientId: theirs.patientId,
+        policyId: theirs.policyId,
+        billIds: [issued.billId],
+      })
+    ).result.claimId;
     secrets.push(
       'Zubin dressing',
+      'Zubin Assurance',
+      'ZUBIN-77',
       'Zubin Heart Centre',
       'Zubin palpitations',
       'Zubin fever',
@@ -688,6 +726,10 @@ describe('another clinic', () => {
       ['POST /api/billing/gst', { from: '2020-01-01', to: '2020-12-31' }],
       ['POST /api/billing/books/file', { from: '2020-01-01', to: '2020-12-31', file: 'rates' }],
       ['POST /api/billing/patient', { patientId }],
+      ['POST /api/insurance/patient', { patientId }],
+      ['POST /api/insurance/open', {}],
+      ['POST /api/insurance/choices', { claimId: theirs.claimId }],
+      ['POST /api/insurance/pack', { claimId: theirs.claimId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
       ['POST /api/consent/overview', { patientId }],
@@ -700,7 +742,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|expenses\/(pay|strike)|vendors\/save|billing\/(services|gstin|issue|upi|pay|cash\/|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|expenses\/(pay|strike)|vendors\/save|billing\/(services|gstin|issue|upi|pay|cash\/|refund|strike|discount-limit|discounts\/(ask|decide|issue))|insurance\/(policies|prepare|status|release)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -710,7 +752,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|clinical\/ink|paper\/|vitals\/read|certificates\/read|billing\/patient|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|clinical\/ink|paper\/|vitals\/read|certificates\/read|billing\/patient|insurance\/(patient|choices|pack)|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -750,6 +792,32 @@ describe('another clinic', () => {
       guardian: null,
     };
     const writes: [route: string, input: unknown][] = [
+      [
+        'POST /api/insurance/policies/save',
+        {
+          patientId,
+          policyId: theirs.policyId,
+          insurer: 'Changed',
+          tpa: null,
+          policyNumber: 'Changed',
+          memberId: null,
+          holderName: 'Changed',
+          relation: 'self',
+          employer: null,
+          validFrom: null,
+          validTo: null,
+          active: true,
+        },
+      ],
+      ['POST /api/insurance/prepare', { patientId, policyId: theirs.policyId, billIds: [newId()] }],
+      [
+        'POST /api/insurance/status',
+        { claimId: theirs.claimId, seen: 'prepared', status: 'submitted' },
+      ],
+      [
+        'POST /api/insurance/release',
+        { claimId: theirs.claimId, diagnosis: 'Changed', prescriptionIds: [], certificateIds: [] },
+      ],
       ['POST /api/identity/set-opening-hours', { branchId, periods: [] }],
       [
         'POST /api/identity/set-doctor-profile',

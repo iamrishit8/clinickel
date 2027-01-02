@@ -699,3 +699,14 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Who:** owner and accountant. Each file taken is written to the audit log.
 - **Offline:** needs the server (hub or cloud) the device talks to; the screen says so. The figures are what that server holds.
 - **Ask the accountant:** whether one Patients ledger suits them, and the ledger names and groups.
+
+## D104 Insurance papers are filled from the records and handed over by people; a doctor chooses what is clinical (2027-01-02)
+
+- **Reimbursement only:** the patient pays the clinic and claims. Cashless claims, where an insurer pays the clinic, need an insurer or TPA agreement and a way to book their money; not built.
+- **Our own form:** one outpatient claim form, filled from the policy, patient and bills, with blanks left where nothing is recorded. Insurers have their own forms, which differ and change; the printed pack goes with theirs. Rejected: copying any insurer's form.
+- **Nothing is sent:** no insurer or TPA is contacted, so there is no adapter. Status is what a person records.
+- **Ledger:** a claim copies the policy as it stood; claims, statuses and releases are only added. A wrong status is put right by a further one with a reason. A bill is on one claim at a time, freed by rejection or withdrawal, and the amount claimed is the bills' total. A status moves no money in the books.
+- **Clinical papers:** the desk prepares and prints, but sees no clinical record. A doctor attaches the diagnosis (typed for the claim), signed prescriptions and certificates; only then do they print, for owner, desk and doctors. One since replaced or cancelled is left out. A claim with a cancelled bill does not print.
+- **Policy dates:** a bill outside them is flagged; without both dates the screen says they were not checked. Cover for an illness or item is never judged.
+- **Offline:** on the hub it all works with no internet. A device that cannot reach the hub shows and queues nothing, and says so.
+- **Not done:** scanned ID or policy cards and reports in the pack (a checklist asks for them), inpatient claim forms, reminders for claims left waiting.
