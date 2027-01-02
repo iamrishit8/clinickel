@@ -38,6 +38,7 @@ describe('demo activity', () => {
       'demo-paper-checked',
       'demo-history',
       'demo-day:2027-01-02',
+      'demo-bills:2027-01-02',
     ]);
     expect(await seedDemoActivity(test.database, saturday)).toEqual([]);
     const demo = await read();
@@ -63,7 +64,10 @@ describe('demo activity', () => {
 
   it('adds only a new day’s queue and bookings the next day', async () => {
     const before = await read();
-    expect(await seedDemoActivity(test.database, sunday)).toEqual(['demo-day:2027-01-03']);
+    expect(await seedDemoActivity(test.database, sunday)).toEqual([
+      'demo-day:2027-01-03',
+      'demo-bills:2027-01-03',
+    ]);
     const after = await read();
     expect(after.signed).toHaveLength(before.signed.length);
     expect(after.tokens.some((one) => one.date === '2027-01-03')).toBe(true);

@@ -81,6 +81,16 @@ stateDiagram-v2
 
 A draft is not part of the record. Dictated note text is checked and placed by section; dictated medicines are ticked like those from paper.
 
+## Bill
+
+```mermaid
+flowchart LR
+  A[Find patient] --> B[Choose items] --> C[Total and GST shown] --> D{Issue}
+  D -->|price changed| C
+  D -->|hub out of reach| C
+  D -->|accepted| E[Numbered bill, never edited]
+```
+
 ## Build loop
 
 ```mermaid

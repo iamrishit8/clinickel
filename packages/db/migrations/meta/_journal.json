@@ -414,6 +414,20 @@
       "when": 1798877017309,
       "tag": "0058_protect-paper-reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798884706245,
+      "tag": "0059_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798884707029,
+      "tag": "0060_protect-billing",
+      "breakpoints": true
     }
   ]
 }

@@ -130,6 +130,12 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/certificates/read': ['doctor'],
   'POST /api/certificates/issue': ['doctor'],
   'POST /api/certificates/cancel': ['doctor'],
+  'GET /api/billing/prices': ['owner', 'doctor', 'receptionist', 'pharmacist', 'accountant'],
+  'POST /api/billing/services/save': ownerOnly,
+  'POST /api/billing/gstin': ownerOnly,
+  'POST /api/billing/day': ['owner', 'receptionist', 'pharmacist', 'accountant'],
+  'POST /api/billing/patient': ['owner', 'receptionist', 'pharmacist', 'accountant'],
+  'POST /api/billing/issue': ['owner', 'receptionist'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -417,6 +423,7 @@ describe('another clinic', () => {
     medicineId: '',
     templateId: '',
     certificateId: '',
+    serviceId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -539,7 +546,23 @@ describe('another clinic', () => {
           patientId: theirs.patientId,
         })
       ).certificates[0]?.id ?? '';
+    theirs.serviceId = (
+      await body<{ result: { serviceId: string } }>(owner, 'POST /api/billing/services/save', {
+        name: 'Zubin dressing',
+        kind: 'procedure',
+        pricePaise: 12_300,
+        gstRate: null,
+        taxCode: null,
+        active: true,
+      })
+    ).result.serviceId;
+    await body(owner, 'POST /api/billing/issue', {
+      patientId: theirs.patientId,
+      branchId: theirs.branchId,
+      lines: [{ kind: 'service', serviceId: theirs.serviceId, quantity: 1, pricePaise: 12_300 }],
+    });
     secrets.push(
+      'Zubin dressing',
       'Zubin Heart Centre',
       'Zubin palpitations',
       'Zubin fever',
@@ -610,6 +633,9 @@ describe('another clinic', () => {
       ['POST /api/prescriptions/check', { patientId, items: [] }],
       ['POST /api/prescriptions/habits', {}],
       ['POST /api/certificates/read', { patientId }],
+      ['GET /api/billing/prices'],
+      ['POST /api/billing/day', {}],
+      ['POST /api/billing/patient', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
       ['POST /api/consent/overview', { patientId }],
@@ -622,7 +648,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -632,7 +658,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|clinical\/ink|paper\/|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|clinical\/ink|paper\/|vitals\/read|certificates\/read|billing\/patient|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -689,6 +715,29 @@ describe('another clinic', () => {
         { ...membership('doctor', ['doctor']), staffId, branches: 'all', active: false },
       ],
       ['POST /api/identity/revoke-device', { deviceId }],
+      [
+        'POST /api/billing/services/save',
+        {
+          serviceId: theirs.serviceId,
+          name: 'Changed',
+          kind: 'other',
+          pricePaise: 1,
+          gstRate: null,
+          taxCode: null,
+          active: false,
+        },
+      ],
+      ['POST /api/billing/gstin', { branchId, gstin: null }],
+      [
+        'POST /api/billing/issue',
+        {
+          patientId,
+          branchId,
+          lines: [
+            { kind: 'service', serviceId: theirs.serviceId, quantity: 1, pricePaise: 12_300 },
+          ],
+        },
+      ],
       ['POST /api/schedule/set-doctor-schedule', { staffId, branchId, sessions: [] }],
       [
         'POST /api/schedule/add-holiday',

@@ -615,3 +615,18 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 
 - **Count:** a reader can skip a line without saying so, leaving nothing on screen to tick. Before adding from a page, or from a dictation with at least one medicine found, the doctor ticks that the medicines were counted (`reviewKeys`, key `complete`), which the server requires. It prompts a look and cannot find the line. Rejected: a warning only, which is read once and then not at all.
 - **Exit:** "no wrong medicine or dose passes unflagged" is met in the sense of D092: none can reach the record without the doctor's tick on it. It is not met in the sense of every wrong value being marked doubtful, which no check can do for a confident misreading. Rejected: marking every value doubtful, which would make the mark say nothing.
+
+## D094 Bills are priced by the hub from the clinic's lists, include GST, and are never edited (2027-01-02)
+
+- **Lines:** a listed item or a doctor's consultation or follow-up fee. The request sends the price shown; the hub takes its own and refuses if they differ. Rejected: free-text lines and typed prices, which would bill anything and go round the discount limits of 7.4. A missing item is added by the owner, which works offline.
+- **GST per item:** exempt, or 0, 5, 18 or 40%. Prices include it, so the total is the listed price. Consultations are exempt (SAC 999312). Supplies are within one state, so half is CGST and half SGST, equal to the paisa; no IGST. **Rates, codes and which items are exempt need the clinic's accountant.**
+- **GSTIN by branch**, checked including its check character. Without one no GST is charged or shown. The bill is named a bill, bill of supply, tax invoice or invoice-cum-bill of supply from what is on it.
+- **No round-off** to whole rupees: prices set in whole rupees give whole totals.
+- **Who:** the owner sets prices and GSTINs; owner and receptionist issue; pharmacist and accountant read. A doctor who is not also one of these sees no bills. Pharmacists issue from 10.3, with medicine sales.
+- **Append-only.** A wrong bill is cancelled by a credit note (7.3), not changed.
+
+## D095 Each server numbers its own bills, by branch and financial year (2027-01-02)
+
+- **Number:** two characters from the branch's ID, `H` for the hub or `C` for the cloud, the financial year and a serial, such as `4KH/2627-00001` (GST allows 16 characters and several series). The serial is the highest held plus one, taken with the clinic row locked.
+- **Why:** hub and cloud cannot ask each other during an outage. Rejected: numbers given later by the cloud, which would leave a printed bill without one.
+- **Risk:** a hub restored or replaced before it has every bill it issued back could reuse a number; two hubs billing for one branch would too. The second bill then cannot be applied on the other side and waits in `sync_held`, which the owner's screen reports.

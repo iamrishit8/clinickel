@@ -7,9 +7,11 @@ import {
   letterheads,
   openingPeriods,
   patients,
+  services,
+  taxRegistrations,
 } from '../schema/index.ts';
 import type { Database } from '../database.ts';
-import { DEMO_HOUSEHOLDS, DEMO_STAFF, demoPhone } from './demo-data.ts';
+import { DEMO_GSTIN, DEMO_HOUSEHOLDS, DEMO_SERVICES, DEMO_STAFF, demoPhone } from './demo-data.ts';
 import { runSeeds, type Seed } from './framework.ts';
 
 export const DEMO_CLINIC_ID = '019b76da-a800-7000-8000-00000000d300';
@@ -131,8 +133,39 @@ const demoSchedules: Seed = {
   },
 };
 
-/** Later phases append their own seeds here (medicines, bills). */
-export const DEMO_SEEDS: readonly Seed[] = [clinic, staff, demoPatients, demoSetup, demoSchedules];
+/**
+ * A price list with exempt and taxed items, and an invented GSTIN for the branch, so that a bill
+ * shows both kinds of line.
+ */
+const demoPrices: Seed = {
+  name: 'demo-prices',
+  async run(tx, { clinicId, id }) {
+    await tx.insert(services).values(
+      DEMO_SERVICES.map(([name, kind, rupees, gstRate, taxCode], index) => ({
+        id: id(`service:${index}`),
+        clinicId,
+        name,
+        kind,
+        pricePaise: rupees * 100,
+        gstRate,
+        taxCode,
+      })),
+    );
+    await tx
+      .insert(taxRegistrations)
+      .values({ clinicId, branchId: id('branch:1'), gstin: DEMO_GSTIN });
+  },
+};
+
+/** Later phases append their own seeds here. */
+export const DEMO_SEEDS: readonly Seed[] = [
+  clinic,
+  staff,
+  demoPatients,
+  demoSetup,
+  demoSchedules,
+  demoPrices,
+];
 
 export function seedDemoClinic(database: Database): Promise<string[]> {
   return runSeeds(database, DEMO_CLINIC_ID, DEMO_SEEDS);

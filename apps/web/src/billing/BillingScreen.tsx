@@ -1,0 +1,43 @@
+/** Billing: the day's bills and the price list. */
+import type { StaffRole } from '@clinickel/core';
+import { useI18n } from '@clinickel/i18n/react';
+import { Tabs } from '@clinickel/ui';
+import { useState } from 'react';
+import { DayBills } from './DayBills.tsx';
+import { PriceListPanel } from './PriceListPanel.tsx';
+import { usePriceList } from './usePriceList.ts';
+
+export function BillingScreen({ roles }: { roles: readonly StaffRole[] }) {
+  const { t } = useI18n();
+  const words = t.billing;
+  const [tab, setTab] = useState('bills');
+  const { answer, problem, refresh } = usePriceList(tab === 'prices');
+
+  return (
+    <div>
+      <Tabs
+        label={t.sections.billing.label}
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { value: 'bills', label: words.bills, content: <DayBills roles={roles} /> },
+          {
+            value: 'prices',
+            label: words.priceList,
+            content: answer ? (
+              <PriceListPanel prices={answer} roles={roles} onChanged={refresh} />
+            ) : (
+              <p className={problem ? 'text-warning' : 'text-muted'}>
+                {problem === 'unreachable'
+                  ? words.needsHub
+                  : problem
+                    ? words.loadFailed
+                    : t.ui.loading}
+              </p>
+            ),
+          },
+        ]}
+      />
+    </div>
+  );
+}

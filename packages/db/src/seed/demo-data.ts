@@ -109,3 +109,17 @@ export const DEMO_HOUSEHOLDS: readonly Household[] = [
     ],
   },
 ];
+
+/** Invented, but with a true check character, so that the app accepts it. */
+export const DEMO_GSTIN = '27AAAAA0000A1Z2';
+
+/** Name, kind, price in rupees, GST percent (null: exempt), SAC code. */
+export const DEMO_SERVICES = [
+  ['Dressing', 'procedure', 150, null, '999312'],
+  ['Nebulisation', 'procedure', 200, null, '999312'],
+  ['ECG', 'test', 300, null, '999316'],
+  ['Injection charge', 'procedure', 100, null, '999312'],
+  ['Random blood sugar (finger prick)', 'test', 80, null, '999316'],
+  ['Cosmetic skin peel', 'procedure', 1500, 5, '999722'],
+  ['Copy of records', 'other', 118, 18, '998599'],
+] as const;

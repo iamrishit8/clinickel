@@ -248,6 +248,17 @@ Medical and fitness certificates and referral letters (D080): rules in `core/cer
 - `/api/public/certificate` answers whoever has the code with the clinic, doctor, registration number, patient's name, type, dates and whether it is cancelled: never the illness or a referral's reason. A copy that has not heard from the clinic lately says a cancellation may be missing.
 - **Offline:** issuing, cancelling, the list and printing need the hub and no internet. Nothing is queued: with the hub away the screen says so and what is typed stays until the page is closed or reloaded. Checking a code needs the certificate to have reached the cloud; until then the page says it was not found, and why that can be.
 
+## Billing
+
+The price list, GSTINs and bills (D094, D095): rules in `core/billing`, server in `apps/server/src/billing` (`/api/billing/prices`, `/services/save`, `/gstin`, `/day`, `/patient`, `/issue`), screens in `apps/web/src/billing` (the Billing section and "Bills" on the patient's page).
+
+- `services`: the items a clinic charges for, each exempt or at a GST rate, price inclusive. Consultations are priced from `doctor_profiles`, not listed again.
+- `tax_registrations`: a branch's GSTIN, or none.
+- `bills` can only be added to. A bill keeps its lines, the tax in each, totals, and the clinic, branch and patient's name as they stood. Money is whole paise. Payments (7.2) and credit notes (7.3) refer to a bill; nothing rewrites it. Read a patient's bills across `patientGroup`.
+- `billLine`, `billTotals` and `billDocument` are used by both the screen's preview and the hub.
+- Numbers: one series per branch and issuing server (`H` hub, `C` cloud), restarting each April.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub issues nothing and keeps nothing: the choices stay on screen, and pressing Issue again with them unchanged makes one bill. Between hub and cloud, bills are only added; a price or GSTIN changed on both takes the later save.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

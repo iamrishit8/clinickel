@@ -32,3 +32,4 @@ export { medicines } from './medicines.ts';
 export { prescriptions, signedPrescriptions } from './prescriptions.ts';
 export { certificateCancellations, certificates } from './certificates.ts';
 export { prescriptionTemplates } from './templates.ts';
+export { bills, services, taxRegistrations } from './billing.ts';

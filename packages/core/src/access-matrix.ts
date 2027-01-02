@@ -1,4 +1,5 @@
 import { AUDIT_PERMISSIONS } from './audit.ts';
+import { BILLING_PERMISSIONS } from './billing/permissions.ts';
 import { CERTIFICATE_PERMISSIONS } from './certificates/permissions.ts';
 import { CONSENT_PERMISSIONS } from './consent/permissions.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
@@ -33,4 +34,5 @@ export const ALL_PERMISSIONS: readonly Permission[] = [
   PRESCRIPTION_PERMISSIONS,
   MEDICINE_PERMISSIONS,
   CERTIFICATE_PERMISSIONS,
+  BILLING_PERMISSIONS,
 ].flatMap((set) => Object.values(set));

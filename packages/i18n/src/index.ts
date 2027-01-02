@@ -1,6 +1,7 @@
 export {
   formatDate,
   formatDateTime,
+  formatMoney,
   formatNumber,
   formatTime,
   plural,

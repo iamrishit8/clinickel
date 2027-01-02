@@ -24,6 +24,10 @@ export type CoreModule = (typeof CORE_MODULES)[number];
 
 export * from './access-matrix.ts';
 export * from './audit.ts';
+export * from './billing/gstin.ts';
+export * from './billing/number.ts';
+export * from './billing/permissions.ts';
+export * from './billing/tax.ts';
 export * from './consent/notices.ts';
 export * from './consent/permissions.ts';
 export * from './consent/rules.ts';

@@ -39,6 +39,9 @@ import {
   medicines,
   certificateCancellations,
   certificates,
+  bills,
+  services,
+  taxRegistrations,
   prescriptions,
   signedPrescriptions,
   prescriptionTemplates,
@@ -113,6 +116,9 @@ const TABLES: readonly SyncedTable[] = [
   { table: signedPrescriptions, key: ['id'], appendOnly: true },
   { table: certificates, key: ['id'], appendOnly: true },
   { table: certificateCancellations, key: ['id'], appendOnly: true },
+  { table: services, key: ['id'] },
+  { table: taxRegistrations, key: ['clinic_id', 'branch_id'] },
+  { table: bills, key: ['id'], appendOnly: true },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

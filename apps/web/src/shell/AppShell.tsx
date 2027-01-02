@@ -9,6 +9,7 @@ import { AccountDialog } from '../auth/AccountDialog.tsx';
 import type { SessionControls } from '../auth/session.ts';
 import { OutboxProvider, useOutboxFor } from '../device/outbox.ts';
 import { OutboxBanner } from '../device/OutboxBanner.tsx';
+import { BillingScreen } from '../billing/BillingScreen.tsx';
 import { HubScreen } from '../hub/HubScreen.tsx';
 import { MedicinesScreen } from '../medicines/MedicinesScreen.tsx';
 import { PatientsScreen } from '../patients/PatientsScreen.tsx';
@@ -93,6 +94,7 @@ function Screen({
     return <QueueScreen roles={roles} staffId={staffId} signOut={controls.signOut} />;
   if (section === 'appointments') return <AppointmentsScreen roles={roles} />;
   if (section === 'activity') return <ActivityLog />;
+  if (section === 'billing') return <BillingScreen roles={roles} />;
   if (section === 'hub') return <HubScreen identity={identity} controls={controls} />;
   if (section === 'settings') return <SetupScreen staffId={staffId} />;
   // Attendance and pay, which the accountant's screen is for, come later.

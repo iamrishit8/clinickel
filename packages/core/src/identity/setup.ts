@@ -4,11 +4,11 @@
 export const MAX_FEE_PAISE = 10_000_000;
 
 /** Rupees as typed, in whole paise. `undefined` if it is not an amount that can be a fee. */
-export function paiseFromRupees(text: string): number | undefined {
+export function paiseFromRupees(text: string, max = MAX_FEE_PAISE): number | undefined {
   const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim().replace(/,/g, ''));
   if (!match) return undefined;
   const paise = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return paise <= MAX_FEE_PAISE ? paise : undefined;
+  return paise <= max ? paise : undefined;
 }
 
 export const rupeesFromPaise = (paise: number) =>

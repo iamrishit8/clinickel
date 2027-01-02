@@ -1,4 +1,5 @@
 /** Who may read the audit log, and how much of each entry. */
+import { BILLING_PERMISSIONS } from './billing/permissions.ts';
 import { CERTIFICATE_PERMISSIONS } from './certificates/permissions.ts';
 import { CONSENT_PERMISSIONS } from './consent/permissions.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
@@ -47,6 +48,9 @@ const DETAILS: Partial<Record<string, Permission>> = {
   vitals: VITALS_PERMISSIONS.read,
   medicine: MEDICINE_PERMISSIONS.readMedicines,
   certificate: CERTIFICATE_PERMISSIONS.readCertificates,
+  service: BILLING_PERMISSIONS.listServices,
+  tax_registration: BILLING_PERMISSIONS.listServices,
+  bill: BILLING_PERMISSIONS.readBills,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };
@@ -68,6 +72,8 @@ const NOT_ABOUT_PATIENTS = new Set([
   'letterhead',
   'hub',
   'medicine',
+  'service',
+  'tax_registration',
   'waiting_screen',
   'delay_notice',
 ]);

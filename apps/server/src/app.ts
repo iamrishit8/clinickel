@@ -31,6 +31,7 @@ import { connectRoutes, encryptedOrLocal, type LocalTls } from './hub/access.ts'
 import { healthRoutes, type HealthCheck } from './health.ts';
 import { identityRoutes } from './identity/routes.ts';
 import { clinicalRoutes } from './encounters/routes.ts';
+import { billingRoutes } from './billing/routes.ts';
 import { certificateRoutes } from './certificates/routes.ts';
 import { vitalsRoutes } from './vitals/routes.ts';
 import { consentRoutes } from './consent/routes.ts';
@@ -218,6 +219,10 @@ export function createApp({
     );
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
+    app.route(
+      '/api/billing',
+      billingRoutes(api.database, api.auth, config.mode === 'cloud' ? 'C' : 'H'),
+    );
     app.route('/api/consent', consentRoutes(api.database, api.auth));
     app.route('/api/prescriptions', prescriptionRoutes(api.database, api.auth, drugs));
     app.route('/api/medicines', medicineRoutes(api.database, api.auth, drugs));

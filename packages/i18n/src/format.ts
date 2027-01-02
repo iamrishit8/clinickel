@@ -6,6 +6,15 @@ export function formatNumber(locale: Locale, value: number) {
   return value.toLocaleString(localeInfo[locale].formats);
 }
 
+/** Rupees from paise, such as ₹1,25,000 or ₹59.50. */
+export function formatMoney(locale: Locale, paise: number) {
+  return (paise / 100).toLocaleString(localeInfo[locale].formats, {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+  });
+}
+
 export function formatTime(locale: Locale, time: Date) {
   return time.toLocaleTimeString(localeInfo[locale].formats);
 }

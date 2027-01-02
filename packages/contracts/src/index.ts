@@ -27,3 +27,4 @@ export * from './certificates.ts';
 export * from './ink.ts';
 export * from './paper.ts';
 export * from './dictation.ts';
+export * from './billing.ts';

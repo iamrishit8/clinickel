@@ -5,6 +5,12 @@
  */
 import {
   momentInIndia,
+  billDocument,
+  billLine,
+  billNumber,
+  billSeries,
+  billTotals,
+  financialYear,
   NOTE_SECTIONS,
   NOTICE_VERSION,
   priorityOnArrival,
@@ -13,6 +19,7 @@ import {
   type PrescriptionSheet,
 } from '@clinickel/core';
 import { eq } from 'drizzle-orm';
+import { addBill, lastBillSequence, listServices, listTaxRegistrations } from '../billing.ts';
 import { insertConsentEvent } from '../consent.ts';
 import { addCancellation, addCertificate } from '../certificates.ts';
 import {
@@ -48,7 +55,7 @@ import {
 } from './activity-data.ts';
 import { DEMO_CLINIC_ID } from './demo.ts';
 import { DEMO_PAGE_DRAFT, DEMO_PAGE_IMAGE } from './demo-page.ts';
-import { DEMO_HOUSEHOLDS } from './demo-data.ts';
+import { DEMO_HOUSEHOLDS, DEMO_STAFF } from './demo-data.ts';
 import { runSeeds, type Seed, type SeedContext } from './framework.ts';
 
 const DAY = 86_400_000;
@@ -620,6 +627,68 @@ async function seedBookings(tx: TenantTx, context: SeedContext, now: Date) {
   }
 }
 
+/** Bills at the counter: today's, so the day's list is never empty, and from the items sold. */
+async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const clinic = await findClinic(tx);
+  const [branch] = await listBranches(tx);
+  if (!clinic || !branch) throw new Error('The demo clinic is not seeded');
+  const items = await listServices(tx);
+  const gstin =
+    (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
+  const date = dayFrom(now, 0);
+  const series = billSeries(branch.id, 'H');
+  const year = financialYear(date);
+  const bills: { who: Who; names: string[] }[] = [
+    { who: [0, 0], names: ['Dressing', 'Injection charge'] },
+    { who: [1, 0], names: ['ECG', 'Random blood sugar (finger prick)'] },
+    { who: [2, 0], names: ['Nebulisation', 'Copy of records'] },
+  ];
+  const { name, address, city, state, pinCode, phone } = branch;
+  for (const [n, { who, names }] of bills.entries()) {
+    const lines = items
+      .filter((item) => names.includes(item.name))
+      .map((item) =>
+        billLine(
+          {
+            description: item.name,
+            taxCode: item.taxCode,
+            quantity: 1,
+            unitPricePaise: item.pricePaise,
+            gstRate: item.gstRate,
+          },
+          gstin !== null,
+        ),
+      );
+    // A clinic whose price list was changed by hand is left alone.
+    if (lines.length === 0) continue;
+    const sequence = (await lastBillSequence(tx, series, year)) + 1;
+    await addBill(tx, {
+      clinicId,
+      patientId: patientOf(context, who),
+      branchId: branch.id,
+      // The receptionist.
+      membershipId: id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`),
+      series,
+      financialYear: year,
+      sequence,
+      number: billNumber(series, year, sequence),
+      date,
+      // Never later than now, and in the order numbered.
+      issuedAt: new Date(now.getTime() - (bills.length - n) * MINUTE),
+      document: billDocument(lines, gstin !== null),
+      lines,
+      sheet: {
+        clinicName: clinic.name,
+        branch: { name, address, city, state, pinCode, phone },
+        gstin,
+        patientName: member(who)[0],
+      },
+      ...billTotals(lines),
+    });
+  }
+}
+
 export function demoActivitySeeds(now: Date): Seed[] {
   return [
     {
@@ -650,6 +719,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
         await seedQueue(tx, context, now);
         await seedBookings(tx, context, now);
       },
+    },
+    {
+      name: `demo-bills:${dayFrom(now, 0)}`,
+      run: (tx, context) => seedBills(tx, context, now),
     },
   ];
 }
