@@ -93,7 +93,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 7.4 Discount limits by role, with approval from the owner's phone
 - [x] 7.5 Daily cash matching: opening, expected, counted, difference with reason
 - [x] 7.6 Expenses and vendor payments
-- [ ] 7.7 GST reports and Tally export
+- [x] 7.7 GST reports and Tally export
 - [ ] 7.8 Insurance paperwork: policy details, pre-filled claim forms, document pack, claim status
 - [ ] 7.9 Printed bills, A4 and thermal
 - [ ] 7.R Phase 7 review and exit test
@@ -209,6 +209,8 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 None.
 
 ## Handoff notes
+
+- **7.7:** A “GST and Tally” tab on Billing (owner, accountant): sales by rate and HSN/SAC, bill numbers, purchase GST, four CSV files and Tally ledger and voucher XML (D103). No migration. Needs the server; no device cache. Demo: last month’s three paid bills and a supplier bill. 7.R: the exit test’s Tally check is our own tests only; **no file has been imported into Tally** (INTEGRATIONS). 15.2: ledgers and all expenses are read whole on each ask. Not covered: the screen against a real server (browser tests give the answers), a real phone, two GSTINs on screen, `pnpm test:e2e` beyond the billing spec. Tax treatment needs an accountant; Hindi words need native review.
 
 - **7.6:** Expenses and vendor payments are an Expenses tab on Billing (owner, accountant), and “Pay from the drawer” on the Cash tab (owner, desk) (D102; ARCHITECTURE “Billing”). Cash paid out comes out of expected cash. Migrations 0069, 0070: hub and cloud must both update. Demo: three vendors, rent owed, a supplier part paid, petty cash and a struck-off double entry. 7.7: input tax is `expenses.gst_paise` with `vendor_gstin`, leaving out struck-off ones; Tally payments are `expense_payments` that stand. Phase 10: supplier purchases should use `vendors`. Also fixed a flaky audit test (a random device ID could contain the PIN’s digits). Not covered: the screens against a real hub (browser tests give the answers), a real phone, more than one branch on screen, `pnpm test:e2e` beyond the billing spec. Hindi words need native review.
 - **7.5:** Cash matching is a Cash tab on Billing: opening, expected, counted and the reason for a difference, by branch and day; every opening and count is kept, and a closed day shows later changes (D101; ARCHITECTURE “Billing”). Migrations 0067, 0068: hub and cloud must both update. Demo: yesterday counted ₹50 short with a reason, today opened. 7.6: cash paid out for expenses must come out of `expectedCash` (`core/billing/cash.ts`, `movedOn` and `carried` in `billing/cash.ts`) and a count should store it. Not covered: the screen against a real hub (browser tests give the answers), more than one branch on screen, a real phone. Hindi words need native review.

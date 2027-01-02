@@ -941,3 +941,85 @@ test('the owner records an expense and pays a vendor', async ({ page }, info) =>
   await expect(owed.getByText('To pay: ₹600')).toBeVisible();
   await look(page, info, 'expenses');
 });
+
+const gstReport = {
+  today,
+  from: '2026-12-01',
+  to: '2026-12-31',
+  registrations: [{ gstin: '27AAAAA0000A1Z2', branches: ['Kothrud'] }],
+  gstin: '27AAAAA0000A1Z2',
+  partial: false,
+  rates: [{ gstRate: 5, taxablePaise: 100_000, cgstPaise: 2_500, sgstPaise: 2_500 }],
+  exemptPaise: 45_000,
+  nilPaise: 0,
+  codes: [
+    {
+      taxCode: '999722',
+      gstRate: 5,
+      quantity: 1,
+      totalPaise: 105_000,
+      taxablePaise: 100_000,
+      cgstPaise: 2_500,
+      sgstPaise: 2_500,
+    },
+  ],
+  documents: [
+    {
+      kind: 'bill',
+      series: '4KH',
+      from: '4KH/2627-00001',
+      to: '4KH/2627-00009',
+      count: 9,
+    },
+  ],
+  inputTax: [
+    {
+      billDate: '2026-12-08',
+      vendorName: 'Sai Medical Distributors',
+      vendorGstin: '29BBBBB0000B1ZB',
+      billNumber: 'SMD/2140',
+      amountPaise: 472_000,
+      gstPaise: 22_476,
+      interState: true,
+    },
+  ],
+  taxWithoutGstinPaise: 1_800,
+  unregisteredPaise: 0,
+};
+
+test('the owner reads the GST figures and takes the files', async ({ page }, info) => {
+  test.slow();
+  await signInAs(page, ['owner']);
+  await hub(page);
+  let reachable = true;
+  const asked: unknown[] = [];
+  await page.route('**/api/billing/gst', async (route) => {
+    if (!reachable) return route.abort();
+    return route.fulfill({ json: gstReport });
+  });
+  await page.route('**/api/billing/books/file', async (route) => {
+    if (!reachable) return route.abort();
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { filename: 'vouchers.xml', mediaType: 'application/xml', content: '<ENVELOPE/>' },
+    });
+  });
+  await page.goto('/#/billing');
+  await page.getByRole('tab', { name: 'GST and Tally' }).click();
+  await expect(page.getByRole('heading', { name: 'GSTIN 27AAAAA0000A1Z2' })).toBeVisible();
+  await expect(page.getByText('Sai Medical Distributors')).toBeVisible();
+  await look(page, info, 'gst');
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Tally vouchers (XML)' }).click();
+  expect((await download).suggestedFilename()).toBe('vouchers.xml');
+  expect(asked).toEqual([
+    { from: expect.any(String), to: expect.any(String), file: 'tally-vouchers' },
+  ]);
+
+  reachable = false;
+  await page.getByRole('button', { name: 'Tally ledgers (XML)' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be made');
+  await page.getByRole('textbox', { name: 'From' }).fill('2026-11-01');
+  await expect(page.getByText('GST figures and files need')).toBeVisible();
+});

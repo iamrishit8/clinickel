@@ -57,6 +57,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   cash_drawer: BILLING_PERMISSIONS.readCash,
   expense: BILLING_PERMISSIONS.readExpenses,
   vendor: BILLING_PERMISSIONS.readExpenses,
+  books_export: BILLING_PERMISSIONS.readGst,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };
@@ -83,6 +84,7 @@ const NOT_ABOUT_PATIENTS = new Set([
   'cash_drawer',
   'expense',
   'vendor',
+  'books_export',
   'waiting_screen',
   'delay_notice',
 ]);

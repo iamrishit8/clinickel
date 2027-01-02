@@ -1,4 +1,4 @@
-/** Billing: the day's bills, money still due, the cash drawer, expenses and the price list. */
+/** Billing: the day's bills, money still due, the cash drawer, expenses, GST and the price list. */
 import { BILLING_PERMISSIONS, type StaffRole } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Tabs } from '@clinickel/ui';
@@ -8,6 +8,7 @@ import { CashPanel } from './CashPanel.tsx';
 import { DayBills } from './DayBills.tsx';
 import { DuesList } from './DuesList.tsx';
 import { ExpensesPanel } from './ExpensesPanel.tsx';
+import { GstPanel } from './GstPanel.tsx';
 import { PriceListPanel } from './PriceListPanel.tsx';
 import { usePriceList } from './usePriceList.ts';
 
@@ -51,6 +52,9 @@ export function BillingScreen({ roles }: { roles: readonly StaffRole[] }) {
                   content: <ExpensesPanel roles={roles} active={tab === 'expenses'} />,
                 },
               ]
+            : []),
+          ...(allows(roles, BILLING_PERMISSIONS.readGst)
+            ? [{ value: 'gst', label: t.gst.tab, content: <GstPanel active={tab === 'gst'} /> }]
             : []),
           {
             value: 'prices',

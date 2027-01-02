@@ -689,3 +689,13 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Cash:** dated the day it is paid, comes out of expected cash, and is refused where the ledgers show the drawer holds less. Other ways of paying may be dated back.
 - **GST:** one amount of tax inside each total, as the vendor’s bill shows it. Rejected for now: lines and rates per expense, which 7.7 does not need for an input tax total.
 - **Not done:** stock from a supplier’s bill (phase 10), staff salaries worked out (phase 12), attaching the bill’s photo, money moved between the drawer and the bank.
+
+## D103 GST figures and Tally files are made from the ledgers when asked for, and nothing is filed from here (2027-01-02)
+
+- **Report:** sales by rate and by HSN/SAC, nil and exempt apart, bill number series, and GST paid on purchases, for a period of up to a year, one GSTIN at a time. A credit note counts in the period of the note; a bill keeps the GSTIN it was issued under. Added up on each read, so there is nothing to keep in step.
+- **For the accountant, not the portal:** CSV tables, not GSTR-1 or GSTR-3B files. Rejected for now: the portal's JSON, whose format changes and which nobody here can check.
+- **Input tax** is listed, not claimed: expenses with a vendor GSTIN, marked IGST where its state differs. How much a clinic with exempt sales may claim is for the accountant.
+- **Tally:** two XML files, ledgers then vouchers (sales, credit notes, receipts, payments, expense journals), for every branch the reader works at. All patients are one ledger and no voucher names one: the books need no patient details. Each voucher's GUID is its record's ID. Struck-off entries are left out; one struck off after an import must be removed in Tally by hand.
+- **Who:** owner and accountant. Each file taken is written to the audit log.
+- **Offline:** needs the server (hub or cloud) the device talks to; the screen says so. The figures are what that server holds.
+- **Ask the accountant:** whether one Patients ledger suits them, and the ledger names and groups.

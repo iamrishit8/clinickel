@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, lt, max, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gt, gte, inArray, lt, max, sql } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import {
   advanceUses,
@@ -377,3 +377,32 @@ export async function moneyMoved(
     );
   return { payments: paid, refunds: returned };
 }
+
+/** Bills dated within the days, both included, oldest first. */
+export const billsBetween = (tx: TenantTx, from: string, to: string) =>
+  tx
+    .select()
+    .from(bills)
+    .where(between(bills.date, from, to))
+    .orderBy(asc(bills.date), asc(bills.issuedAt), asc(bills.id));
+
+export const creditNotesBetween = (tx: TenantTx, from: string, to: string) =>
+  tx
+    .select()
+    .from(creditNotes)
+    .where(between(creditNotes.date, from, to))
+    .orderBy(asc(creditNotes.issuedAt), asc(creditNotes.id));
+
+export const paymentsBetween = (tx: TenantTx, from: string, to: string) =>
+  tx
+    .select()
+    .from(payments)
+    .where(between(payments.date, from, to))
+    .orderBy(asc(payments.receivedAt), asc(payments.id));
+
+export const refundsBetween = (tx: TenantTx, from: string, to: string) =>
+  tx
+    .select()
+    .from(refunds)
+    .where(between(refunds.date, from, to))
+    .orderBy(asc(refunds.refundedAt), asc(refunds.id));

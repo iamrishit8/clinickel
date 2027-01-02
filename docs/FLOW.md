@@ -125,6 +125,13 @@ flowchart LR
   A -->|typed wrongly| G[Strike off payments, then the expense]
 ```
 
+```mermaid
+flowchart LR
+  A[Owner or accountant picks a period] --> B[GST figures from the ledgers]
+  B --> C[CSV tables to the accountant]
+  A --> D[Tally ledgers file] --> E[Tally vouchers file] --> F[Imported in Tally by hand]
+```
+
 ## Build loop
 
 ```mermaid

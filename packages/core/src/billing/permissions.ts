@@ -31,6 +31,10 @@ export const BILLING_PERMISSIONS = {
   /** The desk records only petty cash (`isPettyCash`); the rest is for who keeps the books. */
   recordExpenses: { action: 'expense.record', roles: ['owner', 'accountant', 'receptionist'] },
   payVendors: { action: 'expense.pay', roles: ['owner', 'accountant'] },
+  /** The clinic's takings and tax as a whole: for who owns it and who keeps the books. */
+  readGst: { action: 'gst.read', roles: ['owner', 'accountant'] },
+  /** Files that leave the clinic's system, so each one taken is recorded. */
+  exportBooks: { action: 'books.read', roles: ['owner', 'accountant'] },
   strikeExpenses: { action: 'expense.strike', roles: ['owner', 'accountant'] },
   saveVendors: { action: 'vendor.save', roles: ['owner', 'accountant'] },
   setDiscountLimit: { action: 'discount.limit', roles: ['owner'] },

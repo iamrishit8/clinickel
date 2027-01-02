@@ -1035,6 +1035,79 @@ async function seedExpenses(tx: TenantTx, context: SeedContext, now: Date) {
   await addExpenseStrike(tx, { ...strike, expenseId: twice.expenseId });
 }
 
+/** The 1st to the 28th of the month before this one, at noon. */
+function lastMonthAt(now: Date, day: string) {
+  const first = Date.parse(`${dayFrom(now, 0).slice(0, 7)}-01`);
+  const month = momentInIndia(new Date(first - DAY)).date.slice(0, 7);
+  return new Date(`${month}-${day}T12:00:00+05:30`);
+}
+
+/**
+ * Last month's bills, paid there and then, so the GST report and the Tally files have a month to
+ * show. Raised before today's, so the numbers run in date order.
+ */
+async function seedLastMonthBills(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const membershipId = id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`);
+  const bills: { who: Who; names: string[]; method: 'upi' | 'card' }[] = [
+    { who: [0, 0], names: ['Dressing', 'Injection charge'], method: 'upi' },
+    { who: [1, 0], names: ['ECG', 'Copy of records'], method: 'card' },
+    { who: [2, 0], names: ['Nebulisation'], method: 'upi' },
+  ];
+  for (const [n, { who, names, method }] of bills.entries()) {
+    const at = lastMonthAt(now, `1${String(n)}`);
+    const bill = await demoBill(tx, context, who, names, at);
+    if (!bill || bill.totalPaise === 0) continue;
+    await addPayments(tx, [
+      {
+        clinicId,
+        patientId: patientOf(context, who),
+        branchId: bill.branchId,
+        membershipId,
+        billId: bill.billId,
+        method,
+        amountPaise: bill.totalPaise,
+        reference: `6000000005${String(n)}1`,
+        toVerify: false,
+        date: dayFrom(at, 0),
+        receivedAt: at,
+      },
+    ]);
+  }
+}
+
+/** A supplier's bill of last month with its tax, paid from the bank. */
+async function seedLastMonthExpense(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const [branch] = await listBranches(tx);
+  const supplier = (await listVendors(tx)).find((one) => one.gstin !== null);
+  if (!branch || !supplier) return;
+  const owner = id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'owner')}`);
+  const at = lastMonthAt(now, '08');
+  const common = { clinicId, branchId: branch.id, membershipId: owner };
+  const expenseId = await addExpense(tx, {
+    ...common,
+    vendorId: supplier.id,
+    vendorGstin: supplier.gstin,
+    category: 'supplies',
+    description: 'Gloves, masks and syringes',
+    billNumber: 'SMD/2140',
+    amountPaise: 472_000,
+    gstPaise: 22_476,
+    billDate: dayFrom(at, 0),
+    recordedAt: at,
+  });
+  await addExpensePayment(tx, {
+    ...common,
+    expenseId,
+    method: 'bank',
+    amountPaise: 472_000,
+    reference: 'NEFT 38110',
+    date: dayFrom(at, 0),
+    paidAt: at,
+  });
+}
+
 /**
  * The cash drawer: yesterday counted a little short, with the reason, and today opened with what
  * was left. A day someone has already used is left alone.
@@ -1128,6 +1201,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
       },
     },
     {
+      name: 'demo-last-month-bills',
+      run: (tx, context) => seedLastMonthBills(tx, context, now),
+    },
+    {
       name: `demo-bills:${dayFrom(now, 0)}`,
       run: (tx, context) => seedBills(tx, context, now),
     },
@@ -1146,6 +1223,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-expenses',
       run: (tx, context) => seedExpenses(tx, context, now),
+    },
+    {
+      name: 'demo-last-month-expense',
+      run: (tx, context) => seedLastMonthExpense(tx, context, now),
     },
     {
       name: `demo-cash:${dayFrom(now, 0)}`,

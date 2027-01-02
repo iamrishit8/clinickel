@@ -25,6 +25,7 @@ import {
   setDiscountLimit,
 } from './discounts.ts';
 import { payExpense, readExpenses, recordExpense, saveVendor, strikeExpense } from './expenses.ts';
+import { readBookFile, readGstReport } from './gst.ts';
 import {
   readDayBills,
   readDues,
@@ -69,6 +70,8 @@ export function billingRoutes(
   write('/expenses/pay', payExpense);
   write('/expenses/strike', strikeExpense);
   write('/vendors/save', saveVendor);
+  ask('/gst', readGstReport);
+  ask('/books/file', readBookFile);
   read('/discounts', readDiscountRequests);
   poll('/discounts/waiting', readDiscountsWaiting);
   return routes;

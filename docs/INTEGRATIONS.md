@@ -94,3 +94,7 @@ Go live: license a database; add an adapter that reads a copy kept on the hub, s
 `Sms.send({ to, text })` in `packages/adapters/src/sms`; used for sign-in and booking codes and late-doctor alerts. The simulator keeps the last 50 messages in memory, can be set offline, and with demo data on is readable at `GET /api/dev/messages`. `main.ts` uses it always, so **real staff cannot receive a code yet**.
 
 Go live (16.2): choose a provider; in India register the sender ID and message template under TRAI's DLT rules; add a real adapter with its key from the environment; reject when the provider cannot be reached, so the screen says the code was not sent. A hub needs internet for this; PINs and authenticator codes do not. Late-doctor alerts (D069) are retried while the adapter rejects, so the real one must reject unless the provider accepted the message, and must time out. They need their own DLT templates in English and Hindi (wording in `core/queue/delay.ts`); Hindi is sent as Unicode and costs more per text.
+
+## Tally and GST
+
+No adapter, account or key: the clinic downloads files (D103) and imports them itself. The XML follows Tally's `Import Data` envelope and is checked by our tests only; **it has not been imported into TallyPrime or Tally.ERP 9**. Before go-live, import the demo files into a trial company: ledgers, then vouchers; check the totals; import the vouchers again to see that nothing is doubled; try a vendor name in Devanagari (the files are UTF-8). Nothing is sent to the GST portal.
