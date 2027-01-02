@@ -127,10 +127,13 @@ function Clash({
 
 export function PrescriptionWriter({
   patient,
+  records,
   revision,
   onSigned,
 }: {
   patient: PatientSummary;
+  /** How many other records were merged into this one. */
+  records: number;
   /** Rises when the patient's record changes, so that it is checked against again. */
   revision: number;
   onSigned: () => void;
@@ -145,6 +148,7 @@ export function PrescriptionWriter({
     waiting: scripts,
     send: sendScript,
     empty: emptyPrescription,
+    records,
   });
   const { open, answer, problem, refresh, draft, progress, cannotKeep } = script;
   const { habits, problem: habitsProblem, refresh: readHabits } = useHabits();
@@ -348,7 +352,7 @@ export function PrescriptionWriter({
             onSigned();
           }}
           onChanged={() => {
-            refresh();
+            script.reload();
             safety.refresh();
           }}
         />

@@ -27,6 +27,7 @@ export function useDraft<T, Answer extends { today: string; mine: T }>({
   waiting,
   send,
   empty,
+  records = 0,
 }: {
   patient: PatientSummary;
   /** Where the hub is asked for what it has. */
@@ -36,6 +37,8 @@ export function useDraft<T, Answer extends { today: string; mine: T }>({
   waiting: readonly Draft<T>[];
   send: (id: string) => void;
   empty: () => T;
+  /** Rises when records are merged into this one or separated: what is shown is asked again. */
+  records?: number;
 }) {
   const { owner } = useOutbox();
   const { answer, problem, refresh } = useAnswer<Answer>(path, { patientId: patient.id });
@@ -90,6 +93,23 @@ export function useDraft<T, Answer extends { today: string; mine: T }>({
     had.current = draft !== undefined;
   }, [draft, missed, refresh]);
 
+  const merged = useRef(records);
+  useEffect(() => {
+    if (merged.current === records) return;
+    merged.current = records;
+    refresh();
+  }, [records, refresh]);
+
+  // The answer that was found out of date, until a newer one replaces what is on screen.
+  const outdated = useRef<Answer>(undefined);
+  useEffect(() => {
+    if (!outdated.current || !answer || answer === outdated.current) return;
+    outdated.current = undefined;
+    // What was typed since stays, and clashes on saving if it must.
+    if (draft || writing) return;
+    setOpen((now) => now && (answer.today === now.date ? { ...now, value: answer.mine } : now));
+  }, [answer, draft, writing]);
+
   function change(value: T) {
     if (!open) return;
     setOpen({ ...open, value });
@@ -107,6 +127,11 @@ export function useDraft<T, Answer extends { today: string; mine: T }>({
     answer,
     problem,
     refresh,
+    /** The hub holds something else than is on screen: show what it holds. */
+    reload() {
+      outdated.current = answer;
+      refresh();
+    },
     draft,
     /** How far what was changed on this screen has got. */
     progress: draft || writing ? ('saving' as const) : changed ? ('saved' as const) : undefined,

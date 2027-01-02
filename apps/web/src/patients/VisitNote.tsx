@@ -62,7 +62,14 @@ function Clash({ draft, onChosen }: { draft: NoteDraft; onChosen: (text: NoteTex
   );
 }
 
-export function VisitNote({ patient }: { patient: PatientSummary }) {
+export function VisitNote({
+  patient,
+  records,
+}: {
+  patient: PatientSummary;
+  /** How many other records were merged into this one. */
+  records: number;
+}) {
   const { locale, t } = useI18n();
   const words = t.clinical;
   const { notes: waiting, sendNote } = useOutbox();
@@ -73,6 +80,7 @@ export function VisitNote({ patient }: { patient: PatientSummary }) {
     waiting,
     send: sendNote,
     empty: emptyNote,
+    records,
   });
   const { open, answer, problem, refresh, draft, progress, cannotKeep } = note;
 

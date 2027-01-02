@@ -20,7 +20,14 @@ const noInk = (): InkStroke[] => [];
 /** One thing done on this screen, so that it can be undone. */
 type Step = { drew: ReadonlySet<string> } | { rubbed: InkStroke[] };
 
-export function VisitInk({ patient }: { patient: PatientSummary }) {
+export function VisitInk({
+  patient,
+  records,
+}: {
+  patient: PatientSummary;
+  /** How many other records were merged into this one. */
+  records: number;
+}) {
   const { locale, t } = useI18n();
   const words = t.clinical.ink;
   const { ink: waiting, sendInk } = useOutbox();
@@ -31,6 +38,7 @@ export function VisitInk({ patient }: { patient: PatientSummary }) {
     waiting,
     send: sendInk,
     empty: noInk,
+    records,
   });
   const { open, answer, problem, refresh, draft, progress, cannotKeep } = sheet;
   // Opened only when asked for: a finger meant to scroll the page must not mark the sheet.

@@ -108,4 +108,34 @@ export async function signing(page: Page, info: TestInfo) {
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
   }
   await page.emulateMedia({ media: 'screen' });
+
+  const advice = script.getByRole('textbox', { name: 'Advice to the patient' });
+  await advice.fill('No salt');
+  await expect(script.getByRole('status').last()).toHaveText('Saved');
+  // Changed on another screen since this one read it: signing is refused, and shows what stands.
+  await page.evaluate(
+    async ([id]) => {
+      const post = (to: string, body: object) =>
+        fetch(to, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+          body: JSON.stringify(body),
+        }).then(async (response) => {
+          if (!response.ok) throw new Error(`${to} ${String(response.status)}`);
+          return response.json() as Promise<{ today: string; mine: { advice: string } }>;
+        });
+      const { today, mine } = await post('/api/prescriptions/read', { patientId: id });
+      await post('/api/prescriptions/save', {
+        patientId: id,
+        date: today,
+        seen: mine,
+        prescription: { ...mine, advice: 'Walk daily' },
+      });
+    },
+    [patientId] as const,
+  );
+  await again.click();
+  await confirm.getByRole('button', { name: 'Sign as a new version' }).click();
+  await expect(script.getByRole('alert')).toContainText('Not signed.');
+  await expect(advice).toHaveValue('Walk daily');
 }

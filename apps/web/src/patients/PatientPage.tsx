@@ -163,17 +163,18 @@ function Profile({
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         // Also on the device's own copy: what is typed waits here for the hub.
-        <VisitNote key={`note ${patient.id}`} patient={patient} />
+        <VisitNote key={`note ${patient.id}`} patient={patient} records={merged.length} />
       )}
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
-        <VisitInk key={`ink ${patient.id}`} patient={patient} />
+        <VisitInk key={`ink ${patient.id}`} patient={patient} records={merged.length} />
       )}
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (
         <PrescriptionWriter
           key={`prescription ${patient.id}`}
           patient={patient}
+          records={merged.length}
           revision={recordChanges + merged.length}
           onSigned={() => setSignings((count) => count + 1)}
         />
