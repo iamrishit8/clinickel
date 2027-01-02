@@ -241,10 +241,10 @@ test('with the hub out of reach a token waits on the device', async ({ page }, i
     timeout: 20_000,
   });
   // The log is also told which records were seen while away.
-  expect(state.writes.map(({ path }) => path).sort()).toEqual([
-    'patients/viewed',
-    'queue/check-in',
-  ]);
+  // Sent on its own, so it may arrive after the token has its number.
+  await expect
+    .poll(() => state.writes.map(({ path }) => path).sort(), { timeout: 20_000 })
+    .toEqual(['patients/viewed', 'queue/check-in']);
 });
 
 test('a copy in the cloud is only read where a hub gives the tokens', async ({ page }) => {
