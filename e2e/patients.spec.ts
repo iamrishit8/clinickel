@@ -199,13 +199,14 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await patientSummary(page, info);
   await visitNotes(page, info);
   await handwriting(page, info);
-  await paper(page, info);
   await vitals(page, info);
   await prescriptionWriter(page, info);
   await quickPrescribing(page, info);
   await safetyCheck(page, info);
   await signing(page, info);
   await certificates(page, info);
+  // After the prescription tests, as it adds to today's note and prescription.
+  await paper(page, info);
   await repeatPatient(page, info);
   await medicineCatalogue(page, info);
   await page.goto('/#/patients');

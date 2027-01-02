@@ -2,19 +2,27 @@
  * Photos of paper on a patient's record. Taking, straightening and checking a photo happen on the
  * device; it then waits in the outbox until the hub has it.
  */
-import type { PaperPage, PaperPages, PatientSummary, ReaderState } from '@clinickel/contracts';
+import type {
+  PageReading,
+  PaperPage,
+  PaperPages,
+  PatientSummary,
+  ReaderState,
+  UsedPage,
+} from '@clinickel/contracts';
 import { findPage, newId, todayInIndia, type Colour, type Corners } from '@clinickel/core';
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
-import { Button, Dialog, useToast } from '@clinickel/ui';
+import { Button, ConfirmDialog, Dialog, useToast } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
-import { post } from '../../auth/api.ts';
+import { ApiError, post } from '../../auth/api.ts';
 import { useOutbox } from '../../device/outbox.ts';
 import { isPageEntry } from '../../device/store.ts';
 import { useAnswer } from '../useAnswer.ts';
 import { CaptureReview, type Capture } from './CaptureReview.tsx';
 import { jpegAddress, pixelsOf } from './picture.ts';
-import { ReadingDraft } from './ReadingDraft.tsx';
+import { Review } from './Review.tsx';
+import { asReview, startReview, type ReviewState } from './reviewState.ts';
 
 /** How often the answer is asked for while a page waits to be read. */
 const WAIT_MS = 3000;
@@ -56,16 +64,6 @@ function Reading({
     }
   }
 
-  if (reading.status === 'read') {
-    return (
-      <ReadingDraft
-        draft={reading.draft}
-        demonstration={reading.demonstration}
-        matches={reading.matches}
-        databaseSearched={reading.databaseSearched}
-      />
-    );
-  }
   return (
     <>
       {reading.status === 'waiting' && <p role="status">{words.waitingRead}</p>}
@@ -89,25 +87,96 @@ function Reading({
 function SavedPage({
   page,
   reader,
-  onAsked,
+  onChanged,
+  onUsed,
 }: {
   page: PaperPage;
   reader: ReaderState;
-  onAsked: () => void;
+  onChanged: () => void;
+  onUsed: () => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.clinical.paper;
+  const check = words.check;
+  const toast = useToast();
   const [image, setImage] = useState<string>();
-  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  // Kept while the record is open, so that closing the screen loses nothing.
+  const [review, setReview] = useState<ReviewState>();
+  const [reviewing, setReviewing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notAdded, setNotAdded] = useState<string>();
+  const [left, setLeft] = useState<string[]>([]);
+  // One key for one request, so that sending it again after a lost answer adds nothing twice.
+  const sending = useRef<{ body: string; key: string }>(undefined);
   const name = [formatDate(locale, page.date), page.doctor].filter(Boolean).join(', ');
+  const { reading, review: done } = page;
 
-  async function open() {
-    if (image) return setImage(undefined);
-    setFailed(false);
+  /** The picture, asked for once. */
+  async function picture() {
+    setFailed(undefined);
+    if (image) return true;
     try {
       setImage((await post<{ image: string }>('/api/paper/page', { id: page.id })).image);
+      return true;
     } catch {
-      setFailed(true);
+      setFailed(words.cannotShow);
+      return false;
+    }
+  }
+
+  async function open() {
+    if (shown) return setShown(false);
+    if (await picture()) setShown(true);
+  }
+
+  async function startChecking(read: Extract<PageReading, { status: 'read' }>) {
+    if (!(await picture())) return;
+    setNotAdded(undefined);
+    setReview((now) => now ?? startReview(read.draft, read.matches, check.followUpLine));
+    setReviewing(true);
+  }
+
+  async function add(state: ReviewState) {
+    const request = { id: page.id, review: asReview(state) };
+    const body = JSON.stringify(request);
+    if (sending.current?.body !== body) sending.current = { body, key: newId() };
+    setSaving(true);
+    setNotAdded(undefined);
+    try {
+      const { result } = await post<{ result: UsedPage }>(
+        '/api/paper/use',
+        request,
+        sending.current.key,
+      );
+      setLeft(result.alreadyThere);
+      setReviewing(false);
+      toast.show({ tone: 'success', title: check.added });
+      onChanged();
+      onUsed();
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'internal';
+      setNotAdded(
+        code === 'unreachable'
+          ? check.addUnreachable
+          : code === 'conflict'
+            ? check.addConflict
+            : check.addFailed,
+      );
+      if (code === 'conflict') onChanged();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setAside() {
+    setFailed(undefined);
+    try {
+      await post('/api/paper/set-aside', { id: page.id });
+      onChanged();
+    } catch {
+      setFailed(check.asideFailed);
     }
   }
 
@@ -116,16 +185,20 @@ function SavedPage({
       <div className="flex flex-wrap items-center gap-2">
         <span className="ck-user-text font-medium">{name}</span>
         <Button
-          aria-label={words[image ? 'hideNamed' : 'showNamed'](name)}
+          aria-label={words[shown ? 'hideNamed' : 'showNamed'](name)}
           onClick={() => void open()}
         >
-          {image ? words.hide : words.show}
+          {shown ? words.hide : words.show}
         </Button>
       </div>
       {page.sharpness === 'blurred' && <p className="text-warning">{words.keptBlurred}</p>}
       {page.glare === 'found' && <p className="text-warning">{words.keptGlare}</p>}
-      {failed && <p className="text-danger">{words.cannotShow}</p>}
-      {image && (
+      {failed && (
+        <p role="alert" className="text-danger">
+          {failed}
+        </p>
+      )}
+      {shown && image && (
         <img
           src={jpegAddress(image)}
           alt={words.pageOf(name)}
@@ -134,12 +207,67 @@ function SavedPage({
           className="h-auto max-w-full rounded-md border border-border"
         />
       )}
-      <Reading page={page} name={name} reader={reader} onAsked={onAsked} />
+      {done && (
+        <p className={done.outcome === 'used' ? 'text-muted' : 'text-warning'}>
+          {check[done.outcome](formatDate(locale, done.date), done.doctor ?? check.someone)}
+        </p>
+      )}
+      {left.length > 0 && (
+        <p role="status" className="ck-user-text text-warning">
+          {check.alreadyThere(left.join(', '))}
+        </p>
+      )}
+      {!done && (
+        <>
+          {reading.status === 'read' ? (
+            <Button aria-label={check.openNamed(name)} onClick={() => void startChecking(reading)}>
+              {check.open}
+            </Button>
+          ) : (
+            <Reading page={page} name={name} reader={reader} onAsked={onChanged} />
+          )}
+          <ConfirmDialog
+            title={check.asideTitle}
+            description={check.asideText}
+            confirmLabel={check.aside}
+            trigger={
+              <Button variant="quiet" aria-label={check.asideNamed(name)}>
+                {check.aside}
+              </Button>
+            }
+            onConfirm={() => void setAside()}
+          />
+        </>
+      )}
+      <Dialog title={check.title} wide open={reviewing && !done} onOpenChange={setReviewing}>
+        {reading.status === 'read' && review && image && (
+          <Review
+            draft={reading.draft}
+            demonstration={reading.demonstration}
+            matches={reading.matches}
+            databaseSearched={reading.databaseSearched}
+            image={image}
+            page={{ name, width: page.width, height: page.height }}
+            state={review}
+            onChange={setReview}
+            saving={saving}
+            failure={notAdded}
+            onAdd={() => void add(review)}
+          />
+        )}
+      </Dialog>
     </li>
   );
 }
 
-export function PaperSection({ patient }: { patient: PatientSummary }) {
+export function PaperSection({
+  patient,
+  onUsed,
+}: {
+  patient: PatientSummary;
+  /** Something read from paper is now in today's note and prescription. */
+  onUsed: () => void;
+}) {
   const { t } = useI18n();
   const words = t.clinical.paper;
   const toast = useToast();
@@ -265,7 +393,13 @@ export function PaperSection({ patient }: { patient: PatientSummary }) {
       {answer && answer.pages.length > 0 && (
         <ul aria-label={words.saved} className="flex flex-col gap-2">
           {answer.pages.map((page) => (
-            <SavedPage key={page.id} page={page} reader={answer.reader} onAsked={refresh} />
+            <SavedPage
+              key={page.id}
+              page={page}
+              reader={answer.reader}
+              onChanged={refresh}
+              onUsed={onUsed}
+            />
           ))}
         </ul>
       )}

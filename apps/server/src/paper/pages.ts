@@ -15,6 +15,7 @@ import {
   latestReadings,
   listMemberships,
   paperPagesFor,
+  paperReviewsFor,
   patientGroup,
 } from '@clinickel/db';
 import { holdPatients, inUse } from '../patients/commands.ts';
@@ -77,6 +78,10 @@ export const listPages = (readers: ReaderFor, referenceFor: ReferenceFor) =>
         tx,
         rows.map((row) => row.id),
       );
+      const reviews = await paperReviewsFor(
+        tx,
+        rows.map((row) => row.id),
+      );
       let matcher: Matcher | undefined;
       const pages: PaperPage[] = [];
       for (const { membershipId, ...page } of rows) {
@@ -87,7 +92,19 @@ export const listPages = (readers: ReaderFor, referenceFor: ReferenceFor) =>
           const { databaseSearched } = matcher;
           reading = { ...kept, matches: matcher.match(kept.draft), databaseSearched };
         } else reading = kept;
-        pages.push({ ...page, doctor: staff.get(membershipId) ?? null, reading });
+        const done = reviews.get(page.id);
+        pages.push({
+          ...page,
+          doctor: staff.get(membershipId) ?? null,
+          reading,
+          review: done
+            ? {
+                outcome: done.outcome,
+                date: done.date,
+                doctor: staff.get(done.membershipId) ?? null,
+              }
+            : null,
+        });
       }
       const result: PaperPages = {
         pages,

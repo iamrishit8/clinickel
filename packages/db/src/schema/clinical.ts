@@ -1,6 +1,7 @@
 /** What doctors record about patients: the summary's lists and visit notes. */
 import {
   type InkStroke,
+  type PageReview,
   type PaperDraft,
   CLINICAL_KINDS,
   EDGE_RESULTS,
@@ -8,6 +9,7 @@ import {
   GLARE_RESULTS,
   NOTE_SECTIONS,
   READING_FAILURES,
+  REVIEW_OUTCOMES,
   SHARPNESS_RESULTS,
 } from '@clinickel/core';
 import { sql } from 'drizzle-orm';
@@ -155,6 +157,32 @@ export const paperPages = pgTable(
     check('paper_pages_edges', sql`${table.edges} in (${oneOf(EDGE_RESULTS)})`),
     check('paper_pages_sharpness', sql`${table.sharpness} in (${oneOf(SHARPNESS_RESULTS)})`),
     check('paper_pages_glare', sql`${table.glare} in (${oneOf(GLARE_RESULTS)})`),
+  ],
+);
+
+/**
+ * What a doctor did with a page: took it into the visit, with what they made of each field, or set
+ * it aside. Only ever added; what was made of a draft is what later readings can learn from.
+ */
+export const paperReviews = pgTable(
+  'paper_reviews',
+  {
+    ...tenantColumns(),
+    pageId: uuid('page_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    outcome: text('outcome', { enum: REVIEW_OUTCOMES }).notNull(),
+    review: jsonb('review').$type<PageReview>(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'paper_reviews_page',
+      columns: [table.clinicId, table.pageId],
+      foreignColumns: [paperPages.clinicId, paperPages.id],
+    }),
+    index('paper_reviews_page_id').on(table.clinicId, table.pageId),
+    check('paper_reviews_outcome', sql`${table.outcome} in (${oneOf(REVIEW_OUTCOMES)})`),
+    check('paper_reviews_used', sql`(${table.outcome} = 'used') = (${table.review} is not null)`),
   ],
 );
 

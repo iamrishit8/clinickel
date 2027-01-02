@@ -111,6 +111,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/paper/page': ['doctor'],
   'POST /api/paper/keep': ['doctor'],
   'POST /api/paper/read': ['doctor'],
+  'POST /api/paper/use': ['doctor'],
+  'POST /api/paper/set-aside': ['doctor'],
   'POST /api/vitals/read': ['doctor', 'receptionist'],
   'POST /api/vitals/record': ['doctor', 'receptionist'],
   'POST /api/vitals/strike': ['doctor', 'receptionist'],
@@ -604,7 +606,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -731,6 +733,19 @@ describe('another clinic', () => {
         },
       ],
       ['POST /api/paper/read', { id: patientId }],
+      [
+        'POST /api/paper/use',
+        {
+          id: patientId,
+          review: {
+            note: { complaints: [], examination: [], diagnosis: [], plan: [] },
+            followUp: null,
+            medicines: [],
+            confirmed: [],
+          },
+        },
+      ],
+      ['POST /api/paper/set-aside', { id: patientId }],
       [
         'POST /api/clinical/save-note',
         { patientId, date: todayInIndia(new Date()), seen: emptyNote(), note: emptyNote() },

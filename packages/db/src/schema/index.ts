@@ -14,6 +14,7 @@ export {
   paperPages,
   paperReadingRequests,
   paperReadings,
+  paperReviews,
   visitNotes,
 } from './clinical.ts';
 export { vitalReadings } from './vitals.ts';

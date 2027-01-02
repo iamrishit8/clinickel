@@ -361,6 +361,65 @@ export const en = {
   },
   clinical: {
     paper: {
+      check: {
+        open: 'Check against the paper',
+        openNamed: (page: string) => `Check against the paper: ${page}`,
+        title: 'Check the reading',
+        photo: 'Photo of the paper',
+        showField: (field: string) => `Go to ${field}`,
+        checked: 'Checked against the paper',
+        checkedNamed: (field: string) => `Checked against the paper: ${field}`,
+        notRead: 'Nothing was read here',
+        readAs: (text: string) => `Read as: ${text}`,
+        written: (text: string) => `Read as written: ${text}`,
+        choose: 'Choose the medicine',
+        asWritten: (name: string) => `As written: ${name}`,
+        search: 'Search for another medicine',
+        searchNamed: (field: string) => `Search for another medicine: ${field}`,
+        leaveOut: 'Leave out',
+        leaveOutNamed: (field: string) => `Leave out ${field}`,
+        putBack: 'Put back',
+        putBackNamed: (field: string) => `Put back ${field}`,
+        leftOut: (field: string) => `${field}: left out`,
+        paperDate: (date: string) => `The date written on the paper reads ${date}.`,
+        vitalsNotAdded: 'Not added. Record these under vital signs.',
+        missedLabel: 'What is missing from the draft',
+        followUpLine: (text: string) => `Follow up: ${text}`,
+        goesTo: (date: string) =>
+          `This is added to your note and prescription for today, ${date}. Nothing is signed.`,
+        left: (count: number) =>
+          count === 0
+            ? 'Everything has been checked.'
+            : count === 1
+              ? '1 item still to check.'
+              : `${String(count)} items still to check.`,
+        problems: {
+          blank: 'Type it or leave it out.',
+          unticked: 'Compare with the paper, then tick.',
+          medicine: 'Choose the medicine or leave it out.',
+          dose: 'Check the dose: how much each time, with its unit.',
+          when: 'Say when it is taken, such as 1-0-1 or SOS.',
+          duration: 'Give a length such as 5 days, or leave it empty.',
+        },
+        add: "Add to today's note and prescription",
+        added: 'Added. Check the prescription and sign it when ready.',
+        addUnreachable:
+          'Not added: the clinic server cannot be reached. Your checks are kept while this record is open.',
+        addConflict: 'Not added: this page has already been dealt with.',
+        addFailed:
+          'Not added. The note or prescription may be full. Check what you entered and try again.',
+        alreadyThere: (names: string) =>
+          `Already on today's prescription and left as it was: ${names}.`,
+        used: (date: string, doctor: string) => `Added to the visit of ${date} by ${doctor}.`,
+        set_aside: (date: string, doctor: string) => `Set aside on ${date} by ${doctor}.`,
+        someone: 'a doctor',
+        aside: 'Set aside',
+        asideNamed: (page: string) => `Set aside: ${page}`,
+        asideTitle: 'Set this page aside?',
+        asideText:
+          'For a photo of the wrong patient or of no use. It stays on this record, marked, and nothing can be taken from it.',
+        asideFailed: 'Not set aside. Check the connection to the clinic server and try again.',
+      },
       title: 'Photos of paper',
       help: 'A photo is kept as a picture. Nothing on it is safety checked: record allergies and medicines in their own boxes.',
       take: 'Photograph a page',

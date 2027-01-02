@@ -7,8 +7,11 @@ import { CloseIcon } from './icons.tsx';
 
 const backdrop = 'fixed inset-0 z-40 bg-scrim/60';
 /** A sheet from the bottom on phones, centred on larger screens. */
-const popup =
-  'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-4 text-body text-ink shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-panel sm:p-6';
+const sheet =
+  'fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-panel border border-border bg-surface p-4 text-body text-ink shadow-lg sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-panel sm:p-6';
+const popup = `${sheet} max-h-[90dvh] sm:max-w-lg`;
+/** For work that needs two things side by side. */
+const widePopup = `${sheet} max-h-[95dvh] sm:max-w-5xl`;
 
 export interface DialogProps {
   title: string;
@@ -17,6 +20,8 @@ export interface DialogProps {
   trigger?: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** As wide as the screen allows, for comparing two things. */
+  wide?: boolean;
   children?: ReactNode;
 }
 
@@ -24,7 +29,15 @@ export interface DialogProps {
  * For a short task over the current screen. A tap outside does not close it, so typed work is
  * never lost by accident: it closes by its close button, Escape, or the task finishing.
  */
-export function Dialog({ title, description, trigger, open, onOpenChange, children }: DialogProps) {
+export function Dialog({
+  title,
+  description,
+  trigger,
+  open,
+  onOpenChange,
+  wide = false,
+  children,
+}: DialogProps) {
   const words = useI18n().t.ui;
   return (
     <Base.Root
@@ -35,7 +48,7 @@ export function Dialog({ title, description, trigger, open, onOpenChange, childr
       {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop className={backdrop} />
-        <Base.Popup className={popup}>
+        <Base.Popup className={wide ? widePopup : popup}>
           <div className="flex items-center justify-between gap-3">
             <Base.Title className="text-heading">{title}</Base.Title>
             <Base.Close

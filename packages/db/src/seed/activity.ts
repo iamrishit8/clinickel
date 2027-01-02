@@ -19,6 +19,8 @@ import {
   insertClinicalEntry,
   insertInkEntry,
   insertPaperPage,
+  insertPaperReading,
+  insertReadingRequest,
   saveNoteSection,
 } from '../clinical.ts';
 import type { Database, TenantTx } from '../database.ts';
@@ -44,7 +46,7 @@ import {
   type Who,
 } from './activity-data.ts';
 import { DEMO_CLINIC_ID } from './demo.ts';
-import { DEMO_PAGE_IMAGE } from './demo-page.ts';
+import { DEMO_PAGE_DRAFT, DEMO_PAGE_IMAGE } from './demo-page.ts';
 import { DEMO_HOUSEHOLDS } from './demo-data.ts';
 import { runSeeds, type Seed, type SeedContext } from './framework.ts';
 
@@ -387,6 +389,37 @@ async function seedPaper(tx: TenantTx, context: SeedContext, now: Date) {
   });
 }
 
+/** The same page on another record, already read, so that checking it can be tried at once. */
+async function seedReadPaper(tx: TenantTx, context: SeedContext, now: Date) {
+  const common = { clinicId: context.clinicId };
+  await insertPaperPage(tx, {
+    ...common,
+    id: context.id('paper:1'),
+    patientId: patientOf(context, [0, 1]),
+    membershipId: context.id('staff:0'),
+    date: dayFrom(now, 0),
+    image: DEMO_PAGE_IMAGE,
+    width: 600,
+    height: 800,
+    edges: 'found',
+    sharpness: 'sharp',
+    glare: 'none',
+  });
+  await insertReadingRequest(tx, {
+    ...common,
+    id: context.id('paper-request:1'),
+    pageId: context.id('paper:1'),
+    membershipId: context.id('staff:0'),
+  });
+  await insertPaperReading(tx, {
+    ...common,
+    requestId: context.id('paper-request:1'),
+    model: 'demonstration',
+    demonstration: true,
+    draft: DEMO_PAGE_DRAFT,
+  });
+}
+
 /** Today's tokens: who, how far they have got, and how long ago they arrived. */
 const TODAY: readonly {
   who: Who;
@@ -523,6 +556,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-paper',
       run: (tx, context) => seedPaper(tx, context, now),
+    },
+    {
+      name: 'demo-paper-read',
+      run: (tx, context) => seedReadPaper(tx, context, now),
     },
     {
       name: 'demo-history',

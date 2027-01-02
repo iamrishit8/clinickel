@@ -7,6 +7,7 @@ import {
   paperPages,
   paperReadingRequests,
   paperReadings,
+  paperReviews,
   visitNotes,
 } from './schema/index.ts';
 
@@ -151,4 +152,18 @@ export async function insertReadingRequest(
 
 export async function insertPaperReading(tx: TenantTx, reading: typeof paperReadings.$inferInsert) {
   await tx.insert(paperReadings).values(reading);
+}
+
+export async function insertPaperReview(tx: TenantTx, row: typeof paperReviews.$inferInsert) {
+  await tx.insert(paperReviews).values(row);
+}
+
+/** The first thing done with each of these pages, by page: hub and cloud may each have acted. */
+export async function paperReviewsFor(tx: TenantTx, pageIds: string[]) {
+  const rows = await tx
+    .select()
+    .from(paperReviews)
+    .where(inArray(paperReviews.pageId, pageIds))
+    .orderBy(desc(paperReviews.createdAt), desc(paperReviews.id));
+  return new Map(rows.map((row) => [row.pageId, row]));
 }

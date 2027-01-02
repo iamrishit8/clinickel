@@ -18,6 +18,7 @@ import {
   insertPaperReading,
   insertReadingRequest,
   latestReadings,
+  paperReviewsFor,
   readingsOf,
   type Database,
   type ReadingRequest,
@@ -58,6 +59,9 @@ export const askReading = (readers: ReaderFor) =>
     async run({ tx, actor, input }) {
       const page = await findPaperPage(tx, input.id);
       if (!page) throw new AppError('not_found', 'That page was not found.');
+      if ((await paperReviewsFor(tx, [page.id])).has(page.id)) {
+        throw new AppError('conflict', 'That page has been dealt with.');
+      }
       if (!readers(actor.clinicId)) {
         throw new AppError('conflict', 'Reading photos is not set up on this server.');
       }

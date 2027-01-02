@@ -565,3 +565,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Totals:** `625` is taken as 500 + 125 of a combination, and said to be a total.
 - **When:** worked out each time a page is shown and not stored, so that it follows today's catalogue. Rejected: storing it with the reading, which goes stale. 6.4 must keep what the doctor chose.
 - **Offline:** matching is done by the hub; with the hub out of reach no draft is shown.
+
+## D088 A draft from paper enters the visit only as a whole review, checked field by field (2027-01-02)
+
+- **Where it goes:** today's visit note and prescription of the doctor reviewing, appended under what is there. Both stay unsigned, so the safety check and signing apply as to anything typed. Rejected: a separate record from paper (a second place to look, unchecked), and writing to the paper's own date (notes close after a day, and the date is itself read by machine).
+- **What needs a tick:** medicine, dose, frequency and duration of every medicine kept, read or not, and instructions where read, whatever the confidence; note items and follow-up only where not read clearly; and that something was missed, where the reader said so. A change removes the tick. The hub applies the same rule (`reviewProblem`) and refuses otherwise.
+- **All at once:** one command writes note, prescription and `paper_reviews` in one transaction, once for a page. A medicine already on the prescription is left as it was and named; the same one twice on the page stays twice.
+- **Not taken:** vitals and the paper's date are shown only. Vitals need units and ranges that free text does not give.
+- **Wrong page:** it can be set aside, which is recorded in the same ledger and never undone.
+- **Kept for later:** `paper_reviews` holds what the doctor made of each field, for learning (6.5) and accuracy (6.7).

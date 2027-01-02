@@ -117,6 +117,7 @@ function Profile({
   const mayMerge = !copy && allows(roles, may.merge);
   const phone = patient.phone.replace(/^\+91/, '');
   const [recordChanges, setRecordChanges] = useState(0);
+  const [paperUses, setPaperUses] = useState(0);
   const [signings, setSignings] = useState(0);
   return (
     <div className="flex flex-col gap-6">
@@ -164,7 +165,12 @@ function Profile({
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         // Also on the device's own copy: what is typed waits here for the hub.
-        <VisitNote key={`note ${patient.id}`} patient={patient} records={merged.length} />
+        // Started again once a photographed page has been added to it.
+        <VisitNote
+          key={`note ${patient.id} ${String(paperUses)}`}
+          patient={patient}
+          records={merged.length}
+        />
       )}
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
@@ -173,12 +179,16 @@ function Profile({
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         // Also on the device's own copy: a photo waits here for the hub.
-        <PaperSection key={`paper ${patient.id} ${String(merged.length)}`} patient={patient} />
+        <PaperSection
+          key={`paper ${patient.id} ${String(merged.length)}`}
+          patient={patient}
+          onUsed={() => setPaperUses((count) => count + 1)}
+        />
       )}
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (
         <PrescriptionWriter
-          key={`prescription ${patient.id}`}
+          key={`prescription ${patient.id} ${String(paperUses)}`}
           patient={patient}
           records={merged.length}
           revision={recordChanges + merged.length}

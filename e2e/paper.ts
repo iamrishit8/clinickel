@@ -71,17 +71,59 @@ export async function paper(page: Page, info: TestInfo) {
 
   // The test server has the simulator: whatever the photo shows, it answers with its sample.
   await saved.getByRole('button', { name: /^Read the writing/ }).click();
-  const draft = saved.getByRole('region', { name: 'Draft read by computer' });
-  await expect(draft).toBeVisible({ timeout: 30_000 });
-  await expect(draft).toContainText('Demonstration');
-  await expect(draft.getByRole('list', { name: 'Medicines' })).toContainText('Febrinil');
-  await expect(draft.getByRole('list', { name: 'Medicines' })).toContainText(
-    'MedicineCould not be read',
-  );
+  await saved.getByRole('button', { name: /^Check against the paper/ }).click({ timeout: 30_000 });
+  const check = page.getByRole('dialog', { name: 'Check the reading' });
+  await expect(check).toContainText('Demonstration');
+  await expect(check.getByRole('img', { name: /^Page photographed/ })).toBeVisible();
   // Each medicine is looked up in the catalogue, and what is not certain is said.
-  const matches = draft.getByRole('group', { name: 'In the catalogue' });
+  const matches = check.getByRole('group', { name: 'In the catalogue' });
   await expect(matches.nth(0)).toContainText('Febrinil (Paracetamol 650 mg)');
   await expect(matches.nth(1)).toContainText('Looks or sounds like: Levzen');
   await expect(matches.nth(2)).toContainText('No medicine chosen');
   await look(page, info, 'paper-reading');
+
+  // A field shows its place on the paper, and a place leads to its field.
+  const place = check.getByRole('button', { name: 'Go to How often 1' });
+  await check.getByRole('textbox', { name: 'How often 1' }).focus();
+  await expect(place).toHaveAttribute('aria-current', 'true');
+  await check.getByRole('button', { name: 'Go to Diagnosis 1' }).click();
+  await expect(check.getByRole('textbox', { name: 'Diagnosis 1' })).toBeFocused();
+
+  // Nothing is taken while anything is unchecked.
+  const add = check.getByRole('button', { name: "Add to today's note and prescription" });
+  await add.click();
+  await expect(check).toContainText('Compare with the paper, then tick.');
+  await expect(check).toContainText('Choose the medicine or leave it out.');
+  await look(page, info, 'paper-unchecked');
+
+  // The medicine whose name could not be read is left out; the doubtful one is taken as written.
+  await check.getByRole('button', { name: 'Leave out Medicine 3' }).click();
+  await check.getByRole('combobox', { name: 'Medicine 2' }).selectOption('written');
+  for (const tick of await check.getByRole('checkbox').all()) await tick.check();
+  await expect(check).toContainText('Everything has been checked.');
+  // A tick is for what was on screen: changing it asks again.
+  const length = check.getByRole('textbox', { name: 'For how long 2' });
+  const ticked = check.getByRole('checkbox', {
+    name: 'Checked against the paper: For how long 2',
+  });
+  await length.fill('5 days');
+  await expect(ticked).not.toBeChecked();
+  await ticked.check();
+
+  // With the hub out of reach nothing is added, and the checks are kept.
+  await page.route('**/api/paper/use', (route) => route.abort());
+  await add.click();
+  await expect(check.getByRole('alert')).toContainText('cannot be reached');
+  await check.getByRole('button', { name: 'Close' }).click();
+  await saved.getByRole('button', { name: /^Check against the paper/ }).click();
+  await expect(length).toHaveValue('5 days');
+  await page.unroute('**/api/paper/use');
+  await add.click();
+  await expect(check).toBeHidden();
+  await expect(saved).toContainText('Added to the visit of');
+  await expect(page.getByRole('textbox', { name: 'Complaints' })).toHaveValue(/fever 3 days/);
+  const written = page.getByRole('region', { name: 'Prescription for today' });
+  await expect(written).toContainText('Febrinil');
+  await expect(written).toContainText('Cetzen 10');
+  await look(page, info, 'paper-added');
 }

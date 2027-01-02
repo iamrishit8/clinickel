@@ -77,11 +77,15 @@ export * from './paper/image.ts';
 export * from './paper/match.ts';
 export * from './paper/quality.ts';
 export * from './paper/reading.ts';
+export * from './paper/review.ts';
 export * from './paper/straighten.ts';
 export {
   EDGE_RESULTS,
   GLARE_RESULTS,
   READING_FAILURES,
+  REVIEW_OUTCOMES,
+  type DraftField,
+  type PageReview,
   SHARPNESS_RESULTS,
   type PaperDraft,
   type ReadingFailure,

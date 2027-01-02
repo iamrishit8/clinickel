@@ -6,6 +6,7 @@ import type { ReferenceFor } from '../prescribing/reference.ts';
 import { keepPage, listPages, readPage } from './pages.ts';
 import type { ReaderFor } from './reader.ts';
 import { askReading } from './reading.ts';
+import { setAsidePage, usePage } from './review.ts';
 
 export function paperRoutes(
   database: Database,
@@ -19,5 +20,7 @@ export function paperRoutes(
   ask('/page', readPage);
   write('/keep', keepPage);
   write('/read', askReading(readers));
+  write('/use', usePage);
+  write('/set-aside', setAsidePage);
   return routes;
 }

@@ -400,6 +400,20 @@
       "when": 1798874853522,
       "tag": "0056_protect-paper-readings",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798877016542,
+      "tag": "0057_paper-reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798877017309,
+      "tag": "0058_protect-paper-reviews",
+      "breakpoints": true
     }
   ]
 }

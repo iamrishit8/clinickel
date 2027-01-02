@@ -4,9 +4,12 @@ import {
   ReaderError,
   type PageReader,
 } from '@clinickel/adapters';
+import type { PageReview, PaperDraft } from '@clinickel/contracts';
 import {
   dateOfBirthFromAge,
+  emptyNote,
   newId,
+  reviewKeys,
   todayInIndia,
   type Actor,
   type StaffRole,
@@ -15,15 +18,18 @@ import { DEMO_CLINIC_ID, seedDemoClinic } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
+import { saveVisitNote } from '../encounters/commands.ts';
+import { readVisitNotes } from '../encounters/queries.ts';
 import { createLogger } from '../logger.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { workOutbox } from '../pipeline/outbox.ts';
-import { savePrescription } from '../prescribing/prescriptions.ts';
+import { readPrescriptions, savePrescription } from '../prescribing/prescriptions.ts';
 import { referenceFor } from '../prescribing/reference.ts';
 import { keepPage, listPages } from './pages.ts';
 import { readerFor } from './reader.ts';
 import { askReading, paperEvents, readPageJob } from './reading.ts';
+import { setAsidePage, usePage } from './review.ts';
 
 let test: TestDatabase;
 /** What the reader does next; each test sets it. */
@@ -222,4 +228,112 @@ describe('reading a photographed page', () => {
     expect(readerFor(demo)(newId())).toBeUndefined();
     expect(readerFor(demo)(DEMO_CLINIC_ID)).toBe(demo);
   });
+});
+
+/** A doctor's review of the sample: one medicine left out, the others completed and ticked. */
+function reviewed(draft: PaperDraft): PageReview {
+  const texts = (section: 'complaints' | 'examination' | 'diagnosis' | 'plan') =>
+    draft[section].map((field) => field.text);
+  const line = (brand: string, frequency: string) => ({
+    id: newId(),
+    brand,
+    salts: [],
+    form: null,
+    dose: '1 tablet',
+    frequency,
+    food: null,
+    duration: null,
+    instructions: '',
+  });
+  const review = {
+    note: {
+      complaints: texts('complaints'),
+      examination: texts('examination'),
+      diagnosis: texts('diagnosis'),
+      plan: texts('plan'),
+    },
+    followUp: 'Review after 3 days',
+    medicines: [line('Febrinil', '1-0-1'), line('Cetzen', '0-0-1'), null],
+  };
+  return { ...review, confirmed: reviewKeys(draft, review) };
+}
+
+async function readPage_() {
+  answer = demo.read;
+  const saved = await page();
+  await ask(saved.id);
+  await waitFor(saved.patientId, 'read');
+  const reading = await readingOf(saved.patientId);
+  if (reading?.status !== 'read') throw new Error('not read');
+  return { ...saved, draft: reading.draft };
+}
+
+const use = (id: string, review: PageReview, actor = doctor, idempotencyKey = newId()) =>
+  execute(test.database, usePage, { actor, input: { id, review }, idempotencyKey });
+const noteAndPrescription = async (patientId: string) => {
+  const input = { patientId };
+  const notes = await query(test.database, readVisitNotes, { actor: doctor, input });
+  const written = await query(test.database, readPrescriptions, { actor: doctor, input });
+  return { note: notes.mine, prescription: written.mine };
+};
+
+describe('taking a checked page into the visit', () => {
+  it('writes under the note and after the prescription, once', async () => {
+    const { patientId, id, draft } = await readPage_();
+    await execute(test.database, saveVisitNote, {
+      actor: doctor,
+      input: {
+        patientId,
+        date: todayInIndia(new Date()),
+        seen: emptyNote(),
+        note: { ...emptyNote(), complaints: 'cough' },
+      },
+      idempotencyKey: newId(),
+    });
+    const key = newId();
+    const review = reviewed(draft);
+    await expect(use(id, review, doctor, key)).resolves.toEqual({ added: 2, alreadyThere: [] });
+    // Sent again after a lost answer: nothing is written twice.
+    await expect(use(id, review, doctor, key)).resolves.toEqual({ added: 2, alreadyThere: [] });
+    const { note, prescription } = await noteAndPrescription(patientId);
+    expect(note.complaints).toBe('cough\nfever 3 days, sore throat');
+    expect(note.plan).toBe('warm saline gargle\nReview after 3 days');
+    expect(prescription.items.map((item) => item.brand)).toEqual(['Febrinil', 'Cetzen']);
+
+    const [shown] = (await list(patientId)).pages;
+    expect(shown?.review).toMatchObject({ outcome: 'used', date: todayInIndia(new Date()) });
+    await expect(use(id, review)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(ask(id)).rejects.toMatchObject({ code: 'conflict' });
+    const log = await query(test.database, readAudit, {
+      actor: as('owner'),
+      input: { entityId: patientId },
+    });
+    expect(JSON.stringify(log)).toContain('paper_page');
+  }, 90_000);
+
+  it('takes nothing while anything is unchecked, or from anyone but a doctor', async () => {
+    const { patientId, id, draft } = await readPage_();
+    const review = reviewed(draft);
+    await expect(
+      use(id, { ...review, confirmed: review.confirmed.slice(1) }),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(use(id, review, as('receptionist'))).rejects.toMatchObject({ code: 'forbidden' });
+    const { note, prescription } = await noteAndPrescription(patientId);
+    expect(note).toEqual(emptyNote());
+    expect(prescription.items).toEqual([]);
+  }, 90_000);
+
+  it('lets a doctor set a page aside, after which nothing is taken from it', async () => {
+    const { patientId, id, draft } = await readPage_();
+    const aside = (actor: Actor) =>
+      execute(test.database, setAsidePage, { actor, input: { id }, idempotencyKey: newId() });
+    await expect(aside(as('receptionist'))).rejects.toMatchObject({ code: 'forbidden' });
+    await aside(doctor);
+    expect((await list(patientId)).pages[0]?.review?.outcome).toBe('set_aside');
+    await expect(use(id, reviewed(draft))).rejects.toMatchObject({ code: 'conflict' });
+    // A ledger: the application cannot take it back.
+    await expect(
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute('delete from paper_reviews')),
+    ).rejects.toThrow();
+  }, 90_000);
 });

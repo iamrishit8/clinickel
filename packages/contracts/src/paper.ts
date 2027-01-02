@@ -1,6 +1,8 @@
 /** Photos of paper, straightened on the device and kept with what the device's checks said. */
 import { z } from 'zod';
+import { MAX_NOTE_SECTION } from './clinical.ts';
 import type { Medicine } from './medicines.ts';
+import { MAX_LINES, prescriptionLine } from './prescriptions.ts';
 
 /** How the corners of the page were set: found by the device, moved by a person, or neither. */
 export const EDGE_RESULTS = ['found', 'moved', 'not_found'] as const;
@@ -34,12 +36,43 @@ export const readPageInput = z.strictObject({ id: z.uuid() });
 /** Ask for the writing on a page to be read. */
 export const askReadingInput = readPageInput;
 
+/** The page is of another patient, or of no use: nothing will be taken from it. */
+export const setAsidePageInput = readPageInput;
+
+const kept = z.array(z.string().max(MAX_NOTE_SECTION).nullable()).max(40);
+
+/**
+ * What the doctor made of a draft. Each list is in the draft's order; `null` leaves an item out.
+ * `confirmed` names what the doctor ticked as checked against the paper (`reviewKeys`).
+ */
+export const pageReview = z.strictObject({
+  note: z.strictObject({ complaints: kept, examination: kept, diagnosis: kept, plan: kept }),
+  followUp: z.string().max(MAX_NOTE_SECTION).nullable(),
+  medicines: z.array(prescriptionLine.nullable()).max(MAX_LINES + 10),
+  confirmed: z.array(z.string().max(40)).max(500),
+});
+export type PageReview = z.infer<typeof pageReview>;
+
+export const usePageInput = z.strictObject({ id: z.uuid(), review: pageReview });
+
+export const REVIEW_OUTCOMES = ['used', 'set_aside'] as const;
+export type ReviewOutcome = (typeof REVIEW_OUTCOMES)[number];
+
+export interface UsedPage {
+  /** How many medicines went onto the prescription. */
+  added: number;
+  /** Medicines left as they were, being on the prescription already. */
+  alreadyThere: string[];
+}
+
 export type PaperPageFacts = Pick<KeepPage, 'date' | 'width' | 'height' | 'sharpness' | 'glare'>;
 
 export interface PaperPage extends PaperPageFacts {
   id: string;
   doctor: string | null;
   reading: PageReading;
+  /** What was done with the page, on which of the clinic's dates and by whom. */
+  review: { outcome: ReviewOutcome; date: string; doctor: string | null } | null;
 }
 
 export interface PaperPages {
