@@ -35,7 +35,11 @@ export async function throughAnOutage(
   };
   const fill = async (name: string, sex: string, age: string) => {
     await dialog.getByLabel(/^Mobile number/).fill(phone);
-    await dialog.getByLabel(/^Full name/).fill(name);
+    // A dialog still opening can move the cursor as a name is typed, and the name is lost.
+    await expect(async () => {
+      await dialog.getByLabel(/^Full name/).fill(name);
+      await expect(dialog.getByLabel(/^Full name/)).toHaveValue(name, { timeout: 500 });
+    }).toPass();
     await dialog.getByLabel(/^Sex/).selectOption(sex);
     await dialog.getByLabel('Age in years').fill(age);
   };

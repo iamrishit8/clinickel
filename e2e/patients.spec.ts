@@ -67,6 +67,8 @@ async function look(page: Page, info: TestInfo, name: string) {
     await page.evaluate(() =>
       Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
     );
+    // Scrolled part-way, a button can sit half under the top bar and be measured as too small.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .exclude('[data-base-ui-focus-guard]')
@@ -129,7 +131,8 @@ test('a family on one number, a second record, merged and separated', async ({ p
 
   // A second member of the family.
   await page.getByRole('button', { name: 'Add family member' }).click();
-  await expect(dialog.getByRole('link', { name: mother })).toBeVisible();
+  // The list comes from the hub, which has taken over five seconds on a busy runner.
+  await expect(dialog.getByRole('link', { name: mother })).toBeVisible({ timeout: 20_000 });
   await fillForm(page, son, 'male', '9');
   await dialog.getByRole('button', { name: 'Register patient' }).click();
   await expect(heading(son)).toBeVisible();
