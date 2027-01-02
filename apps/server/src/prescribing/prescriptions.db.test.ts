@@ -70,7 +70,7 @@ afterAll(() => test.database.close());
 describe('prescriptions', () => {
   it('are saved whole and read back as written', async () => {
     const id = await patient();
-    expect(await read(id)).toEqual({ today, mine: emptyPrescription(), earlier: [] });
+    expect(await read(id)).toEqual({ today, mine: emptyPrescription(), earlier: [], signed: [] });
     const first = { ...written('Demol', 'Zubinol'), advice: 'Plenty of fluids' };
     await save(id, emptyPrescription(), first);
     expect((await read(id)).mine).toEqual(first);

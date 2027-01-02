@@ -99,6 +99,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `clinical_note.write` |       | yes    |              |            |     |            |        |
 | `prescription.read`   |       | yes    |              |            |     |            |        |
 | `prescription.write`  |       | yes    |              |            |     |            |        |
+| `prescription.sign`   |       | yes    |              |            |     |            |        |
 | `medicine.read`       | yes   | yes    |              | yes        |     |            |        |
 | `medicine.add`        |       | yes    |              | yes        |     |            |        |
 | `medicine.remove`     |       | yes    |              | yes        |     |            |        |
@@ -109,7 +110,9 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
-- Prescriptions (`prescription.read`, `prescription.write`) are clinical: doctors only until signing (5.7). Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
+- Prescriptions (`prescription.read`, `prescription.write`, `prescription.sign`) are clinical: doctors only. Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
+- Signed prescriptions (`signed_prescriptions`) can only be added: the application has no permission to update or delete them. Each holds the letterhead, registration number, safety findings and reasons as they stood; signing is in the log. A doctor signs only their own. Signing is an electronic record in the clinic's system, not a digital signature under the IT Act, so the printed sheet has a space to sign by hand (D078).
+- The logo is the only part of a printed sheet not kept with the signed record.
 - Templates and usual medicines are the asking doctor's own and name no patient; changes to templates are logged. A copy is kept on the device and removed when someone else signs in (D076).
 - The safety check (`prescription.read`, doctors) names the patient's allergies and current medicines; each check is logged as a view. Reasons for overriding a warning are in the log with the change.
 - Unsent prescriptions wait on the device in IndexedDB, unencrypted like unsent notes, and are removed once the hub has them (D075).

@@ -64,6 +64,17 @@ export interface LastVisit {
   branch: string | null;
 }
 
+export interface PrescribedMedicine {
+  /** The brand, or the salts where there is none. */
+  name: string;
+  salts: string[];
+  /** The visit it was prescribed on, and by whom. */
+  date: string;
+  doctor: string | null;
+  /** The day the course ends, or null where no length was given. */
+  until: string | null;
+}
+
 export interface ClinicalSummary {
   allergies: {
     state: AllergyState;
@@ -72,6 +83,8 @@ export interface ClinicalSummary {
     asked: { at: string; by: string | null } | null;
   };
   medicines: ClinicalEntry[];
+  /** From signed prescriptions, while their course runs. */
+  prescribed: PrescribedMedicine[];
   conditions: ClinicalEntry[];
   /** Latest ended first. */
   ended: EndedClinicalEntry[];

@@ -45,7 +45,9 @@ export function QuickAdd({
 }) {
   const { locale, t } = useI18n();
   const words = t.prescriptions;
-  const last = earlier?.find((one) => one.prescription.items.length > 0);
+  const written = earlier?.filter((one) => one.prescription.items.length > 0) ?? [];
+  // What was signed is what the patient was given.
+  const last = written.find((one) => one.signed) ?? written[0];
   const templates = habits?.templates ?? [];
   const favourites = room
     ? (habits?.medicines ?? []).filter((one) => one.times >= FAVOURITE_AFTER).slice(0, FAVOURITES)
@@ -58,7 +60,9 @@ export function QuickAdd({
           <Button onClick={() => onAdd(last.prescription)}>{words.repeat}</Button>
           <span className="ck-user-text text-muted">
             {words.repeatFrom(
-              [formatDate(locale, last.date), last.doctor].filter(Boolean).join(', '),
+              [formatDate(locale, last.date), last.doctor, !last.signed && words.signing.never]
+                .filter(Boolean)
+                .join(', '),
             )}
           </span>
         </div>

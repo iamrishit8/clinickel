@@ -72,22 +72,13 @@ function Reason({
   );
 }
 
-export function SafetyPanel({
-  patientId,
-  items,
-  overrides,
-  revision,
-  onOverrides,
-}: {
-  patientId: string;
-  items: PrescriptionLine[];
-  overrides: readonly SafetyOverride[];
+/** The hub's check of these very lines. Signing uses the same answer as the panel shows. */
+export function useSafetyCheck(
+  patientId: string,
+  items: PrescriptionLine[],
   /** Rises when the patient's record changes, to ask again. */
-  revision: number;
-  onOverrides: (overrides: SafetyOverride[]) => void;
-}) {
-  const { locale, t } = useI18n();
-  const words = t.prescriptions.safety;
+  revision: number,
+) {
   const { answer, problem, refresh } = useAnswer<SafetyReport>(
     '/api/prescriptions/check',
     items.length > 0 ? { patientId, items, revision } : undefined,
@@ -99,7 +90,22 @@ export function SafetyPanel({
   }, [refresh]);
 
   // An answer that could not be asked again may no longer hold.
-  const report = problem ? undefined : answer;
+  return { report: problem ? undefined : answer, problem, refresh };
+}
+
+export function SafetyPanel({
+  items,
+  check: { report, problem, refresh },
+  overrides,
+  onOverrides,
+}: {
+  items: PrescriptionLine[];
+  check: ReturnType<typeof useSafetyCheck>;
+  overrides: readonly SafetyOverride[];
+  onOverrides: (overrides: SafetyOverride[]) => void;
+}) {
+  const { locale, t } = useI18n();
+  const words = t.prescriptions.safety;
   const source = report?.source;
 
   return (

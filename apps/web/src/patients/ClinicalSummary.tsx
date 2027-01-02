@@ -16,7 +16,7 @@ import { CLINICAL_PERMISSIONS as may, todayInIndia, type StaffRole } from '@clin
 import { formatDate } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, DataView, Dialog, TextField, useToast, type DataState } from '@clinickel/ui';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../auth/api.ts';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { allows } from './allows.ts';
@@ -308,13 +308,45 @@ function Ended({ entries, label }: { entries: EndedClinicalEntry[]; label: strin
   );
 }
 
+/** Read from signed prescriptions, so there is nothing here to take off. */
+function Prescribed({ medicines }: { medicines: Summary['prescribed'] }) {
+  const { locale, t } = useI18n();
+  const words = t.clinical;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-muted">{words.prescribed}</p>
+      <ul aria-label={words.prescribed} className="flex flex-col gap-2">
+        {medicines.map((one, index) => (
+          <li
+            key={`${one.name} ${String(index)}`}
+            className="flex flex-col rounded-lg border border-border bg-surface px-3 py-2"
+          >
+            <span className="ck-user-text font-medium">{one.name}</span>
+            <span className="ck-user-text text-muted">
+              {[
+                signed(formatDate(locale, one.date), one.doctor),
+                one.until && words.until(formatDate(locale, one.until)),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ClinicalSummary({
   patient,
   roles,
+  signings,
   onChanged,
 }: {
   patient: PatientSummary;
   roles: readonly StaffRole[];
+  /** Rises when a prescription is signed on this page. */
+  signings: number;
   /** Called after something on the record was added or taken off. */
   onChanged: () => void;
 }) {
@@ -323,6 +355,9 @@ export function ClinicalSummary({
   const { answer, problem, refresh } = useAnswer<Summary>('/api/clinical/summary', {
     patientId: patient.id,
   });
+  useEffect(() => {
+    if (signings > 0) refresh();
+  }, [signings, refresh]);
   const write = allows(roles, may.writeNotes);
   const changed = () => {
     refresh();
@@ -347,7 +382,7 @@ export function ClinicalSummary({
         empty={{ title: words.title }}
         onRetry={refresh}
       >
-        {({ allergies, medicines, conditions, ended, lastVisit, visits, lastNote }) => (
+        {({ allergies, medicines, prescribed, conditions, ended, lastVisit, visits, lastNote }) => (
           <div className="flex flex-col gap-3">
             <Allergies
               allergies={allergies}
@@ -367,7 +402,12 @@ export function ClinicalSummary({
                   {entries.length > 0 ? (
                     <Entries kind={kind} entries={entries} write={write} onSaved={changed} />
                   ) : (
-                    <p className="text-muted">{words.nothingListed}</p>
+                    !(kind === 'medicine' && prescribed.length > 0) && (
+                      <p className="text-muted">{words.nothingListed}</p>
+                    )
+                  )}
+                  {kind === 'medicine' && prescribed.length > 0 && (
+                    <Prescribed medicines={prescribed} />
                   )}
                   {write && <AddDialog kind={kind} patientId={patient.id} onSaved={changed} />}
                 </section>

@@ -38,6 +38,7 @@ import {
   membershipBranches,
   medicines,
   prescriptions,
+  signedPrescriptions,
   prescriptionTemplates,
   memberships,
   openingPeriods,
@@ -95,6 +96,7 @@ const TABLES: readonly SyncedTable[] = [
   { table: visitNotes, key: ['clinic_id', 'patient_id', 'membership_id', 'date', 'section'] },
   { table: prescriptions, key: ['clinic_id', 'patient_id', 'membership_id', 'date'] },
   { table: prescriptionTemplates, key: ['id'] },
+  { table: signedPrescriptions, key: ['id'], appendOnly: true },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

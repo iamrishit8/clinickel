@@ -2,7 +2,8 @@
 import { z } from 'zod';
 import { MAX_MEDICINE_NAME, MAX_SALTS, MAX_STRENGTH, MEDICINE_FORMS } from './medicines.ts';
 import type { MedicineForm, Salt } from './medicines.ts';
-import { MAX_OVERRIDES, safetyOverride, type SafetyOverride } from './safety.ts';
+import { MAX_OVERRIDES, safetyOverride, type SafetyOverride, type SafetyReport } from './safety.ts';
+import type { Sex } from './patients.ts';
 
 export const FOOD_TIMINGS = ['before_food', 'after_food', 'with_food', 'empty_stomach'] as const;
 export type FoodTiming = (typeof FOOD_TIMINGS)[number];
@@ -65,6 +66,15 @@ export const savePrescriptionInput = z.strictObject({
   prescription,
 });
 
+export const signPrescriptionInput = z.strictObject({
+  patientId: z.uuid(),
+  date: z.iso.date(),
+  /** What the doctor is looking at. Anything else saved meanwhile is not signed. */
+  prescription,
+  /** The safety findings that were on screen (`findingsOf`). One not among them stops signing. */
+  checked: z.array(z.string().max(4000)).max(500),
+});
+
 export interface PrescriptionLine {
   id: string;
   brand: string | null;
@@ -84,10 +94,41 @@ export interface Prescription {
   overrides?: SafetyOverride[] | undefined;
 }
 
+/** What is printed around the medicines, as it stood when signed. */
+export interface PrescriptionSheet {
+  clinic: { name: string; tagline: string | null; footer: string | null };
+  branches: {
+    name: string;
+    address: string;
+    city: string;
+    state: string;
+    pinCode: string;
+    phone: string;
+  }[];
+  doctor: { name: string; registrationNumber: string; qualifications: string | null };
+  patient: { name: string; sex: Sex; dateOfBirth: string | null; dateOfBirthEstimated: boolean };
+}
+
+/** One signed version. It never changes: a correction is signed as the next version. */
+export interface SignedPrescription {
+  id: string;
+  /** The date of the visit it was written for. */
+  date: string;
+  version: number;
+  signedAt: string;
+  prescription: Prescription;
+  /** What the safety check found, and could not look at, when it was signed. */
+  safety: SafetyReport;
+  sheet: PrescriptionSheet;
+}
+
 export interface Prescriptions {
   /** The date in India, which a new prescription is for. */
   today: string;
   /** The asking doctor's prescription for today, empty if none. */
   mine: Prescription;
-  earlier: { date: string; doctor: string | null; prescription: Prescription }[];
+  /** Other visits: the latest signed version, or what was written and never signed. */
+  earlier: { date: string; doctor: string | null; signed: boolean; prescription: Prescription }[];
+  /** Every signed version, latest first. `current` is the latest of its visit and doctor. */
+  signed: (SignedPrescription & { current: boolean; mine: boolean })[];
 }

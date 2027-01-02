@@ -5,9 +5,15 @@ import {
   newId,
   todayInIndia,
   weekdayOf,
+  type Actor,
   type StaffRole,
 } from '@clinickel/core';
-import { findBrokenAuditEntries, SCHEMA_VERSION, searchAudit } from '@clinickel/db';
+import {
+  findBrokenAuditEntries,
+  listMemberships,
+  SCHEMA_VERSION,
+  searchAudit,
+} from '@clinickel/db';
 import type { TestDatabase } from '@clinickel/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
@@ -15,6 +21,7 @@ import { recordConsent, withdrawConsent } from '../consent/commands.ts';
 import { readConsent } from '../consent/queries.ts';
 import { medicineOperations } from '../prescribing/medicines.ts';
 import { referenceFor } from '../prescribing/reference.ts';
+import { signingOperations } from '../prescribing/sign.ts';
 import { readPrescriptions, savePrescription } from '../prescribing/prescriptions.ts';
 import { readHabits, removeTemplate, saveTemplate } from '../prescribing/templates.ts';
 import { lineOf } from '../prescribing/sample.ts';
@@ -238,6 +245,54 @@ describe('sync between a hub and the cloud', () => {
       });
       // The later one, and never a mixture.
       expect(mine.items.map((line) => line.brand)).toEqual(['Cloudmade']);
+    },
+    SLOW,
+  );
+
+  it(
+    'carries signed prescriptions both ways, and keeps both sides signed apart',
+    async () => {
+      const patientId = await register(hub, 'Signed Twice', '+915550003095');
+      await sync();
+      const date = todayInIndia(new Date());
+      const { sign } = signingOperations(referenceFor(undefined));
+      const member = await hub.database.withTenant(clinicId, async (tx) =>
+        (await listMemberships(tx)).find((one) => one.roles.includes('doctor')),
+      );
+      if (!member) throw new Error('The clinic has no doctor');
+      const signer: Actor = { ...owner, staffId: member.id } as Actor;
+      for (const [at, brand] of [
+        [hub, 'Hubsigned'],
+        [cloud, 'Cloudsigned'],
+      ] as const) {
+        const prescription = { advice: '', items: [{ ...lineOf(newId()), brand }] };
+        await execute(at.database, savePrescription, {
+          actor: signer,
+          input: { patientId, date, seen: emptyPrescription(), prescription },
+        });
+        await execute(at.database, sign, {
+          actor: signer,
+          input: {
+            patientId,
+            date,
+            prescription,
+            checked: ['database_missing:', 'allergies_not_recorded:'],
+          },
+        });
+      }
+      expect((await sync()).held).toBe(0);
+      await expectSame();
+      const { signed } = await query(hub.database, readPrescriptions, {
+        actor: owner,
+        input: { patientId },
+      });
+      // Nothing signed is lost; the later of the two stands.
+      expect(
+        signed.map((one) => [one.prescription.items[0]?.brand, one.version, one.current]),
+      ).toEqual([
+        ['Cloudsigned', 1, true],
+        ['Hubsigned', 1, false],
+      ]);
     },
     SLOW,
   );

@@ -108,6 +108,7 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/prescriptions/read': ['doctor'],
   'POST /api/prescriptions/save': ['doctor'],
   'POST /api/prescriptions/check': ['doctor'],
+  'POST /api/prescriptions/sign': ['doctor'],
   'POST /api/prescriptions/habits': ['doctor'],
   'POST /api/prescriptions/templates/save': ['doctor'],
   'POST /api/prescriptions/templates/remove': ['doctor'],
@@ -547,7 +548,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|prescriptions\/save|templates\/|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|prescriptions\/(save|sign)|templates\/|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -665,6 +666,15 @@ describe('another clinic', () => {
           date: todayInIndia(new Date()),
           seen: emptyPrescription(),
           prescription: emptyPrescription(),
+        },
+      ],
+      [
+        'POST /api/prescriptions/sign',
+        {
+          patientId,
+          date: todayInIndia(new Date()),
+          prescription: emptyPrescription(),
+          checked: [],
         },
       ],
       ['POST /api/hubs/revoke', { hubId }],

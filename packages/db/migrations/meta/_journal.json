@@ -316,6 +316,20 @@
       "when": 1798828697161,
       "tag": "0044_prescription-overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798829961188,
+      "tag": "0045_signed-prescriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798829961924,
+      "tag": "0046_protect-signed-prescriptions",
+      "breakpoints": true
     }
   ]
 }

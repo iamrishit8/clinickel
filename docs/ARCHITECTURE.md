@@ -146,7 +146,7 @@ Rules in `core/encounters/summary.ts`, commands in `apps/server/src/encounters` 
 - `clinical_entries` is a ledger of allergies, conditions, medicines and "no known allergies". Taking an entry off adds a row naming it (`ends_id`, `stopped` or `mistake`); `clinicalStanding` works out what stands.
 - Allergies are `listed`, `none_known` or `not_recorded`. A listed allergy outweighs "none known", which lapses once an allergy is added or taken off after it.
 - Entries of merged records show together and part again when separated. A new entry goes on the record in use.
-- The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Unsigned prescriptions are not in it, and the screen says so.
+- The last visit is the latest token marked done. The summary also shows the latest visit note from before today. Unsigned prescriptions are not in it, and the screen says so; signed ones show under current medicines while their course runs (`medicinesInUse`).
 - **Offline:** read and written on the hub, with no internet. Nothing is kept on the device: a summary already on screen stays, marked as earlier; one not loaded, or the device's copy of a patient, says "Not checked". A save that cannot reach the hub saves nothing and keeps what was typed.
 
 ## Visit notes
@@ -181,8 +181,18 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 
 - Reads allergies and current medicines from `clinical_entries`, facts from the drug database; stores nothing. A view is logged.
 - Returns `warnings` and `notChecked`. Anything that reads one must read both.
-- `unexplained(warnings, overrides)` is what signing must refuse.
+- `unexplained(warnings, overrides)` is what signing refuses.
+- Current medicines are the typed ones and those of signed prescriptions, not counting the asking doctor's own signed prescription of that visit.
 - The screen asks again when the lines change, the record changes on the page, or the window regains focus.
+
+**Signing and printing** (D078): rules in `core/prescribing/signing.ts`, server `prescribing/sign.ts` (`POST /api/prescriptions/sign`), screen `Signing.tsx`, `SignedPrescriptions.tsx`, `PrintSheet.tsx`.
+
+- `signed_prescriptions` is append-only, one row a version, synced both ways. The version that stands is the highest for its doctor and date, then the latest signed (`currentVersions`).
+- The request names the content signed, which must equal what the hub has saved, and the safety findings the doctor was shown (`findingsOf`). The check runs again; a new finding or an unexplained severe warning refuses.
+- Each row holds the letterhead, branches, doctor, registration number, patient and safety report as they stood. Only the logo is taken from today's letterhead.
+- `/read` returns the signed versions. "Repeat last" takes a signed one where there is one.
+- The sheet is drawn from the signed row and printed by the browser, which also saves the PDF. It is in English.
+- **Offline:** signing needs the hub and no internet. With the hub away nothing is signed or queued, and the draft stays on the device. A version already on screen can be printed; none is stored on the device.
 
 **Quick add** (D076): rules in `core/prescribing/habits.ts`, server in `prescribing/templates.ts` (`/api/prescriptions/habits`, `/templates/save`, `/templates/remove`), screen `QuickAdd.tsx` and `Templates.tsx`.
 

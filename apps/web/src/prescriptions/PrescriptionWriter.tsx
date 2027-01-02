@@ -35,7 +35,9 @@ import { medicineName } from './describe.ts';
 import { LineForm } from './LineForm.tsx';
 import { PrescriptionLines } from './PrescriptionLines.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
-import { SafetyPanel } from './SafetyPanel.tsx';
+import { SafetyPanel, useSafetyCheck } from './SafetyPanel.tsx';
+import { SignedPrescriptions } from './SignedPrescriptions.tsx';
+import { Signing } from './Signing.tsx';
 import { Templates } from './Templates.tsx';
 import { useHabits } from './useHabits.ts';
 
@@ -126,10 +128,12 @@ function Clash({
 export function PrescriptionWriter({
   patient,
   revision,
+  onSigned,
 }: {
   patient: PatientSummary;
   /** Rises when the patient's record changes, so that it is checked against again. */
   revision: number;
+  onSigned: () => void;
 }) {
   const { locale, t } = useI18n();
   const words = t.prescriptions;
@@ -196,6 +200,11 @@ export function PrescriptionWriter({
 
   const status = progress === 'saving' ? words.saving : progress === 'saved' ? words.saved : '';
   const items = open?.value.items ?? [];
+  const safety = useSafetyCheck(patient.id, items, revision);
+  const signedToday = answer?.signed.find(
+    (one) => one.mine && one.current && one.date === open?.date,
+  );
+  const unsigned = answer?.earlier.filter((one) => !one.signed) ?? [];
 
   return (
     <section aria-label={words.title} className="flex flex-col gap-2">
@@ -285,10 +294,9 @@ export function PrescriptionWriter({
             </>
           )}
           <SafetyPanel
-            patientId={patient.id}
             items={items}
+            check={safety}
             overrides={open.value.overrides ?? []}
-            revision={revision}
             onOverrides={(overrides) => script.change({ ...open.value, overrides })}
           />
           <TextArea
@@ -326,14 +334,34 @@ export function PrescriptionWriter({
             </Button>
           </div>
         ))}
+      {open && (
+        <Signing
+          patient={patient}
+          date={open.date}
+          value={open.value}
+          safety={safety}
+          signed={signedToday}
+          // Nothing is signed that the hub does not have exactly as it is on screen.
+          ready={open.loaded && !draft && progress !== 'saving' && !editing && answer !== undefined}
+          onSigned={() => {
+            refresh();
+            onSigned();
+          }}
+          onChanged={() => {
+            refresh();
+            safety.refresh();
+          }}
+        />
+      )}
+      {answer && <SignedPrescriptions signed={answer.signed} />}
       {answer
-        ? answer.earlier.length > 0 && (
+        ? unsigned.length > 0 && (
             <details>
               <summary className="min-h-control cursor-pointer content-center underline">
                 {words.earlier}
               </summary>
               <ul aria-label={words.earlier} className="flex flex-col gap-3">
-                {answer.earlier.map((one, index) => (
+                {unsigned.map((one, index) => (
                   <li key={`${one.date} ${String(index)}`} className="flex flex-col gap-2">
                     <p className="ck-user-text font-medium">
                       {[formatDate(locale, one.date), one.doctor].filter(Boolean).join(', ')}

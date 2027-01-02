@@ -481,3 +481,14 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Drafts are not blocked:** a draft saves with an unexplained warning. Signing (5.7) must refuse it (`unexplained`).
 - **Not done:** age, pregnancy, kidney function and dose limits.
 - **Offline:** internet loss changes nothing. Without the hub, or while asking, the screen says "Not checked"; no result is stored on the device.
+
+## D078 A prescription is signed on the hub into a version that never changes (2027-01-02)
+
+- **Shape:** the draft stays the working copy; signing copies it into `signed_prescriptions`, which the application can only add to. A correction is the next version, signed the same way; an empty one withdraws. Rejected: a signed flag on the draft, which an edit would overwrite.
+- **Two servers:** rows have their own IDs and no unique version number, so two signings made apart are both kept and the later stands. Rejected: holding one back, which would hide a paper already handed to a patient.
+- **Safety:** checked again at signing. A severe warning needs its reason. "Not checked" does not block, since a typed name or unrecorded allergies are common and a block would push prescribing back to paper: the confirmation says parts did not run, the server refuses if it finds anything the screen did not show, and the gaps are kept on the record and in the log. The printed sheet claims no check.
+- **Who:** a doctor signs only their own draft, on its date or the next. Rejected for now: the desk and pharmacy reading or printing signed ones (10.x can add a permission).
+- **What is printed:** a copy of the letterhead, doctor, registration number and patient taken at signing, with a space to sign by hand: this is not a digital signature under the IT Act. English only; the patient's language is 8.4. Only a version that stands can be printed.
+- **PDF:** the browser's "Save as PDF". Rejected: building PDFs ourselves, as the common libraries do not shape Indian scripts. Sending one by WhatsApp (8.x) will need a server-side renderer.
+- **Current medicines:** worked out from signed lines, not written into the ledger: for the course given, 180 days for "continue", 30 where no length was given; the latest prescription of a medicine speaks for it. Rejected: ledger entries at signing, which would need taking off by hand.
+- **Offline:** see ARCHITECTURE "Prescriptions": the hub is needed, the internet is not, and no signing is queued.

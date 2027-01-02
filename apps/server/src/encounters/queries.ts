@@ -20,6 +20,7 @@ import {
   visitsSeen,
 } from '@clinickel/db';
 import { defineQuery } from '../pipeline/command.ts';
+import { prescribedFor } from '../prescribing/in-use.ts';
 import { noteOf, notesOf, visitsWritten } from './notes.ts';
 import { factsOf } from './standing.ts';
 
@@ -51,6 +52,7 @@ export const readClinicalSummary = defineQuery({
     const today = todayInIndia(new Date());
     const written = visitsWritten(await notesOf(tx, patient.id));
     const lastNote = written.find((one) => one.date < today);
+    const prescribed = await prescribedFor(tx, patient.id, today);
     const result: ClinicalSummary = {
       allergies: {
         state: standing.allergyState,
@@ -61,6 +63,10 @@ export const readClinicalSummary = defineQuery({
         },
       },
       medicines: standing.medicines.map(entryOf),
+      prescribed: prescribed.map(({ membershipId, ...medicine }) => ({
+        ...medicine,
+        doctor: staff.get(membershipId) ?? null,
+      })),
       conditions: standing.conditions.map(entryOf),
       ended: standing.ended.map(({ entry, ending }) => ({
         ...entryOf(entry),

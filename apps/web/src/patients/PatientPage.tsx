@@ -111,6 +111,7 @@ function Profile({
   const mayMerge = !copy && allows(roles, may.merge);
   const phone = patient.phone.replace(/^\+91/, '');
   const [recordChanges, setRecordChanges] = useState(0);
+  const [signings, setSignings] = useState(0);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -145,6 +146,7 @@ function Profile({
           key={`${patient.id} ${String(merged.length)}`}
           patient={patient}
           roles={roles}
+          signings={signings}
           onChanged={() => setRecordChanges((count) => count + 1)}
         />
       )}
@@ -159,6 +161,7 @@ function Profile({
           key={`prescription ${patient.id}`}
           patient={patient}
           revision={recordChanges + merged.length}
+          onSigned={() => setSignings((count) => count + 1)}
         />
       )}
 

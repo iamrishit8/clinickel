@@ -141,6 +141,15 @@ describe('tenant isolation', () => {
   });
 });
 
+describe('signed prescriptions', () => {
+  it('cannot be changed or removed by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`update signed_prescriptions set advice = 'x'`), DENIED);
+    await rejectsWith(write(sql`delete from signed_prescriptions`), DENIED);
+  });
+});
+
 describe('users, shared by all clinics', () => {
   const userCount = (clinicId: string) =>
     test.database.withTenant(clinicId, async (tx) => (await tx.select().from(users)).length);

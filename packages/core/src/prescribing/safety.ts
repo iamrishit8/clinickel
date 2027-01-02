@@ -51,8 +51,11 @@ export const STALE_AFTER_DAYS = 180;
 export interface SafetyQuestion {
   /** The prescription's lines. */
   lines: readonly Pick<PrescriptionLine, 'id' | 'brand' | 'salts' | 'form'>[];
-  /** Names typed on the patient's list of current medicines. */
-  current: readonly string[];
+  /**
+   * Current medicines: names typed on the patient's list, and those of signed prescriptions, whose
+   * salts are known.
+   */
+  current: readonly (string | { name: string; salts: readonly string[] })[];
   allergies: { recorded: boolean; names: readonly string[] };
   /** Null where there is no drug database. */
   knowledge: SafetyKnowledge | null;
@@ -194,8 +197,21 @@ export function checkSafety(
     };
   });
 
-  const current = question.current.map((name): Taken => {
-    const meaning = lexicon.resolve(name);
+  function ofSalts(salts: readonly string[]): Meaning & { exact: boolean } {
+    const named = salts.map(plain);
+    return {
+      salts: new Set(named.map((salt) => lexicon.canonical.get(salt) ?? salt)),
+      classes: new Set(),
+      exact: named.every((salt) => lexicon.canonical.has(salt)),
+    };
+  }
+
+  const current = question.current.map((one): Taken => {
+    const name = typeof one === 'string' ? one : one.name;
+    const meaning =
+      typeof one === 'string' || one.salts.length === 0
+        ? lexicon.resolve(name)
+        : ofSalts(one.salts);
     if (!meaning.exact && knowledge) notChecked.push({ what: 'current_medicine', name });
     return {
       line: null,

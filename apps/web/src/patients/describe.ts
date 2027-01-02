@@ -8,7 +8,10 @@ export const showPhone = (phone: string) => phone.replace(/^\+91(\d{5})(\d{5})$/
 export function ageText(
   locale: Locale,
   t: Messages,
-  { dateOfBirth, dateOfBirthEstimated }: PatientSummary,
+  {
+    dateOfBirth,
+    dateOfBirthEstimated,
+  }: Pick<PatientSummary, 'dateOfBirth' | 'dateOfBirthEstimated'>,
   today = todayInIndia(new Date()),
 ) {
   const words = t.patients;
