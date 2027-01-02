@@ -54,6 +54,7 @@ export const readClinicalSummary = defineQuery({
     const today = todayInIndia(new Date());
     const written = visitsWritten(await notesOf(tx, patient.id));
     const lastNote = written.find((one) => one.date < today);
+    const sheet = sheetsWritten(await inkRowsOf(tx, patient.id)).find((one) => one.date < today);
     const prescribed = await prescribedFor(tx, patient.id, today);
     const result: ClinicalSummary = {
       allergies: {
@@ -92,6 +93,7 @@ export const readClinicalSummary = defineQuery({
             text: lastNote.text,
           }
         : null,
+      handwritingOn: sheet && (!lastNote || sheet.date >= lastNote.date) ? sheet.date : null,
     };
     return { result, viewed: [{ entityType: 'clinical_note', entityId: patient.id }] };
   },

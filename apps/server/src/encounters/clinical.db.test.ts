@@ -328,6 +328,16 @@ describe('handwriting', () => {
     expect((await ink(id)).mine).toEqual([second, third]);
   });
 
+  it('is pointed to by the summary when no later note was typed', async () => {
+    const id = await patient();
+    const yesterday = todayInIndia(new Date(Date.now() - 86_400_000));
+    await save(id, { added: [stroke()] });
+    // Today's is on the screen already.
+    expect((await summary(id)).handwritingOn).toBeNull();
+    await save(id, { added: [stroke()], date: yesterday });
+    expect((await summary(id)).handwritingOn).toBe(yesterday);
+  });
+
   it('gives each doctor their own sheet, which no other can rub out', async () => {
     const id = await patient();
     const other = as('doctor');

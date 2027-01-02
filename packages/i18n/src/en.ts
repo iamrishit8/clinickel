@@ -406,6 +406,7 @@ export const en = {
     noNotes: 'No other notes are recorded here.',
     notesUnchecked: 'Earlier notes: Not checked. They need the clinic server.',
     lastNote: (date: string) => `Last note, ${date}`,
+    handwritten: (date: string) => `Also written by hand on ${date}. See the handwriting below.`,
     title: 'Patient summary',
     loadFailed: 'The patient summary could not be loaded.',
     unchecked: 'Allergies and medicines: Not checked. They need the clinic server.',

@@ -382,7 +382,17 @@ export function ClinicalSummary({
         empty={{ title: words.title }}
         onRetry={refresh}
       >
-        {({ allergies, medicines, prescribed, conditions, ended, lastVisit, visits, lastNote }) => (
+        {({
+          allergies,
+          medicines,
+          prescribed,
+          conditions,
+          ended,
+          lastVisit,
+          visits,
+          lastNote,
+          handwritingOn,
+        }) => (
           <div className="flex flex-col gap-3">
             <Allergies
               allergies={allergies}
@@ -437,6 +447,7 @@ export function ClinicalSummary({
                   <NoteLines text={lastNote.text} />
                 </div>
               )}
+              {handwritingOn && <p>{words.handwritten(formatDate(locale, handwritingOn))}</p>}
               <p className="text-muted">{words.visitLimits}</p>
             </section>
             {ended.length > 0 && <Ended entries={ended} label={words.ended} />}

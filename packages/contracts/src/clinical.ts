@@ -93,6 +93,8 @@ export interface ClinicalSummary {
   visits: number;
   /** The latest visit note from before today. */
   lastNote: VisitNote | null;
+  /** The latest date before today with handwriting no older than that note, which is not in it. */
+  handwritingOn: string | null;
 }
 
 /** What a doctor writes about one visit. */
