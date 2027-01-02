@@ -2,7 +2,12 @@
  * The medicines in a dictation, on request: what was picked out, beside the words it came from.
  * The doctor chooses each medicine and ticks every part before any of it is on the prescription.
  */
-import type { DraftField, SpokenMedicines as Found, UsedPage } from '@clinickel/contracts';
+import {
+  MAX_SPOKEN_TEXT,
+  type DraftField,
+  type SpokenMedicines as Found,
+  type UsedPage,
+} from '@clinickel/contracts';
 import { newId, reviewKeys, todayInIndia } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, Checkbox, useToast } from '@clinickel/ui';
@@ -104,6 +109,7 @@ export function SpokenMedicines({
     }
   }
 
+  const tooLong = text.trim().length > MAX_SPOKEN_TEXT;
   const answer = found?.answer;
   const draft = answer?.draft;
   const problems = draft && review ? openProblems(draft, review) : new Map<string, never>();
@@ -128,7 +134,7 @@ export function SpokenMedicines({
   return (
     <div role="group" aria-label={words.title} className="flex w-full flex-col items-start gap-2">
       <div className="flex flex-wrap gap-2">
-        <Button pending={finding} onClick={() => void find()}>
+        <Button pending={finding} disabled={tooLong} onClick={() => void find()}>
           {found ? words.again : words.find}
         </Button>
         {onClose && (
@@ -138,6 +144,7 @@ export function SpokenMedicines({
         )}
       </div>
       {!found && <p className="text-muted">{words.privacy}</p>}
+      {tooLong && <p className="text-warning">{words.tooLong}</p>}
       {notFound && (
         <p role="alert" className="text-danger">
           {words.notFound[notFound]}
@@ -224,6 +231,11 @@ export function SpokenMedicines({
           </ol>
           {draft.medicines.length > 0 && (
             <>
+              <p>{words.complete(draft.medicines.length)}</p>
+              {tick('complete', words.completeLabel)}
+              {review.tried && problems.has('complete') && (
+                <p className="text-danger">{words.unticked}</p>
+              )}
               <p role="status" className={problems.size > 0 ? 'text-warning' : 'text-muted'}>
                 {paper.check.left(problems.size)}
               </p>

@@ -66,6 +66,21 @@ stateDiagram-v2
   queued --> not_sent : too late, replaced, arrived or cancelled, agreement withdrawn
 ```
 
+## Paper or dictation to the record
+
+```mermaid
+stateDiagram-v2
+  [*] --> Taken: photo or recording
+  Taken --> Waiting: hub or internet away
+  Waiting --> Draft: read or written out
+  Taken --> Draft: read or written out
+  Draft --> SetAside: page set aside
+  Draft --> Unsigned: every part ticked, medicines counted
+  Unsigned --> Signed: doctor signs
+```
+
+A draft is not part of the record. Dictated note text is checked and placed by section; dictated medicines are ticked like those from paper.
+
 ## Build loop
 
 ```mermaid

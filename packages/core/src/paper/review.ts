@@ -41,6 +41,8 @@ export function reviewKeys(
   });
   // Something on the paper is not in the draft: the doctor says they have looked for it.
   if (draft.missed) keys.push('missed');
+  // A line the reader skipped without saying so is found only by counting.
+  keys.push('complete');
   return keys;
 }
 

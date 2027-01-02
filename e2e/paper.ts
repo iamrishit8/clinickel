@@ -121,6 +121,16 @@ export async function paper(page: Page, info: TestInfo) {
   await saved.getByRole('button', { name: /^Check against the paper/ }).click();
   await expect(length).toHaveValue('5 days');
   await page.unroute('**/api/paper/use');
+
+  // Nor while today's note has changes still on this device, which would clash with it.
+  await check.getByRole('button', { name: 'Close' }).click();
+  await page.route('**/api/clinical/save-note', (route) => route.abort());
+  await page.getByRole('textbox', { name: 'Examination', exact: true }).fill('Chest clear');
+  await saved.getByRole('button', { name: /^Check against the paper/ }).click();
+  await expect(check).toContainText('still waiting on this device');
+  await expect(add).toBeDisabled();
+  await page.unroute('**/api/clinical/save-note');
+  await expect(add).toBeEnabled({ timeout: 30_000 });
   await add.click();
   await expect(check).toBeHidden();
   await expect(saved).toContainText('Added to the visit of');

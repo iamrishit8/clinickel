@@ -97,6 +97,8 @@ describe('medicines said in a dictation', () => {
     const ticks = ['medicine', 'dose', 'frequency', 'duration', 'instructions'].map(
       (part) => `medicines.0.${part}`,
     );
+    // And that the medicines were counted against what was said.
+    ticks.push('complete');
     const add = (confirmed: string[], actor = doctor) =>
       execute(test.database, addSpokenMedicines, {
         actor,

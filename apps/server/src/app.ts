@@ -15,6 +15,7 @@ import {
   MAX_LOGO_URL_LENGTH,
   MAX_INK_BODY,
   MAX_PAGE_BODY,
+  MAX_REVIEW_BODY,
 } from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
@@ -179,19 +180,26 @@ export function createApp({
   }
 
   if (api) {
-    // Every write is small but a letterhead, which carries its logo, handwriting, a photo and a
-    // recording.
+    // Every write is small but a letterhead, which carries its logo, handwriting, a photo, a
+    // recording, and what was read or dictated, which in Hindi is three bytes a character.
     const small = bodyLimit({ maxSize: 16 * 1024 });
     const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
     const ofInk = bodyLimit({ maxSize: MAX_INK_BODY });
     const ofPage = bodyLimit({ maxSize: MAX_PAGE_BODY });
     const ofClip = bodyLimit({ maxSize: MAX_CLIP_BODY });
+    const ofReview = bodyLimit({ maxSize: MAX_REVIEW_BODY });
+    const reviews = new Set([
+      '/api/paper/use',
+      '/api/dictation/medicines',
+      '/api/dictation/add-medicines',
+    ]);
     const ofSync = bodyLimit({ maxSize: MAX_SYNC_BODY });
     app.use('/api/*', (c, next) => {
       if (c.req.path === '/api/identity/set-letterhead') return withLogo(c, next);
       if (c.req.path === '/api/clinical/save-ink') return ofInk(c, next);
       if (c.req.path === '/api/paper/keep') return ofPage(c, next);
       if (c.req.path === '/api/dictation/transcribe') return ofClip(c, next);
+      if (reviews.has(c.req.path)) return ofReview(c, next);
       return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
     });
     // Only the cloud is synced to.

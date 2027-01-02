@@ -85,11 +85,13 @@ function Reading({
 }
 
 function SavedPage({
+  patientId,
   page,
   reader,
   onChanged,
   onUsed,
 }: {
+  patientId: string;
   page: PaperPage;
   reader: ReaderState;
   onChanged: () => void;
@@ -99,6 +101,7 @@ function SavedPage({
   const words = t.clinical.paper;
   const check = words.check;
   const toast = useToast();
+  const { notes, scripts } = useOutbox();
   const [image, setImage] = useState<string>();
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -112,6 +115,10 @@ function SavedPage({
   const sending = useRef<{ body: string; key: string }>(undefined);
   const name = [formatDate(locale, page.date), page.doctor].filter(Boolean).join(', ');
   const { reading, review: done } = page;
+  // Changes to today's visit still on this device would clash with what is added here.
+  const unsent = [...notes, ...scripts].some(
+    (draft) => draft.patientId === patientId && draft.date === todayInIndia(new Date()),
+  );
 
   /** The picture, asked for once. */
   async function picture() {
@@ -254,6 +261,7 @@ function SavedPage({
             onChange={setReview}
             saving={saving}
             failure={notAdded}
+            unsent={unsent}
             onAdd={() => void add(review)}
           />
         )}
@@ -397,6 +405,7 @@ export function PaperSection({
           {answer.pages.map((page) => (
             <SavedPage
               key={page.id}
+              patientId={patient.id}
               page={page}
               reader={answer.reader}
               onChanged={refresh}

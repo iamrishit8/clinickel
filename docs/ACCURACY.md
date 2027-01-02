@@ -4,7 +4,7 @@ Written by `node apps/server/src/accuracy/scorecard.ts`; do not edit by hand. Ho
 
 **No reader has been measured on real handwriting or real speech.** Where the reader is `recorded`, its answers were written by hand, with mistakes put in on purpose. Those figures show what Clinickel does with a mistake: whether it puts it right, leaves a blank, casts doubt on it or lets it through. They say nothing about how often a real reader makes one. The test sets are invented and use the demonstration medicine catalogue. Speech to text is not measured (the speech bake-off has not been run).
 
-A value "shown as sure" is wrong with nothing on the screen to say so: only the doctor's tick, which every part of a medicine needs, stands between it and the record. No software check can catch a confident misreading of one plain figure for another.
+A value "shown as sure" is wrong with nothing on the screen to say so: only the doctor's tick, which every part of a medicine needs, stands between it and the record. No software check can catch a confident misreading of one plain figure for another. A medicine the reader skips without saying so has nothing to tick, so before adding from a page, or from a dictation in which at least one medicine was found, the doctor must also tick that they have counted the medicines. That asks them to look; it does not find the missing one.
 
 ## Latest
 

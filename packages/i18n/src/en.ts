@@ -385,6 +385,11 @@ export const en = {
         paperDate: (date: string) => `The date written on the paper reads ${date}.`,
         vitalsNotAdded: 'Not added. Record these under vital signs.',
         missedLabel: 'What is missing from the draft',
+        complete: (count: number) =>
+          `Medicines listed here: ${String(count)}. Count those on the paper. The reader can skip a line without saying so; add any missing one to the prescription yourself.`,
+        completeLabel: 'Medicines counted against the paper',
+        unsent:
+          'Changes to today’s note or prescription are still waiting on this device. Add once they have been sent.',
         followUpLine: (text: string) => `Follow up: ${text}`,
         goesTo: (date: string) =>
           `This is added to your note and prescription for today, ${date}. Nothing is signed.`,
@@ -616,6 +621,11 @@ export const en = {
         unticked: 'Check it, then tick.',
         add: 'Add to prescription',
         added: 'Added. Check the prescription and sign it when ready.',
+        complete: (count: number) =>
+          `Medicines listed here: ${String(count)}. If you said one that is not listed, add it to the prescription yourself.`,
+        completeLabel: 'Medicines counted against what was said',
+        tooLong:
+          'These words are too long to search for medicines. Dictate the medicines on their own.',
         unsent:
           'Changes to today’s prescription are still waiting on this device. Add these once they have been sent.',
         notFound: {

@@ -117,7 +117,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `hub.list`             | yes   |        |              |            |     |            |        |
 | `hub.revoke`           | yes   |        |              |            |     |            |        |
 
-- Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and only that route accepts a body over 16 KB. The audit log keeps a fingerprint of the logo, not the picture.
+- Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and that route accepts a larger body for it. The audit log keeps a fingerprint of the logo, not the picture.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
 - Prescriptions (`prescription.read`, `prescription.write`, `prescription.sign`) are clinical: doctors only. Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
 - Signed prescriptions (`signed_prescriptions`) can only be added: the application has no permission to update or delete them. Each holds the letterhead, registration number, safety findings and reasons as they stood; signing is in the log. A doctor signs only their own. Signing is an electronic record in the clinic's system, not a digital signature under the IT Act, so the printed sheet has a space to sign by hand (D078).
@@ -171,7 +171,7 @@ D040 to D042 give the rules; the limits are `ACCESS_LIMITS` in `core/identity/ac
 - A session ends after 12 hours without work. The app asking who is signed in, which it does every 30 seconds, is not work; it only shows the device as seen.
 - Session and device secrets are random, kept as SHA-256 hashes, and sent in cookies that scripts cannot read (`Secure` over HTTPS). PINs are salted and hashed with scrypt.
 - Before a clinic is chosen, `withPhone` can read only the codes, user and memberships of one number, and nothing about patients.
-- Writes are accepted as JSON only, which with `SameSite=Strict` stops other sites' pages from making them. Request bodies are limited to 16 KB.
+- Writes are accepted as JSON only, which with `SameSite=Strict` stops other sites' pages from making them. Request bodies are limited to 16 KB, except on sync and on the routes that carry a logo, handwriting, a photo, a recording, or what was read or dictated (`app.ts` has each limit).
 - Audited: sessions starting and ending, device registration and sign-out, PIN set and locked, second factor set up, confirmed, entered, locked and reset. Codes, PINs and keys never appear.
 - The app keeps the signed-in name, roles and clinic in the browser so that it opens without the hub. It holds no clinic data, and every request is checked again.
 - `/api/dev/messages` shows the SMS simulator's messages, codes included. It exists only with demo data on, which the cloud refuses. Never turn demo data on for a real clinic.

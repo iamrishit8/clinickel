@@ -610,3 +610,8 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Over time:** `docs/accuracy/history.jsonl`, a line added when a set, reader or score changes, and `docs/ACCURACY.md` written from it. `pnpm check` fails while either is stale. Rejected: a database table and a screen; this is the makers' measure, not a clinic's.
 - **Real readers:** the same command with a Claude key, on the set's transcripts or a folder of photos kept outside the repository.
 - **Not measured:** speech to text (the bake-off, D090) and note text.
+
+## D093 A count of the medicines is ticked, and the Phase 6 exit is read as nothing added unconfirmed (2027-01-02)
+
+- **Count:** a reader can skip a line without saying so, leaving nothing on screen to tick. Before adding from a page, or from a dictation with at least one medicine found, the doctor ticks that the medicines were counted (`reviewKeys`, key `complete`), which the server requires. It prompts a look and cannot find the line. Rejected: a warning only, which is read once and then not at all.
+- **Exit:** "no wrong medicine or dose passes unflagged" is met in the sense of D092: none can reach the record without the doctor's tick on it. It is not met in the sense of every wrong value being marked doubtful, which no check can do for a confident misreading. Rejected: marking every value doubtful, which would make the mark say nothing.

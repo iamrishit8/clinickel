@@ -61,6 +61,7 @@ describe('reviewing what was read from paper', () => {
       'medicines.0.frequency',
       'medicines.0.duration',
       'missed',
+      'complete',
     ]);
   });
 
@@ -71,7 +72,12 @@ describe('reviewing what was read from paper', () => {
       followUp: null,
       medicines: [null],
     };
-    expect(reviewKeys(draft, out)).toEqual(['missed']);
+    expect(reviewKeys(draft, out)).toEqual(['missed', 'complete']);
+  });
+
+  it('asks for a count of the medicines even where none was read', () => {
+    const none = { ...draft, medicines: [], missed: false };
+    expect(reviewKeys(none, { ...review, medicines: [] })).toContain('complete');
   });
 
   it('accepts only a review with every tick', () => {

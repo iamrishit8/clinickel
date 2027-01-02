@@ -53,6 +53,9 @@ export const pageReview = z.strictObject({
 });
 export type PageReview = z.infer<typeof pageReview>;
 
+/** Room for a full page or a long dictation, checked, in any script. */
+export const MAX_REVIEW_BODY = 256 * 1024;
+
 export const usePageInput = z.strictObject({ id: z.uuid(), review: pageReview });
 
 export const REVIEW_OUTCOMES = ['used', 'set_aside'] as const;

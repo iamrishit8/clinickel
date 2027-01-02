@@ -253,6 +253,17 @@ describe('a sheet of handwriting', () => {
   });
 });
 
+describe('what was read or dictated', () => {
+  it('fits though long and in Hindi', async () => {
+    // Six thousand characters of Devanagari are some 18 kB, past what other writes may be.
+    const find = await as('doctor').send('POST /api/dictation/medicines', {
+      patientId: newId(),
+      text: 'द'.repeat(6000),
+    });
+    expect(find.status).toBe(404);
+  });
+});
+
 describe('routes', () => {
   it('are all listed here', () => {
     const served = app.routes

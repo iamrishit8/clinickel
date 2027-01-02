@@ -58,6 +58,7 @@ export function Review({
   onChange,
   saving,
   failure,
+  unsent,
   onAdd,
 }: {
   draft: PaperDraft;
@@ -71,6 +72,8 @@ export function Review({
   saving: boolean;
   /** Why the last attempt to add did not. */
   failure: string | undefined;
+  /** Today's note or prescription has changes still on this device. */
+  unsent: boolean;
   onAdd: () => void;
 }) {
   const { t } = useI18n();
@@ -87,6 +90,7 @@ export function Review({
     if (key === 'date') return words.readDate;
     if (key === 'followUp') return words.followUp;
     if (key === 'missed') return check.missedLabel;
+    if (key === 'complete') return check.completeLabel;
     const [list = '', number, part] = key.split('.');
     const at = Number(number) + 1;
     if (list === 'vitals') return numbered(words.vitals, at);
@@ -337,6 +341,13 @@ export function Review({
         )}
 
         <div className="flex flex-col items-start gap-2 border-t border-border pt-3">
+          <div data-field="complete">
+            <p>{check.complete(draft.medicines.length)}</p>
+            {tick('complete')}
+            {state.tried && problems.has('complete') && (
+              <p className="text-danger">{check.problems.unticked}</p>
+            )}
+          </div>
           <p>{check.goesTo(todayInIndia(new Date()))}</p>
           <p role="status" className={problems.size > 0 ? 'text-warning' : 'text-muted'}>
             {check.left(problems.size)}
@@ -346,7 +357,8 @@ export function Review({
               {failure}
             </p>
           )}
-          <Button variant="primary" pending={saving} onClick={add}>
+          {unsent && <p className="text-warning">{check.unsent}</p>}
+          <Button variant="primary" pending={saving} disabled={unsent} onClick={add}>
             {check.add}
           </Button>
         </div>
