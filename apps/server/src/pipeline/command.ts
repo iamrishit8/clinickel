@@ -17,6 +17,12 @@ import {
 import { z } from 'zod';
 import { parseInput } from '../validate.ts';
 
+/** For work that only a signed-in member of staff is permitted to reach. */
+export function staffOf(actor: Actor) {
+  if (actor.kind !== 'staff') throw new AppError('forbidden', 'You do not have permission.');
+  return actor;
+}
+
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 /** One record that was changed or looked at. */

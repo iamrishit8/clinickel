@@ -5,36 +5,15 @@ import {
   VITAL_MEASURES,
   type VitalValues,
 } from '@clinickel/contracts';
+import { AppError, newId, takenAtAllowed, VITALS_PERMISSIONS as may } from '@clinickel/core';
 import {
-  AppError,
-  newId,
-  takenAtAllowed,
-  VITALS_PERMISSIONS as may,
-  type Actor,
-} from '@clinickel/core';
-import {
-  currentPatients,
   findVitalReading,
   insertVitalReading,
   patientGroup,
   vitalReadingsFor,
-  type TenantTx,
 } from '@clinickel/db';
-import { holdPatients } from '../patients/commands.ts';
-import { defineCommand } from '../pipeline/command.ts';
-
-const recorder = (actor: Actor) => {
-  // Nothing but signed-in staff is permitted to get here.
-  if (actor.kind !== 'staff') throw new AppError('forbidden', 'You do not have permission.');
-  return actor.staffId;
-};
-
-/** The person's record in use, whichever of their records is named. */
-async function inUse(tx: TenantTx, patientId: string) {
-  const [patient] = await currentPatients(tx, [patientId]);
-  if (!patient) throw new AppError('not_found', 'That patient was not found.');
-  return patient;
-}
+import { holdPatients, inUse } from '../patients/commands.ts';
+import { defineCommand, staffOf } from '../pipeline/command.ts';
 
 const measured = (values: VitalValues) =>
   Object.fromEntries(
@@ -45,7 +24,7 @@ export const recordVitals = defineCommand({
   permission: may.record,
   input: recordVitalsInput,
   async run({ tx, actor, input }) {
-    const recordedBy = recorder(actor);
+    const recordedBy = staffOf(actor).staffId;
     const { patientId, takenAt: taken, ...values } = input;
     const takenAt = new Date(taken);
     if (!takenAtAllowed(takenAt, new Date())) {
@@ -79,7 +58,7 @@ export const strikeVitals = defineCommand({
   permission: may.strike,
   input: strikeVitalsInput,
   async run({ tx, actor, input }) {
-    const recordedBy = recorder(actor);
+    const recordedBy = staffOf(actor).staffId;
     await holdPatients(tx);
     const reading = await findVitalReading(tx, input.readingId);
     if (!reading || reading.strikesId) {

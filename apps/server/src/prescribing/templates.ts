@@ -15,7 +15,6 @@ import {
   PRESCRIPTION_PERMISSIONS as may,
   USUAL_DOSE_AGE,
   usualMedicines,
-  type Actor,
 } from '@clinickel/core';
 import {
   insertTemplate,
@@ -25,16 +24,10 @@ import {
   templatesOf,
 } from '@clinickel/db';
 import { z } from 'zod';
-import { defineCommand, defineQuery } from '../pipeline/command.ts';
+import { defineCommand, defineQuery, staffOf } from '../pipeline/command.ts';
 
 /** Enough to know a doctor's habits; older ones say little about how they write now. */
 const LEARNT_FROM = 500;
-
-function writer(actor: Actor) {
-  // Nothing but a signed-in doctor is permitted to get here.
-  if (actor.kind !== 'staff') throw new AppError('forbidden', 'You do not have permission.');
-  return actor;
-}
 
 const logged = (name: string, { items, advice }: Prescription) => ({
   name,
@@ -46,7 +39,7 @@ export const readHabits = defineQuery({
   permission: may.readPrescriptions,
   input: z.strictObject({}),
   async run({ tx, actor }) {
-    const { staffId } = writer(actor);
+    const { staffId } = staffOf(actor);
     const past = await recentlyWrittenBy(tx, staffId, LEARNT_FROM);
     const result: PrescribingHabits = {
       templates: (await templatesOf(tx, staffId)).map(({ id, name, items, advice }) => ({
@@ -70,7 +63,7 @@ export const saveTemplate = defineCommand({
   permission: may.writePrescriptions,
   input: saveTemplateInput,
   async run({ tx, actor, input }) {
-    const { clinicId, staffId } = writer(actor);
+    const { clinicId, staffId } = staffOf(actor);
     const { name, prescription } = input;
     const { items, advice } = prescription;
     if (items.length === 0 && !advice.trim()) {
@@ -103,7 +96,7 @@ export const removeTemplate = defineCommand({
   permission: may.writePrescriptions,
   input: removeTemplateInput,
   async run({ tx, actor, input }) {
-    const { staffId } = writer(actor);
+    const { staffId } = staffOf(actor);
     await lockClinic(tx);
     const template = (await templatesOf(tx, staffId)).find((one) => one.id === input.templateId);
     if (!template) throw new AppError('not_found', 'That template was not found.');

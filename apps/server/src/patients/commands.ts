@@ -22,6 +22,7 @@ import {
   lockClinic,
   updatePatientRow,
   type TenantTx,
+  currentPatients,
 } from '@clinickel/db';
 import { defineCommand, type AuditedRecord } from '../pipeline/command.ts';
 import { detailsOf, findMatches } from './matches.ts';
@@ -41,6 +42,13 @@ async function mustFind(tx: TenantTx, patientId: string) {
 }
 
 /** A record still in use. One that was merged away is read through the record it joined. */
+/** The person's record in use, whichever of their records is named. */
+export async function inUse(tx: TenantTx, patientId: string) {
+  const [patient] = await currentPatients(tx, [patientId]);
+  if (!patient) throw new AppError('not_found', 'That patient was not found.');
+  return patient;
+}
+
 export async function mustBeCurrent(tx: TenantTx, patientId: string) {
   const patient = await mustFind(tx, patientId);
   if (patient.mergedIntoId) {

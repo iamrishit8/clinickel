@@ -16,40 +16,24 @@ import {
   noteStillOpen,
   sameClinicalName,
   todayInIndia,
-  type Actor,
 } from '@clinickel/core';
 import {
-  currentPatients,
   findClinicalEntry,
   insertClinicalEntry,
   insertInkEntry,
   saveNoteSection,
-  type TenantTx,
 } from '@clinickel/db';
-import { holdPatients, mustBeCurrent } from '../patients/commands.ts';
-import { defineCommand } from '../pipeline/command.ts';
+import { holdPatients, inUse, mustBeCurrent } from '../patients/commands.ts';
+import { defineCommand, staffOf } from '../pipeline/command.ts';
 import { inkRowsOf, inkSheet } from './ink.ts';
 import { noteOf, notesOf } from './notes.ts';
 import { factsOf } from './standing.ts';
-
-const recorder = (actor: Actor) => {
-  // Nothing but a signed-in doctor is permitted to get here.
-  if (actor.kind !== 'staff') throw new AppError('forbidden', 'You do not have permission.');
-  return actor.staffId;
-};
-
-/** The person's record in use, whichever of their records the entry was made on. */
-async function inUse(tx: TenantTx, patientId: string) {
-  const [patient] = await currentPatients(tx, [patientId]);
-  if (!patient) throw new AppError('not_found', 'That patient was not found.');
-  return patient;
-}
 
 export const addClinicalEntry = defineCommand({
   permission: may.writeNotes,
   input: addClinicalEntryInput,
   async run({ tx, actor, input }) {
-    const recordedBy = recorder(actor);
+    const recordedBy = staffOf(actor).staffId;
     await holdPatients(tx);
     const patient = await mustBeCurrent(tx, input.patientId);
     const standing = clinicalStanding(await factsOf(tx, patient.id));
@@ -94,7 +78,7 @@ export const endClinicalEntry = defineCommand({
   permission: may.writeNotes,
   input: endClinicalEntryInput,
   async run({ tx, actor, input }) {
-    const recordedBy = recorder(actor);
+    const recordedBy = staffOf(actor).staffId;
     await holdPatients(tx);
     const entry = await findClinicalEntry(tx, input.entryId);
     if (!entry || entry.endsId || entry.kind === 'no_known_allergies') {
@@ -137,7 +121,7 @@ export const saveVisitNote = defineCommand({
   permission: may.writeNotes,
   input: saveVisitNoteInput,
   async run({ tx, actor, input }) {
-    const author = recorder(actor);
+    const author = staffOf(actor).staffId;
     // Also makes saves of one note wait for each other.
     await holdPatients(tx);
     const patient = await inUse(tx, input.patientId);
@@ -185,7 +169,7 @@ export const saveInk = defineCommand({
   permission: may.writeNotes,
   input: saveInkInput,
   async run({ tx, actor, input }) {
-    const author = recorder(actor);
+    const author = staffOf(actor).staffId;
     // Also makes saves of one sheet wait for each other.
     await holdPatients(tx);
     const patient = await inUse(tx, input.patientId);
