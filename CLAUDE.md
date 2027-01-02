@@ -23,7 +23,8 @@ Offline-first software for Indian outpatient clinics. Plan: `docs/PLAN.md`. Prog
 - TypeScript strict. Small modules, one responsibility each; import packages only through their public entry.
 - `packages/core` holds business rules and imports no framework, database or adapter.
 - Validate input at boundaries with Zod. Each write: validate, authorise, apply rule, save, audit and outbox in one transaction.
-- Write tests with the code. `pnpm check` must pass before every commit, and `pnpm test:e2e` when a browser could see the change.
+- Write tests with the code. `pnpm check` must pass before every commit. When a browser could see the change, run the affected specs; the full browser suite runs on GitHub for each commit (`ci-queue` branch) and must be green at the phase review.
+- **Demo data:** every feature adds invented data to the demo seed (`packages/db/src/seed`), so it can be tried at once. It loads only with `CLINICKEL_SEED_DEMO`, never in the cloud, and tests must not depend on more of it than they need. All of it is removed before shipping (package 16.8).
 - Use stable library releases. TypeScript stays below 6.1 while typescript-eslint requires it.
 
 ## Working in a session

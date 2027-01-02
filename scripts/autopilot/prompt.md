@@ -6,6 +6,9 @@ Your package: **{{ID}} {{TITLE}}**
 2. If the working tree has uncommitted changes, an earlier session was interrupted: inspect them and finish or discard them deliberately.
 3. Run `pnpm check`. If it fails, fix that first and commit the fix.
 4. Build only this package, to the definition of done in PLAN.md section 5.2.
+   - The full browser suite runs on GitHub for every commit, in parallel with your work. Locally run only the specs for screens you changed (`pnpm test:e2e <spec>`), not the whole suite.
+   - If `.autopilot/ci.md` exists, the queue found a failure: fix it first.
+   - Add invented demo data for what you build (see CLAUDE.md).
 5. Where a choice is needed, take your own recommendation and record it in `docs/DECISIONS.md`. Where an account or key is needed, use a simulator and record it in `docs/INTEGRATIONS.md`.
 6. In `docs/STATUS.md` change this package to `[x]`, add a short handoff note, then commit. Leave the tree clean. Do not push or tag: the runner does that.
 

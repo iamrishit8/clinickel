@@ -74,6 +74,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 
 ## Phase 6: Paper and voice to digital (standout 1)
 
+- [ ] 6.0 Demo data for everything built in phases 0-5: past visits and prescriptions, today's queue, appointments, vitals, certificates (`.autopilot/demo/seed.mjs` shows what is useful)
 - [ ] 6.1 Camera capture: edge detection, straightening, glare and blur warning, works offline
 - [ ] 6.2 Reading pipeline: Claude vision to structured draft, with a confidence level per field
 - [ ] 6.3 Matching to the medicine catalogue, using the doctor's own past prescribing as a hint
@@ -199,6 +200,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [ ] 16.5 ABDM sandbox, then certification
 - [ ] 16.6 Pilot in one clinic, on paper and Clinickel side by side for the first week
 - [ ] 16.7 Fixes from the pilot, version 1.0
+- [ ] 16.8 Remove all demo data and the demo seed before shipping
 - [ ] 16.R Phase 16 review and exit test
 
 ## Blockers

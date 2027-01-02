@@ -324,6 +324,7 @@ Safety engine note: a small demonstration dataset is used for development, visib
 
 ### Phase 6: Paper and voice to digital (standout 1)
 
+- **6.0** Demo data for everything built so far; later packages add their own
 - **6.1** Camera capture: edge detection, straightening, glare and blur warning, works offline
 - **6.2** Reading pipeline: Claude vision to structured draft, with a confidence level per field
 - **6.3** Matching to the medicine catalogue, using the doctor's own past prescribing as a hint
@@ -468,6 +469,7 @@ Two limits are built in: review requests go to all patients equally, because fil
 - **16.5** ABDM sandbox, then certification
 - **16.6** Pilot in one clinic, on paper and Clinickel side by side for the first week
 - **16.7** Fixes from the pilot, version 1.0
+- **16.8** Remove all demo data and the demo seed before shipping
 
 **Exit:** the pilot clinic completes a week with no lost data and no unresolved safety issue.
 

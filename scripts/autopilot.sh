@@ -27,6 +27,8 @@ case "$1" in
     nohup caffeinate -is node scripts/autopilot/run.mjs >>.autopilot/runner.log 2>&1 &
     # Pauses the runner at 90% of the session limit (AUTOPILOT_PAUSE_AT).
     nohup node scripts/autopilot/usage-guard.mjs >>.autopilot/runner.log 2>&1 &
+    # Runs the full tests of each commit on GitHub while the next package is built.
+    nohup node scripts/autopilot/ci-queue.mjs >>.autopilot/runner.log 2>&1 &
     echo "Started. Follow with: tail -f .autopilot/runner.log" ;;
   *)
     exec caffeinate -is node scripts/autopilot/run.mjs ;;

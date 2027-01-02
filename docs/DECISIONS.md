@@ -527,3 +527,7 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Found in the Phase 5 review:** versions were grouped by doctor and date across merged records, so one doctor's prescriptions for two duplicate records on one day left one shown as replaced and out of the safety check.
 - **Chosen:** a prescription is one doctor's, for one visit of one record (`visitKey`). After a merge both stand and count as current medicines, which can only warn more.
 - **Cost:** a signed prescription of the merged-away record cannot be corrected or withdrawn from the record in use; it ends with its course. Separating the records and signing there does it. Rejected: treating the later one as a correction, which drops medicines nobody chose to stop.
+
+## D083 Full tests queued on GitHub, demo data with every feature (2027-01-02)
+
+Each commit is pushed to `ci-queue`, where CI runs the full suite while the next package is built; a failure is handed to the next session. Sessions run only affected browser specs. Rejected: a local parallel queue, which an 8 GB machine already swapping cannot carry; running fewer tests. Demo data grows with each feature and is removed before shipping (16.8). `main` is still pushed only at the end of a phase.
