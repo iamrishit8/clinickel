@@ -11,6 +11,8 @@ import { BillForm } from './BillForm.tsx';
 import { BillList } from './BillList.tsx';
 import { PaymentForm } from './PaymentForm.tsx';
 import { PaymentList } from './PaymentList.tsx';
+import { RefundForm } from './RefundForm.tsx';
+import { RefundList } from './RefundList.tsx';
 
 export function BillsSection({
   patient,
@@ -26,8 +28,17 @@ export function BillsSection({
   });
   const [writing, setWriting] = useState(false);
   const [issued, setIssued] = useState<string>();
-  const [taking, setTaking] = useState(false);
+  const [moving, setMoving] = useState<'take' | 'give'>();
   const [taken, setTaken] = useState<string>();
+  const move = (what: 'take' | 'give') => {
+    setTaken(undefined);
+    setMoving(what);
+  };
+  const moved = (message: string) => {
+    setMoving(undefined);
+    setTaken(message);
+    refresh();
+  };
 
   return (
     <section aria-label={words.bills} className="flex flex-col gap-3">
@@ -87,29 +98,43 @@ export function BillsSection({
               onChanged={refresh}
             />
           )}
+          {answer.advanceHeldPaise < 0 && (
+            <p className="text-warning">
+              {t.payments.owedAdvance(formatMoney(locale, -answer.advanceHeldPaise))}
+            </p>
+          )}
+          {answer.advanceHeldPaise > answer.refundablePaise && (
+            <p className="text-muted">
+              {t.payments.notYetSeen(
+                formatMoney(locale, answer.advanceHeldPaise - answer.refundablePaise),
+              )}
+            </p>
+          )}
           {taken && <p role="status">{taken}</p>}
-          {taking ? (
-            <PaymentForm
+          {moving === 'take' ? (
+            <PaymentForm patient={patient} onDone={moved} onDiscard={() => setMoving(undefined)} />
+          ) : moving === 'give' ? (
+            <RefundForm
               patient={patient}
-              onDone={(message) => {
-                setTaking(false);
-                setTaken(message);
-                refresh();
-              }}
-              onDiscard={() => setTaking(false)}
+              refundablePaise={answer.refundablePaise}
+              onDone={moved}
+              onDiscard={() => setMoving(undefined)}
             />
           ) : (
-            allows(roles, BILLING_PERMISSIONS.takePayments) && (
-              <Button
-                className="self-start"
-                onClick={() => {
-                  setTaken(undefined);
-                  setTaking(true);
-                }}
-              >
-                {t.payments.takeAdvance}
-              </Button>
-            )
+            <div className="flex flex-wrap gap-2">
+              {allows(roles, BILLING_PERMISSIONS.takePayments) && (
+                <Button onClick={() => move('take')}>{t.payments.takeAdvance}</Button>
+              )}
+              {answer.refundablePaise > 0 && allows(roles, BILLING_PERMISSIONS.refundMoney) && (
+                <Button onClick={() => move('give')}>{t.payments.giveBack}</Button>
+              )}
+            </div>
+          )}
+          {answer.refunds.length > 0 && (
+            <>
+              <h3 className="font-medium">{t.payments.refunds}</h3>
+              <RefundList refunds={answer.refunds} label={t.payments.refunds} />
+            </>
           )}
         </>
       )}

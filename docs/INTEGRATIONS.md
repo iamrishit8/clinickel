@@ -22,7 +22,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 - **Simulator** (`simulator.ts`): says paid five seconds after the code is made. Moves no money. Used **only with demo data**, so it can never confirm a real clinic's payment; it forgets on restart.
 - **No gateway** (every real clinic today): the code comes from the branch's UPI ID and each UPI payment is “to verify” (D097). Cash and card are only recorded; no card terminal is connected.
 - **Demo:** `sahyadri.demo@example` belongs to no bank, so a real phone cannot pay it.
-- **Go live (16.2):** pick a gateway with dynamic QR, complete KYC, write the adapter with a timeout of a few seconds on `check` (it is asked while the payment is being recorded), keep keys in the hub's environment, and pay ₹1 from a real phone. Before that, have the owner scan a code made from their own UPI ID and confirm the name shown. Webhooks, settlement matching and gateway refunds are not built.
+- **Go live (16.2):** pick a gateway with dynamic QR, complete KYC, write the adapter with a timeout of a few seconds on `check` (it is asked while the payment is being recorded), keep keys in the hub's environment, and pay ₹1 from a real phone. Before that, have the owner scan a code made from their own UPI ID and confirm the name shown. Webhooks, settlement matching and gateway refunds are not built: a UPI or card refund is sent from the clinic’s own app or terminal and only recorded (D099).
 
 ## Hub certificates
 

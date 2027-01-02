@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advanceHeld,
   billStanding,
   isUpiId,
   looksLikeCardNumber,
+  mayBeStruckOff,
+  moneyHeld,
+  refundable,
   refusePayment,
   upiLink,
 } from './payments.ts';
@@ -35,10 +37,37 @@ describe('payments', () => {
     });
   });
 
-  it('holds an advance until it is used', () => {
-    expect(advanceHeld([paid(5_000), { amountPaise: 900, state: 'not-received' }], 1_200)).toBe(
-      3_800,
-    );
+  it('holds advance and anything paid over until it is used or given back', () => {
+    expect(
+      moneyHeld({
+        advances: [
+          paid(5_000),
+          { amountPaise: 900, state: 'not-received' },
+          { amountPaise: 700, state: 'struck-off' },
+        ],
+        usedPaise: 1_200,
+        overpaidPaise: 400,
+        refundedPaise: 1_000,
+      }),
+    ).toBe(3_200);
+    expect(refundable(3_200, 200)).toBe(3_000);
+    expect(refundable(100, 200)).toBe(0);
+  });
+
+  it('owes nothing on a cancelled bill, and holds what was paid on it', () => {
+    expect(billStanding(1_000, [paid(300)], 100, true)).toMatchObject({
+      duePaise: 0,
+      overpaidPaise: 400,
+    });
+  });
+
+  it('lets only a payment entered by hand be struck off', () => {
+    const entry = { method: 'cash', toVerify: false, state: 'received' } as const;
+    expect(mayBeStruckOff(entry)).toBe(true);
+    expect(mayBeStruckOff({ ...entry, method: 'upi', toVerify: true })).toBe(true);
+    // The gateway saw this money arrive.
+    expect(mayBeStruckOff({ ...entry, method: 'upi' })).toBe(false);
+    expect(mayBeStruckOff({ ...entry, state: 'struck-off' })).toBe(false);
   });
 
   it('takes no more than is due or held', () => {

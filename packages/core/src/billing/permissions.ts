@@ -15,6 +15,12 @@ export const BILLING_PERMISSIONS = {
   takePayments: { action: 'payment.take', roles: counter },
   /** Says whether UPI money reached the bank, which the books may see and the desk may not. */
   checkPayments: { action: 'payment.check', roles: [...counter, 'accountant'] },
+  /** A credit note takes away what a patient owes, so the desk that takes money cannot write one. */
+  cancelBills: { action: 'bill.cancel', roles: ['owner'] },
+  /** Only money already held for the patient can be given back. */
+  refundMoney: { action: 'payment.refund', roles: counter },
+  /** Removes money from the books as never taken, so not for whoever takes it. */
+  strikePayments: { action: 'payment.strike', roles: ['owner', 'accountant'] },
   /** Where patients' money goes. */
   setUpiId: { action: 'upi.set', roles: ['owner'] },
 } satisfies Record<string, Permission>;

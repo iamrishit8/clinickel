@@ -1,9 +1,10 @@
-/** Billing: the day's bills and the price list. */
+/** Billing: the day's bills, money still due and the price list. */
 import type { StaffRole } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Tabs } from '@clinickel/ui';
 import { useState } from 'react';
 import { DayBills } from './DayBills.tsx';
+import { DuesList } from './DuesList.tsx';
 import { PriceListPanel } from './PriceListPanel.tsx';
 import { usePriceList } from './usePriceList.ts';
 
@@ -20,7 +21,16 @@ export function BillingScreen({ roles }: { roles: readonly StaffRole[] }) {
         value={tab}
         onValueChange={setTab}
         tabs={[
-          { value: 'bills', label: words.bills, content: <DayBills roles={roles} /> },
+          {
+            value: 'bills',
+            label: words.bills,
+            content: <DayBills roles={roles} active={tab === 'bills'} />,
+          },
+          {
+            value: 'dues',
+            label: words.dues,
+            content: <DuesList roles={roles} active={tab === 'dues'} />,
+          },
           {
             value: 'prices',
             label: words.priceList,

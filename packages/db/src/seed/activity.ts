@@ -9,6 +9,7 @@ import {
   billLine,
   billNumber,
   billSeries,
+  creditNoteSeries,
   billTotals,
   financialYear,
   NOTE_SECTIONS,
@@ -22,6 +23,10 @@ import { eq } from 'drizzle-orm';
 import {
   addAdvanceUse,
   addBill,
+  lastCreditNoteSequence,
+  addRefund,
+  addPaymentCheck,
+  addCreditNote,
   addPayments,
   billsFor,
   lastBillSequence,
@@ -636,65 +641,160 @@ async function seedBookings(tx: TenantTx, context: SeedContext, now: Date) {
   }
 }
 
-/** Bills at the counter: today's, so the day's list is never empty, and from the items sold. */
-async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
+/** One bill raised at the desk for listed items; nothing if the list no longer has them. */
+async function demoBill(
+  tx: TenantTx,
+  context: SeedContext,
+  who: Who,
+  names: string[],
+  issuedAt: Date,
+) {
   const { clinicId, id } = context;
   const clinic = await findClinic(tx);
   const [branch] = await listBranches(tx);
   if (!clinic || !branch) throw new Error('The demo clinic is not seeded');
-  const items = await listServices(tx);
   const gstin =
     (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
-  const date = dayFrom(now, 0);
+  const lines = (await listServices(tx))
+    .filter((item) => names.includes(item.name))
+    .map((item) =>
+      billLine(
+        {
+          description: item.name,
+          taxCode: item.taxCode,
+          quantity: 1,
+          unitPricePaise: item.pricePaise,
+          gstRate: item.gstRate,
+        },
+        gstin !== null,
+      ),
+    );
+  // A clinic whose price list was changed by hand is left alone.
+  if (lines.length === 0) return undefined;
+  const date = dayFrom(issuedAt, 0);
   const series = billSeries(branch.id, 'H');
   const year = financialYear(date);
+  const sequence = (await lastBillSequence(tx, series, year)) + 1;
+  const { name, address, city, state, pinCode, phone } = branch;
+  const totals = billTotals(lines);
+  const billId = await addBill(tx, {
+    clinicId,
+    patientId: patientOf(context, who),
+    branchId: branch.id,
+    // The receptionist.
+    membershipId: id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`),
+    series,
+    financialYear: year,
+    sequence,
+    number: billNumber(series, year, sequence),
+    date,
+    issuedAt,
+    document: billDocument(lines, gstin !== null),
+    lines,
+    sheet: {
+      clinicName: clinic.name,
+      branch: { name, address, city, state, pinCode, phone },
+      gstin,
+      patientName: member(who)[0],
+    },
+    ...totals,
+  });
+  return { billId, branchId: branch.id, ...totals };
+}
+
+/** Bills at the counter: today's, so the day's list is never empty, and from the items sold. */
+async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
   const bills: { who: Who; names: string[] }[] = [
     { who: [0, 0], names: ['Dressing', 'Injection charge'] },
     { who: [1, 0], names: ['ECG', 'Random blood sugar (finger prick)'] },
     { who: [2, 0], names: ['Nebulisation', 'Copy of records'] },
   ];
-  const { name, address, city, state, pinCode, phone } = branch;
   for (const [n, { who, names }] of bills.entries()) {
-    const lines = items
-      .filter((item) => names.includes(item.name))
-      .map((item) =>
-        billLine(
-          {
-            description: item.name,
-            taxCode: item.taxCode,
-            quantity: 1,
-            unitPricePaise: item.pricePaise,
-            gstRate: item.gstRate,
-          },
-          gstin !== null,
-        ),
-      );
-    // A clinic whose price list was changed by hand is left alone.
-    if (lines.length === 0) continue;
-    const sequence = (await lastBillSequence(tx, series, year)) + 1;
-    await addBill(tx, {
+    // Never later than now, and in the order numbered.
+    const issuedAt = new Date(now.getTime() - (bills.length - n) * MINUTE);
+    await demoBill(tx, context, who, names, issuedAt);
+  }
+}
+
+/**
+ * Corrections at the counter: a bill cancelled by a credit note with part of its money given back,
+ * and a payment typed wrongly and struck off, leaving its bill due.
+ */
+async function seedCorrections(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const staff = (role: 'owner' | 'receptionist') =>
+    id(`staff:${DEMO_STAFF.findIndex(([, each]) => each === role)}`);
+  const date = dayFrom(now, 0);
+  const at = new Date(now.getTime() - MINUTE);
+  const cash = (who: Who, branchId: string, billId: string, amountPaise: number) =>
+    addPayments(tx, [
+      {
+        clinicId,
+        patientId: patientOf(context, who),
+        branchId,
+        membershipId: staff('receptionist'),
+        billId,
+        method: 'cash',
+        amountPaise,
+        reference: null,
+        toVerify: false,
+        date,
+        receivedAt: at,
+      },
+    ]);
+
+  const wrong = await demoBill(tx, context, [3, 0], ['ECG'], at);
+  if (wrong) {
+    await cash([3, 0], wrong.branchId, wrong.billId, wrong.totalPaise);
+    const series = creditNoteSeries(wrong.branchId, 'H');
+    const year = financialYear(date);
+    const sequence = (await lastCreditNoteSequence(tx, series, year)) + 1;
+    const { billId, branchId, totalPaise, taxablePaise, cgstPaise, sgstPaise } = wrong;
+    await addCreditNote(tx, {
       clinicId,
-      patientId: patientOf(context, who),
-      branchId: branch.id,
-      // The receptionist.
-      membershipId: id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`),
+      billId,
+      patientId: patientOf(context, [3, 0]),
+      branchId,
+      membershipId: staff('owner'),
       series,
       financialYear: year,
       sequence,
       number: billNumber(series, year, sequence),
       date,
-      // Never later than now, and in the order numbered.
-      issuedAt: new Date(now.getTime() - (bills.length - n) * MINUTE),
-      document: billDocument(lines, gstin !== null),
-      lines,
-      sheet: {
-        clinicName: clinic.name,
-        branch: { name, address, city, state, pinCode, phone },
-        gstin,
-        patientName: member(who)[0],
-      },
-      ...billTotals(lines),
+      issuedAt: at,
+      reason: 'ECG was not done',
+      totalPaise,
+      taxablePaise,
+      cgstPaise,
+      sgstPaise,
     });
+    await addRefund(tx, {
+      clinicId,
+      patientId: patientOf(context, [3, 0]),
+      branchId,
+      membershipId: staff('receptionist'),
+      method: 'cash',
+      amountPaise: Math.floor(totalPaise / 2),
+      reference: null,
+      reason: 'Patient asked for part of it back',
+      date,
+      refundedAt: at,
+    });
+  }
+
+  const mistyped = await demoBill(tx, context, [4, 0], ['Dressing'], at);
+  if (mistyped) {
+    const [entry] = await cash([4, 0], mistyped.branchId, mistyped.billId, mistyped.totalPaise);
+    if (entry) {
+      await addPaymentCheck(tx, {
+        clinicId,
+        paymentId: entry.id,
+        membershipId: staff('owner'),
+        received: false,
+        reason: 'Entered on the wrong bill',
+        checkedAt: at,
+      });
+    }
   }
 }
 
@@ -792,6 +892,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-payments',
       run: (tx, context) => seedPayments(tx, context, now),
+    },
+    {
+      name: 'demo-corrections',
+      run: (tx, context) => seedCorrections(tx, context, now),
     },
   ];
 }

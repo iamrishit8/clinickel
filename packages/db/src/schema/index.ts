@@ -33,6 +33,8 @@ export { prescriptions, signedPrescriptions } from './prescriptions.ts';
 export { certificateCancellations, certificates } from './certificates.ts';
 export { prescriptionTemplates } from './templates.ts';
 export {
+  creditNotes,
+  refunds,
   advanceUses,
   bills,
   paymentChecks,

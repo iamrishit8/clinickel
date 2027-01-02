@@ -141,6 +141,10 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/upi/status': ['owner', 'receptionist'],
   'POST /api/billing/pay': ['owner', 'receptionist'],
   'POST /api/billing/payment-check': ['owner', 'receptionist', 'accountant'],
+  'POST /api/billing/dues': ['owner', 'receptionist', 'pharmacist', 'accountant'],
+  'POST /api/billing/cancel': ownerOnly,
+  'POST /api/billing/refund': ['owner', 'receptionist'],
+  'POST /api/billing/strike': ['owner', 'accountant'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -640,6 +644,7 @@ describe('another clinic', () => {
       ['POST /api/certificates/read', { patientId }],
       ['GET /api/billing/prices'],
       ['POST /api/billing/day', {}],
+      ['POST /api/billing/dues', {}],
       ['POST /api/billing/patient', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
@@ -653,7 +658,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|refund|strike)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -744,6 +749,12 @@ describe('another clinic', () => {
         },
       ],
       ['POST /api/billing/payment-check', { paymentId: patientId, received: false }],
+      ['POST /api/billing/cancel', { billId: patientId, reason: 'Changed' }],
+      ['POST /api/billing/strike', { paymentId: patientId, reason: 'Changed' }],
+      [
+        'POST /api/billing/refund',
+        { patientId, branchId, method: 'cash', amountPaise: 100, reason: 'Changed' },
+      ],
       [
         'POST /api/billing/issue',
         {

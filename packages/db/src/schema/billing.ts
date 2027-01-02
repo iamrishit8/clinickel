@@ -214,6 +214,8 @@ export const paymentChecks = pgTable(
     paymentId: uuid('payment_id').notNull(),
     membershipId: uuid('membership_id').notNull(),
     received: boolean('received').notNull(),
+    /** Set where the payment was struck off as entered by mistake. */
+    reason: text('reason'),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -223,5 +225,86 @@ export const paymentChecks = pgTable(
       columns: [table.clinicId, table.paymentId],
       foreignColumns: [payments.clinicId, payments.id],
     }),
+  ],
+);
+
+/** A bill cancelled. The bill is not touched; the note takes back all it charged. */
+export const creditNotes = pgTable(
+  'credit_notes',
+  {
+    ...tenantColumns(),
+    billId: uuid('bill_id').notNull(),
+    patientId: uuid('patient_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    series: text('series').notNull(),
+    financialYear: text('financial_year').notNull(),
+    sequence: integer('sequence').notNull(),
+    number: text('number').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    taxablePaise: integer('taxable_paise').notNull(),
+    cgstPaise: integer('cgst_paise').notNull(),
+    sgstPaise: integer('sgst_paise').notNull(),
+  },
+  (table) => [
+    unique('credit_notes_number').on(
+      table.clinicId,
+      table.series,
+      table.financialYear,
+      table.sequence,
+    ),
+    // Not unique: the hub and the cloud may each cancel a bill before either hears of the other.
+    index('credit_notes_bill').on(table.clinicId, table.billId),
+    index('credit_notes_day').on(table.clinicId, table.date),
+    foreignKey({
+      name: 'credit_notes_bill_fk',
+      columns: [table.clinicId, table.billId],
+      foreignColumns: [bills.clinicId, bills.id],
+    }),
+    foreignKey({
+      name: 'credit_notes_patient_fk',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    check(
+      'credit_notes_totals',
+      sql`${table.totalPaise} = ${table.taxablePaise} + ${table.cgstPaise} + ${table.sgstPaise}`,
+    ),
+  ],
+);
+
+/** Money given back to a patient from what was held for them. */
+export const refunds = pgTable(
+  'refunds',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    method: text('method').$type<PaymentMethod>().notNull(),
+    amountPaise: integer('amount_paise').notNull(),
+    reference: text('reference'),
+    reason: text('reason').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('refunds_day').on(table.clinicId, table.date),
+    index('refunds_patient').on(table.clinicId, table.patientId),
+    foreignKey({
+      name: 'refunds_patient_fk',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: 'refunds_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    check('refunds_amount', sql`${table.amountPaise} > 0`),
+    check('refunds_method', sql`${table.method} in ('cash', 'upi', 'card')`),
   ],
 );

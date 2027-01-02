@@ -94,6 +94,11 @@ flowchart LR
   F -->|not confirmed| H[To verify]
   H -->|money arrived| G
   H -->|did not arrive| I[Due again]
+  E -->|still owed| J[Dues list]
+  E -->|owner, with a reason| K[Credit note: owes nothing]
+  K --> L[Money paid is held for the patient]
+  L --> M[Pays another bill, or is given back]
+  F -->|typed wrongly| N[Owner or accountant strikes it off]
 ```
 
 ## Build loop

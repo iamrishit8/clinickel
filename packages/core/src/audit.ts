@@ -52,6 +52,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   tax_registration: BILLING_PERMISSIONS.listServices,
   bill: BILLING_PERMISSIONS.readBills,
   payment: BILLING_PERMISSIONS.readBills,
+  refund: BILLING_PERMISSIONS.readBills,
   upi_account: BILLING_PERMISSIONS.listServices,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,

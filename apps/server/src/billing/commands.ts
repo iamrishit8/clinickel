@@ -3,9 +3,12 @@
  * checks are only ever added.
  */
 import {
+  cancelBillInput,
   checkPaymentInput,
   issueBillInput,
   MAX_BILL_PAISE,
+  refundInput,
+  strikePaymentInput,
   saveServiceInput,
   setGstinInput,
   setUpiIdInput,
@@ -21,10 +24,12 @@ import {
   billNumber,
   billSeries,
   billTotals,
+  creditNoteSeries,
   financialYear,
   isGstin,
   isUpiId,
   looksLikeCardNumber,
+  mayBeStruckOff,
   refusePayment,
   todayInIndia,
   type Charge,
@@ -33,6 +38,10 @@ import {
 import {
   addAdvanceUse,
   addBill,
+  addCreditNote,
+  addRefund,
+  creditNotesForBills,
+  lastCreditNoteSequence,
   addPaymentCheck,
   addPayments,
   addService,
@@ -59,7 +68,7 @@ import type { UpiGateway } from '@clinickel/adapters';
 import { holdPatients, inUse } from '../patients/commands.ts';
 import { defineCommand, staffOf } from '../pipeline/command.ts';
 import { askGateway } from './gateway.ts';
-import { advanceOf, standingOf } from './standing.ts';
+import { moneyOf, standings, withState } from './standing.ts';
 
 /** Human health services, which the law exempts from GST. */
 const CONSULTATION_CODE = '999312';
@@ -170,6 +179,23 @@ async function charges(tx: TenantTx, lines: BillLineInput[]): Promise<Charge[]> 
   });
 }
 
+/** The branch, if it is open and the person works there. */
+async function branchOfStaff(tx: TenantTx, staffId: string, branchId: string) {
+  const member = await findMembership(tx, staffId);
+  const branch = (await listBranches(tx)).find((one) => one.id === branchId);
+  if (!branch?.active) throw new AppError('not_found', 'That branch was not found.');
+  if (member && member.branches !== 'all' && !member.branches.includes(branch.id)) {
+    throw new AppError('forbidden', 'You do not work at that branch.');
+  }
+  return branch;
+}
+
+function noCardNumber(reference: string | undefined) {
+  if (reference && looksLikeCardNumber(reference)) {
+    throw new AppError('validation_failed', 'Never enter a card number. Use the slip number.');
+  }
+}
+
 /** `point` numbers this server's bills apart from the other's, so neither waits for it. */
 export const issueBill = (point: IssuingPoint) =>
   defineCommand({
@@ -181,14 +207,8 @@ export const issueBill = (point: IssuingPoint) =>
       await holdPatients(tx);
       const patient = await inUse(tx, input.patientId);
       const clinic = await findClinic(tx);
-      const member = await findMembership(tx, staffId);
-      const branch = (await listBranches(tx)).find((one) => one.id === input.branchId);
-      if (!clinic || !branch?.active) {
-        throw new AppError('not_found', 'That branch was not found.');
-      }
-      if (member && member.branches !== 'all' && !member.branches.includes(branch.id)) {
-        throw new AppError('forbidden', 'You do not work at that branch.');
-      }
+      const branch = await branchOfStaff(tx, staffId, input.branchId);
+      if (!clinic) throw new AppError('not_found', 'That clinic was not found.');
       const gstin =
         (await listTaxRegistrations(tx)).find((one) => one.branchId === branch.id)?.gstin ?? null;
       const lines = (await charges(tx, input.lines)).map((one) => billLine(one, gstin !== null));
@@ -279,9 +299,7 @@ const REFUSALS = {
 /** What is stored for one way of paying. A UPI payment is received only if the gateway says so. */
 async function received(tx: TenantTx, upi: UpiGateway | undefined, part: PaymentPartInput) {
   const { method, amountPaise, reference, upiRequest } = part;
-  if (reference && looksLikeCardNumber(reference)) {
-    throw new AppError('validation_failed', 'Never enter a card number. Use the slip number.');
-  }
+  noCardNumber(reference);
   const base = { method, amountPaise, reference: reference ?? null };
   if (method !== 'upi') return { ...base, upiRequest: null, toVerify: false };
   if (upiRequest && (await upiRequestUsed(tx, upiRequest))) {
@@ -318,25 +336,17 @@ export const takePayment = (upi: UpiGateway | undefined) =>
         }
       }
       const patient = await inUse(tx, input.patientId);
-      const member = await findMembership(tx, staffId);
-      const branch = (await listBranches(tx)).find((one) => one.id === input.branchId);
-      if (!branch?.active) throw new AppError('not_found', 'That branch was not found.');
-      if (member && member.branches !== 'all' && !member.branches.includes(branch.id)) {
-        throw new AppError('forbidden', 'You do not work at that branch.');
-      }
-      const advance = await advanceOf(tx, patient.id);
-      let bill;
-      if (input.billId) {
-        bill = await billById(tx, input.billId);
-        if (!bill || !advance.patientIds.includes(bill.patientId)) {
-          throw new AppError('not_found', 'That bill was not found.');
-        }
-      }
+      const branch = await branchOfStaff(tx, staffId, input.branchId);
+      const money = await moneyOf(tx, patient.id);
+      const found = money.bills.find((one) => one.bill.id === input.billId);
+      if (input.billId && !found) throw new AppError('not_found', 'That bill was not found.');
+      if (found?.creditNote) throw new AppError('conflict', 'That bill has been cancelled.');
+      const bill = found?.bill;
       const refusal = refusePayment({
         partsPaise: parts.map((one) => one.amountPaise),
         fromAdvancePaise: input.fromAdvancePaise,
-        duePaise: bill && (await standingOf(tx, bill)).duePaise,
-        heldPaise: advance.heldPaise,
+        duePaise: found?.standing.duePaise,
+        heldPaise: money.heldPaise,
       });
       if (refusal) {
         const [code, message] = REFUSALS[refusal];
@@ -419,6 +429,142 @@ export const checkPayment = defineCommand({
           entityType: 'payment',
           entityId: payment.patientId,
           after: { amountPaise: payment.amountPaise, received: arrived },
+        },
+      ],
+    };
+  },
+});
+
+/** Cancels a whole bill. What was paid on it is then held for the patient. */
+export const cancelBill = (point: IssuingPoint) =>
+  defineCommand({
+    permission: may.cancelBills,
+    input: cancelBillInput,
+    async run({ tx, actor, input: { billId, reason } }) {
+      const { staffId } = staffOf(actor);
+      // Held, so that numbers are consecutive and no payment lands on the bill meanwhile.
+      await holdPatients(tx);
+      const bill = await billById(tx, billId);
+      if (!bill) throw new AppError('not_found', 'That bill was not found.');
+      await branchOfStaff(tx, staffId, bill.branchId);
+      if ((await creditNotesForBills(tx, [billId])).length > 0) {
+        throw new AppError('conflict', 'That bill is already cancelled.');
+      }
+      const now = new Date();
+      const date = todayInIndia(now);
+      const series = creditNoteSeries(bill.branchId, point);
+      const year = financialYear(date);
+      const sequence = (await lastCreditNoteSequence(tx, series, year)) + 1;
+      const number = billNumber(series, year, sequence);
+      const { patientId, branchId, totalPaise, taxablePaise, cgstPaise, sgstPaise } = bill;
+      const [standing] = await standings(tx, [bill]);
+      await addCreditNote(tx, {
+        clinicId: actor.clinicId,
+        billId,
+        patientId,
+        branchId,
+        membershipId: staffId,
+        series,
+        financialYear: year,
+        sequence,
+        number,
+        date,
+        issuedAt: now,
+        reason,
+        totalPaise,
+        taxablePaise,
+        cgstPaise,
+        sgstPaise,
+      });
+      return {
+        result: { number, heldPaise: standing?.standing.paidPaise ?? 0 },
+        audit: [
+          {
+            entityType: 'bill',
+            entityId: patientId,
+            after: { number: bill.number, creditNote: number, reason, totalPaise },
+          },
+        ],
+      };
+    },
+  });
+
+/** Gives back money held for the patient: never more than has been seen to arrive. */
+export const refundMoney = defineCommand({
+  permission: may.refundMoney,
+  input: refundInput,
+  async run({ tx, actor, input }) {
+    const { staffId } = staffOf(actor);
+    noCardNumber(input.reference);
+    // Held, so that two counters cannot both give the same money back.
+    await holdPatients(tx);
+    const patient = await inUse(tx, input.patientId);
+    const branch = await branchOfStaff(tx, staffId, input.branchId);
+    const { refundablePaise } = await moneyOf(tx, patient.id);
+    if (input.amountPaise > refundablePaise) {
+      throw new AppError('conflict', 'That is more than is held to give back.');
+    }
+    const now = new Date();
+    const { method, amountPaise, reason } = input;
+    const reference = input.reference ?? null;
+    const [added] = await addRefund(tx, {
+      clinicId: actor.clinicId,
+      patientId: patient.id,
+      branchId: branch.id,
+      membershipId: staffId,
+      method,
+      amountPaise,
+      reference,
+      reason,
+      date: todayInIndia(now),
+      refundedAt: now,
+    });
+    return {
+      result: { refundId: added?.id ?? null },
+      audit: [
+        {
+          entityType: 'refund',
+          entityId: patient.id,
+          after: { method, amountPaise, reference, reason },
+        },
+      ],
+    };
+  },
+});
+
+/** Strikes off a payment entered by mistake. The entry stays, and counts for nothing. */
+export const strikePayment = defineCommand({
+  permission: may.strikePayments,
+  input: strikePaymentInput,
+  async run({ tx, actor, input: { paymentId, reason } }) {
+    await holdPatients(tx);
+    const row = await paymentById(tx, paymentId);
+    if (!row) throw new AppError('not_found', 'That payment was not found.');
+    const [payment] = await withState(tx, [row]);
+    if (!payment || !mayBeStruckOff(payment)) {
+      throw new AppError('conflict', 'That payment cannot be struck off.');
+    }
+    const before = await moneyOf(tx, row.patientId);
+    await addPaymentCheck(tx, {
+      clinicId: actor.clinicId,
+      paymentId,
+      membershipId: staffOf(actor).staffId,
+      received: false,
+      reason,
+      checkedAt: new Date(),
+    });
+    // Checked after the entry is made; refusing rolls it back.
+    const after = await moneyOf(tx, row.patientId);
+    if (after.heldPaise < 0 && after.heldPaise < before.heldPaise) {
+      throw new AppError('conflict', 'That money has already been used or given back.');
+    }
+    return {
+      result: { paymentId },
+      audit: [
+        {
+          entityType: 'payment',
+          entityId: row.patientId,
+          after: { struckOff: true, method: row.method, amountPaise: row.amountPaise, reason },
         },
       ],
     };

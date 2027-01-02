@@ -647,3 +647,17 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Desk checks its own:** the receptionist may answer it, as they see the phone or soundbox; the log names who. Rejected: owner or accountant only, which would leave the list long all day.
 - **One code, one payment:** a second use is refused.
 - **Card:** recorded only, from the terminal's slip; no terminal integration. A reference with 13 or more digits in a row is refused, so no card number is kept.
+
+## D098 A bill is cancelled whole, by a credit note, and only by the owner (2027-01-02)
+
+- **Credit note:** its own row in `credit_notes` with a reason, the bill’s totals and its own series (`4KHN/2627-00001`, numbered as D095). The bill is not touched; it owes nothing once a note names it. To correct a bill, cancel it and issue another. Rejected: part credits, which come with returns of medicines (10.3).
+- **Owner only:** a cancellation takes away what a patient owes, so whoever takes the money cannot do it. Rejected: the desk cancelling its own same-day bills.
+- **Two servers** may each cancel one bill during an outage. Both notes are kept and the earlier one counts; 7.7 must report one per bill. Rejected: a unique note per bill, which would leave the second held for ever.
+- **Ask the accountant:** the time limit for a GST credit note, and what it must show when printed (7.9).
+
+## D099 Money paid over is held for the patient; a wrong entry is struck off, not deleted (2027-01-02)
+
+- **One pot:** advance, plus whatever was paid on a cancelled bill or beyond a bill’s total, is the money held for the patient. It can pay another bill or be given back. Rejected: moving or refunding payment by payment.
+- **Refunds** (`refunds`) come only out of that pot, never more than is held, and not UPI money nobody has seen. So a live bill cannot be refunded without first cancelling it. By owner or receptionist, with a reason. Clinickel records the refund; it sends no money.
+- **Wrong entry:** a `payment_checks` row with a reason (“struck off”) stops a payment counting, so no money is said to have moved. Owner or accountant only, since it removes money from the books. Not for UPI the gateway confirmed, nor where the money has since been used or given back.
+- **Dues** are every bill not cancelled with money still to pay, oldest first (the oldest 200 are shown; the total counts all).

@@ -10,11 +10,13 @@ import {
 } from '@clinickel/core';
 import {
   bills,
+  creditNotes,
   DEMO_CLINIC_ID,
   listBranches,
   listMemberships,
   paymentChecks,
   payments,
+  refunds,
   seedDemoClinic,
 } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
@@ -24,8 +26,11 @@ import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
 import { createUpiSimulator, type UpiGateway } from '@clinickel/adapters';
 import {
+  cancelBill,
   checkPayment,
   issueBill,
+  refundMoney,
+  strikePayment,
   saveService,
   setGstin,
   setUpiId,
@@ -33,6 +38,7 @@ import {
 } from './commands.ts';
 import {
   readDayBills,
+  readDues,
   readPatientBills,
   readPriceList,
   readUpiQr,
@@ -387,6 +393,9 @@ describe('payments', () => {
       return seed % below;
     };
     let takenIn = 0;
+    let givenBack = 0;
+    let struck = 0;
+    const taken: { id: string; amount: number }[] = [];
     const bills: string[] = [];
     for (let step = 0; step < 40; step += 1) {
       const billId = bills[random(bills.length + 1)];
@@ -395,24 +404,152 @@ describe('payments', () => {
         bills.push((await issue(id, [line(item)])).billId);
         continue;
       }
-      const fromAdvance = billId && random(2) ? random(5_000) : 0;
-      const money = random(3) ? amount : 0;
       // Refusals are part of the mix: nothing may be half-recorded.
-      await pay(id, money ? [cash(money)] : [], {
-        ...(billId && { billId }),
-        fromAdvancePaise: fromAdvance,
-      }).then(
-        () => (takenIn += money),
-        () => undefined,
-      );
+      const ignore = () => undefined;
+      if (step % 7 === 3 && billId) {
+        await cancel(billId).then(ignore, ignore);
+      } else if (step % 7 === 5) {
+        await refund(id, amount).then(() => (givenBack += amount), ignore);
+      } else if (step % 11 === 4 && taken.length > 0) {
+        const [one] = taken.splice(random(taken.length), 1);
+        if (one) await strike(one.id).then(() => (struck += one.amount), ignore);
+      } else {
+        const fromAdvance = billId && random(2) ? random(5_000) : 0;
+        const money = random(3) ? amount : 0;
+        await pay(id, money ? [cash(money)] : [], {
+          ...(billId && { billId }),
+          fromAdvancePaise: fromAdvance,
+        }).then(({ paymentIds }) => {
+          takenIn += money;
+          if (paymentIds[0]) taken.push({ id: paymentIds[0], amount: money });
+        }, ignore);
+      }
     }
     const end = await account(id);
-    const paid = end.bills.reduce((sum, bill) => sum + bill.standing.paidPaise, 0);
-    expect(paid + end.advanceHeldPaise).toBe(takenIn);
+    const onBills = end.bills.reduce(
+      (sum, { standing }) => sum + standing.paidPaise - standing.overpaidPaise,
+      0,
+    );
+    expect(onBills + end.advanceHeldPaise).toBe(takenIn - struck - givenBack);
     expect(end.advanceHeldPaise).toBeGreaterThanOrEqual(0);
-    for (const bill of end.bills) {
-      expect(bill.standing.paidPaise + bill.standing.duePaise).toBe(bill.totalPaise);
-      expect(bill.standing.overpaidPaise).toBe(0);
+    // The mix did reach each kind of entry.
+    for (const amount of [givenBack, struck]) expect(amount).toBeGreaterThan(0);
+    expect(end.bills.some((bill) => bill.creditNote)).toBe(true);
+    for (const { standing, totalPaise, creditNote } of end.bills) {
+      expect(standing.paidPaise - standing.overpaidPaise + standing.duePaise).toBe(
+        creditNote ? 0 : totalPaise,
+      );
+      if (creditNote) expect(standing.duePaise).toBe(0);
     }
+    // The dues list adds up as the bills do.
+    const owing = (await dues()).bills.filter((bill) =>
+      end.bills.some((one) => one.id === bill.id),
+    );
+    expect(owing.map((bill) => bill.id).sort()).toEqual(
+      end.bills
+        .filter((bill) => bill.standing.duePaise > 0)
+        .map((bill) => bill.id)
+        .sort(),
+    );
+  });
+});
+
+const cancel = (billId: string, { actor = owner as Actor, point = 'H' as 'H' | 'C' } = {}) =>
+  execute(test.database, cancelBill(point), {
+    actor,
+    input: { billId, reason: 'Wrong item' },
+    idempotencyKey: newId(),
+  });
+const refund = (patientId: string, amountPaise: number, { actor = desk as Actor } = {}) =>
+  execute(test.database, refundMoney, {
+    actor,
+    input: { patientId, branchId, method: 'cash', amountPaise, reason: 'Money returned' },
+    idempotencyKey: newId(),
+  });
+const strike = (paymentId: string, { actor = owner as Actor } = {}) =>
+  execute(test.database, strikePayment, {
+    actor,
+    input: { paymentId, reason: 'Typed twice' },
+    idempotencyKey: newId(),
+  });
+const dues = () => query(test.database, readDues, { actor: desk, input: {} });
+
+describe('credit notes, refunds and dues', () => {
+  it('cancels a bill once, by its own numbered note, and holds what was paid', async () => {
+    const { id, billId } = await billed();
+    await pay(id, [cash(40_000)]);
+    await pay(id, [cash(30_000)], { billId, fromAdvancePaise: 10_000 });
+    await expect(cancel(billId, { actor: desk })).rejects.toMatchObject({ code: 'forbidden' });
+    const note = await cancel(billId);
+    expect(note.number).toMatch(new RegExp(`^${billSeries(branchId, 'H')}N/`));
+    expect(note.heldPaise).toBe(40_000);
+    await expect(cancel(billId)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(pay(id, [cash(100)], { billId })).rejects.toMatchObject({ code: 'conflict' });
+
+    const after = await account(id);
+    // 30,000 paid on the bill and the whole advance of 40,000.
+    expect(after.advanceHeldPaise).toBe(70_000);
+    expect(after.bills[0]).toMatchObject({
+      totalPaise: 100_000,
+      creditNote: { number: note.number, reason: 'Wrong item' },
+      standing: { duePaise: 0, overpaidPaise: 40_000 },
+    });
+    expect((await dues()).bills.map((bill) => bill.id)).not.toContain(billId);
+    await expect(
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.delete(creditNotes)),
+    ).rejects.toThrow();
+  });
+
+  it('gives back no more than is held and seen to arrive', async () => {
+    const { id, billId } = await billed();
+    await pay(id, [cash(60_000), { method: 'upi', amountPaise: 40_000 }], { billId });
+    await expect(refund(id, 1)).rejects.toMatchObject({ code: 'conflict' });
+    await cancel(billId);
+    // The UPI money has not been seen to arrive.
+    expect(await account(id)).toMatchObject({
+      advanceHeldPaise: 100_000,
+      refundablePaise: 60_000,
+    });
+    await expect(refund(id, 60_001)).rejects.toMatchObject({ code: 'conflict' });
+    const before = await query(test.database, readDayBills, { actor: desk, input: {} });
+    await refund(id, 60_000);
+    const after = await account(id);
+    expect(after).toMatchObject({ advanceHeldPaise: 40_000, refundablePaise: 0 });
+    expect(after.refunds).toMatchObject([{ amountPaise: 60_000, reason: 'Money returned' }]);
+    const day = await query(test.database, readDayBills, { actor: desk, input: {} });
+    expect(day.refunds.length).toBe(before.refunds.length + 1);
+    await expect(
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.delete(refunds)),
+    ).rejects.toThrow();
+  });
+
+  it('strikes off a wrong entry, but not money already used or given back', async () => {
+    const { id, billId } = await billed();
+    const wrong = await pay(id, [cash(100_000)], { billId });
+    const paymentId = wrong.paymentIds[0] ?? '';
+    await expect(strike(paymentId, { actor: desk })).rejects.toMatchObject({ code: 'forbidden' });
+    await strike(paymentId);
+    await expect(strike(paymentId)).rejects.toMatchObject({ code: 'conflict' });
+    const [bill] = (await account(id)).bills;
+    expect(bill?.payments).toMatchObject([
+      { state: 'struck-off', struckReason: 'Typed twice', mayStrike: false },
+    ]);
+    expect(bill?.standing).toMatchObject({ paidPaise: 0, duePaise: 100_000 });
+
+    const advance = await pay(id, [cash(5_000)]);
+    await refund(id, 5_000);
+    await expect(strike(advance.paymentIds[0] ?? '')).rejects.toMatchObject({ code: 'conflict' });
+    expect((await account(id)).advances[0]).toMatchObject({ state: 'received' });
+  });
+
+  it('lists the bills with money still to pay, with their total', async () => {
+    const before = await dues();
+    const { id, billId } = await billed();
+    await pay(id, [cash(25_000)], { billId });
+    const after = await dues();
+    expect(after.count).toBe(before.count + 1);
+    expect(after.totalDuePaise).toBe(before.totalDuePaise + 75_000);
+    await pay(id, [cash(75_000)], { billId });
+    expect((await dues()).count).toBe(before.count);
   });
 });

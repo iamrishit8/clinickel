@@ -72,8 +72,11 @@ export const issueBillInput = z.strictObject({
 export const PAYMENT_METHODS = ['cash', 'upi', 'card'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-/** `to-verify`: UPI money nobody has yet seen arrive. */
-export type PaymentState = 'received' | 'to-verify' | 'not-received';
+/**
+ * `to-verify`: UPI money nobody has yet seen arrive. `struck-off`: entered by mistake, so no money
+ * moved.
+ */
+export type PaymentState = 'received' | 'to-verify' | 'not-received' | 'struck-off';
 
 export const MAX_PAYMENT_REFERENCE = 40;
 
@@ -106,6 +109,27 @@ export const checkPaymentInput = z.strictObject({
   paymentId: z.uuid(),
   received: z.boolean(),
 });
+
+export const MAX_MONEY_REASON = 200;
+/** Why a bill was cancelled, money given back or an entry struck off. */
+const reason = z.string().trim().min(3).max(MAX_MONEY_REASON);
+
+/** Cancels the whole bill by a credit note. The bill itself stays as it was. */
+export const cancelBillInput = z.strictObject({ billId: z.uuid(), reason });
+
+/** Money held for the patient, given back to them. */
+export const refundInput = z.strictObject({
+  patientId: z.uuid(),
+  branchId: z.uuid(),
+  method: z.enum(PAYMENT_METHODS),
+  amountPaise: amount,
+  /** A UPI transaction number or a card slip number. Never a card number. */
+  reference: z.string().trim().min(1).max(MAX_PAYMENT_REFERENCE).optional(),
+  reason,
+});
+
+/** A payment entered by mistake. */
+export const strikePaymentInput = z.strictObject({ paymentId: z.uuid(), reason });
 
 export const upiQrInput = z.strictObject({ branchId: z.uuid(), amountPaise: amount });
 export const upiStatusInput = z.strictObject({
@@ -150,6 +174,32 @@ export interface Payment {
   date: string;
   receivedAt: string;
   receivedBy: string | null;
+  /** It was entered by hand, so it may be struck off as a mistake. */
+  mayStrike: boolean;
+  /** Why it was struck off. */
+  struckReason: string | null;
+}
+
+/** Money given back. */
+export interface Refund {
+  id: string;
+  patientId: string;
+  patientName: string | null;
+  method: PaymentMethod;
+  amountPaise: number;
+  reference: string | null;
+  reason: string;
+  date: string;
+  refundedAt: string;
+  refundedBy: string | null;
+}
+
+export interface CreditNote {
+  number: string;
+  date: string;
+  issuedAt: string;
+  reason: string;
+  issuedBy: string | null;
 }
 
 export interface BillStanding {
@@ -243,6 +293,8 @@ export interface Bill extends BillTotals {
   issuedBy: string | null;
   standing: BillStanding;
   payments: Payment[];
+  /** Present when the bill has been cancelled. */
+  creditNote: CreditNote | null;
 }
 
 export interface Bills {
@@ -255,11 +307,23 @@ export interface DayBills extends Bills {
   collected: Record<PaymentMethod, number>;
   /** Every UPI payment still to verify, whatever its day. */
   toVerify: Payment[];
+  /** Money given back that day. */
+  refunds: Refund[];
 }
 
 export interface PatientBills extends Bills {
+  /** Money held for the patient: advance, and anything paid over on bills. */
   advanceHeldPaise: number;
+  /** How much of it may be given back now. */
+  refundablePaise: number;
   advances: Payment[];
+  refunds: Refund[];
+}
+
+/** Bills with money still to pay, oldest first. `bills` holds at most the oldest few hundred. */
+export interface Dues extends Bills {
+  count: number;
+  totalDuePaise: number;
 }
 
 export type SaveServiceInput = z.infer<typeof saveServiceInput>;

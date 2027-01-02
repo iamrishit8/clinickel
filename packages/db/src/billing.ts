@@ -3,6 +3,8 @@ import type { TenantTx } from './database.ts';
 import {
   advanceUses,
   bills,
+  creditNotes,
+  refunds,
   paymentChecks,
   payments,
   services,
@@ -160,3 +162,74 @@ export const advanceUsesForBills = (tx: TenantTx, billIds: string[]) =>
 
 export const advanceUsesFrom = (tx: TenantTx, patientIds: string[]) =>
   tx.select().from(advanceUses).where(inArray(advanceUses.patientId, patientIds));
+
+export type CreditNoteRow = typeof creditNotes.$inferSelect;
+export type RefundRow = typeof refunds.$inferSelect;
+
+/** As `lastBillSequence`, for the credit notes' own series. */
+export async function lastCreditNoteSequence(tx: TenantTx, series: string, financialYear: string) {
+  const [found] = await tx
+    .select({ last: max(creditNotes.sequence) })
+    .from(creditNotes)
+    .where(and(eq(creditNotes.series, series), eq(creditNotes.financialYear, financialYear)));
+  return found?.last ?? 0;
+}
+
+export const addCreditNote = (tx: TenantTx, row: typeof creditNotes.$inferInsert) =>
+  tx.insert(creditNotes).values(row).returning({ id: creditNotes.id });
+
+/** Earliest first: where two servers each cancelled a bill, the first note is the one that counts. */
+export const creditNotesForBills = (tx: TenantTx, billIds: string[]) =>
+  tx
+    .select()
+    .from(creditNotes)
+    .where(inArray(creditNotes.billId, billIds))
+    .orderBy(asc(creditNotes.issuedAt), asc(creditNotes.id));
+
+export const addRefund = (tx: TenantTx, row: typeof refunds.$inferInsert) =>
+  tx.insert(refunds).values(row).returning({ id: refunds.id });
+
+export const refundsOn = (tx: TenantTx, date: string) =>
+  tx.select().from(refunds).where(eq(refunds.date, date)).orderBy(desc(refunds.refundedAt));
+
+export const refundsFor = (tx: TenantTx, patientIds: string[]) =>
+  tx
+    .select()
+    .from(refunds)
+    .where(inArray(refunds.patientId, patientIds))
+    .orderBy(desc(refunds.refundedAt), desc(refunds.id));
+
+/**
+ * The bills with money still to pay, oldest first, with how much. It counts as `billStanding` does:
+ * a cancelled bill owes nothing, and money struck off or not arrived does not count.
+ */
+export async function billsWithDues(tx: TenantTx) {
+  const found = (await tx.execute(sql`
+    with paid as (
+      select p.bill_id, sum(p.amount_paise) as paise
+      from ${payments} p
+      where p.bill_id is not null and coalesce(
+        (select c.received from ${paymentChecks} c where c.payment_id = p.id
+          order by c.checked_at desc, c.id desc limit 1),
+        true)
+      group by p.bill_id
+    ), used as (
+      select bill_id, sum(amount_paise) as paise from ${advanceUses} group by bill_id
+    )
+    select b.id, b.total_paise - coalesce(paid.paise, 0) - coalesce(used.paise, 0) as due
+    from ${bills} b
+    left join paid on paid.bill_id = b.id
+    left join used on used.bill_id = b.id
+    where not exists (select 1 from ${creditNotes} n where n.bill_id = b.id)
+      and b.total_paise > coalesce(paid.paise, 0) + coalesce(used.paise, 0)
+    order by b.issued_at, b.id
+  `)) as unknown as { rows: { id: string; due: string }[] };
+  return found.rows.map((row) => ({ id: row.id, duePaise: Number(row.due) }));
+}
+
+export const billsByIds = (tx: TenantTx, billIds: string[]) =>
+  tx
+    .select()
+    .from(bills)
+    .where(inArray(bills.id, billIds))
+    .orderBy(asc(bills.issuedAt), asc(bills.id));

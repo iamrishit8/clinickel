@@ -5,7 +5,10 @@ import type { Database } from '@clinickel/db';
 import { apiRoutes } from '../api.ts';
 import type { Auth } from '../auth/service.ts';
 import {
+  cancelBill,
   checkPayment,
+  refundMoney,
+  strikePayment,
   issueBill,
   saveService,
   setGstin,
@@ -14,6 +17,7 @@ import {
 } from './commands.ts';
 import {
   readDayBills,
+  readDues,
   readPatientBills,
   readPriceList,
   readUpiQr,
@@ -39,5 +43,9 @@ export function billingRoutes(
   ask('/upi/status', readUpiStatus(upi));
   write('/pay', takePayment(upi));
   write('/payment-check', checkPayment);
+  ask('/dues', readDues);
+  write('/cancel', cancelBill(point));
+  write('/refund', refundMoney);
+  write('/strike', strikePayment);
   return routes;
 }

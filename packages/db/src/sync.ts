@@ -42,6 +42,8 @@ import {
   bills,
   payments,
   advanceUses,
+  creditNotes,
+  refunds,
   paymentChecks,
   upiAccounts,
   services,
@@ -127,6 +129,8 @@ const TABLES: readonly SyncedTable[] = [
   { table: payments, key: ['id'], appendOnly: true },
   { table: advanceUses, key: ['id'], appendOnly: true },
   { table: paymentChecks, key: ['id'], appendOnly: true },
+  { table: creditNotes, key: ['id'], appendOnly: true },
+  { table: refunds, key: ['id'], appendOnly: true },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

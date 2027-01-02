@@ -14,6 +14,10 @@ const branchCode = (branchId: string) =>
 export const billSeries = (branchId: string, point: IssuingPoint) =>
   `${branchCode(branchId)}${point}`;
 
+/** Credit notes are numbered apart from bills: `4KHN/2627-00001`. */
+export const creditNoteSeries = (branchId: string, point: IssuingPoint) =>
+  `${billSeries(branchId, point)}N`;
+
 /** `date` is the day in India, `YYYY-MM-DD`. 2026-04-01 to 2027-03-31 is `2627`. */
 export function financialYear(date: string): string {
   const year = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 4 ? 1 : 0);

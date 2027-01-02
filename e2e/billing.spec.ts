@@ -109,12 +109,20 @@ async function hub(page: Page) {
           bills: state.bills,
           collected: { cash: 0, upi: 0, card: 0 },
           toVerify: state.payments.filter((one) => one['state'] === 'to-verify'),
+          refunds: [],
         },
       });
     }
     if (path === 'billing/patient') {
       return route.fulfill({
-        json: { today, bills: state.bills, advanceHeldPaise: state.held, advances: [] },
+        json: {
+          today,
+          bills: state.bills,
+          advanceHeldPaise: state.held,
+          refundablePaise: state.held,
+          advances: [],
+          refunds: [],
+        },
       });
     }
     if (path === 'billing/upi/code') {
@@ -148,6 +156,8 @@ async function hub(page: Page) {
         date: today,
         receivedAt: new Date().toISOString(),
         receivedBy: 'Sunita Jadhav',
+        mayStrike: true,
+        struckReason: null,
       }));
       state.payments = paid;
       state.bills = state.bills.map((bill) => ({
@@ -199,6 +209,7 @@ async function hub(page: Page) {
           overpaidPaise: 0,
         },
         payments: [],
+        creditNote: null,
         document: 'bill-of-supply',
         lines: [line],
         sheet: {
@@ -351,4 +362,226 @@ test('the owner keeps the price list and the GSTIN', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Save GSTIN of Kothrud' }).click();
   await expect.poll(() => state.writes.length).toBe(2);
   expect(state.writes[1]?.body).toEqual({ branchId, gstin: null });
+});
+
+const owed = {
+  id: '019b76da-a800-7000-8000-0000000000e2',
+  number: '4KH/2627-00002',
+  date: today,
+  issuedAt: new Date().toISOString(),
+  patientId,
+  branchId,
+  document: 'bill',
+  lines: [
+    {
+      description: 'Dressing',
+      taxCode: null,
+      quantity: 1,
+      unitPricePaise: 60_000,
+      gstRate: null,
+      amountPaise: 60_000,
+      taxablePaise: 60_000,
+      cgstPaise: 0,
+      sgstPaise: 0,
+    },
+  ],
+  sheet: {
+    clinicName: 'Sahyadri Family Clinic',
+    branch: {
+      name: 'Kothrud',
+      address: '12 Example Lane',
+      city: 'Pune',
+      state: 'Maharashtra',
+      pinCode: '411038',
+      phone: '02000000000',
+    },
+    gstin: null,
+    patientName: patient.fullName,
+  },
+  totalPaise: 60_000,
+  taxablePaise: 60_000,
+  cgstPaise: 0,
+  sgstPaise: 0,
+  issuedBy: 'Sunita Jadhav',
+  creditNote: null,
+  standing: {
+    paidPaise: 10_000,
+    advanceUsedPaise: 0,
+    toVerifyPaise: 0,
+    duePaise: 50_000,
+    overpaidPaise: 0,
+  },
+  payments: [
+    {
+      id: '019b76da-a800-7000-8000-0000000000f9',
+      patientId,
+      patientName: patient.fullName,
+      billId: '019b76da-a800-7000-8000-0000000000e2',
+      billNumber: '4KH/2627-00002',
+      method: 'cash',
+      amountPaise: 10_000,
+      reference: null,
+      state: 'received',
+      date: today,
+      receivedAt: new Date().toISOString(),
+      receivedBy: 'Sunita Jadhav',
+      mayStrike: true,
+      struckReason: null,
+    },
+  ],
+};
+
+test('the owner sees what is due, strikes off a wrong entry and cancels a bill', async ({
+  page,
+}, info) => {
+  test.slow();
+  const state = await hub(page);
+  let cancelled = false;
+  await page.route('**/api/billing/{dues,cancel,strike}', async (route) => {
+    if (!state.reachable) return route.abort();
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/billing/', '');
+    if (path === 'dues') {
+      return route.fulfill({
+        json: {
+          today,
+          bills: cancelled ? [] : [owed],
+          count: cancelled ? 0 : 1,
+          totalDuePaise: cancelled ? 0 : 50_000,
+        },
+      });
+    }
+    const body = request.postDataJSON() as Record<string, unknown>;
+    state.writes.push({ path, body, key: request.headers()['idempotency-key'] ?? '' });
+    if (path === 'strike') return route.fulfill({ json: { result: {} } });
+    cancelled = true;
+    return route.fulfill({
+      json: { result: { number: '4KHN/2627-00001', heldPaise: 10_000 } },
+    });
+  });
+  await page.goto('/#/billing');
+  await page.getByRole('tab', { name: 'Dues' }).click();
+  await expect(page.getByText('Bills with dues: 1 · Total due: ₹500')).toBeVisible();
+  await page.getByText('4KH/2627-00002').click();
+
+  await page.getByRole('button', { name: 'Wrong entry: ₹100' }).click();
+  const striking = page.getByRole('form', { name: 'Strike off ₹100' });
+  await expect(striking.getByRole('button', { name: 'Strike off' })).toBeDisabled();
+  await striking.getByLabel('Reason (required)').fill('Typed twice');
+  await look(page, info, 'strike');
+  await striking.getByRole('button', { name: 'Strike off' }).click();
+  await expect(striking).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Cancel bill' }).click();
+  const form = page.getByRole('form', { name: 'Cancel bill 4KH/2627-00002' });
+  await form.getByLabel('Reason (required)').fill('Wrong item');
+  await look(page, info, 'cancel');
+  state.reachable = false;
+  await form.getByRole('button', { name: 'Issue credit note' }).click();
+  await expect(form.getByRole('alert')).toContainText('did not answer');
+  await expect(form.getByLabel('Reason (required)')).toHaveValue('Wrong item');
+  state.reachable = true;
+  await form.getByRole('button', { name: 'Issue credit note' }).click();
+  await expect(
+    page.getByText(
+      'Bill 4KH/2627-00002 cancelled by credit note 4KHN/2627-00001. ₹100 is held for the patient.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText('No money is due on any bill.')).toBeVisible();
+  expect(state.writes.map(({ path, body }) => ({ path, body }))).toEqual([
+    {
+      path: 'strike',
+      body: { paymentId: '019b76da-a800-7000-8000-0000000000f9', reason: 'Typed twice' },
+    },
+    { path: 'cancel', body: { billId: owed.id, reason: 'Wrong item' } },
+  ]);
+});
+
+test('the desk gives back money held, and cannot cancel a bill', async ({ page }, info) => {
+  test.slow();
+  await signInAs(page, ['receptionist']);
+  // Only billing is under test: the rest of the patient's page fails to load.
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/auth/'),
+    (route) => route.fulfill({ status: 500, json: {} }),
+  );
+  const state = await hub(page);
+  await page.route('**/api/patients/profile', (route) =>
+    route.fulfill({ json: { patient, family: [], duplicates: [], merged: [] } }),
+  );
+  let given = 0;
+  const cancelledBill = {
+    ...owed,
+    creditNote: {
+      number: '4KHN/2627-00001',
+      date: today,
+      issuedAt: new Date().toISOString(),
+      reason: 'Wrong item',
+      issuedBy: 'Dr. Meera Kulkarni',
+    },
+    standing: { ...owed.standing, duePaise: 0, overpaidPaise: 10_000 },
+  };
+  await page.route('**/api/billing/{patient,refund}', async (route) => {
+    const request = route.request();
+    if (request.url().endsWith('/patient')) {
+      return route.fulfill({
+        json: {
+          today,
+          bills: [cancelledBill],
+          advanceHeldPaise: 10_000 - given,
+          refundablePaise: 10_000 - given,
+          advances: [],
+          refunds:
+            given === 0
+              ? []
+              : [
+                  {
+                    id: '019b76da-a800-7000-8000-000000000091',
+                    patientId,
+                    patientName: patient.fullName,
+                    method: 'cash',
+                    amountPaise: given,
+                    reference: null,
+                    reason: 'Not needed',
+                    date: today,
+                    refundedAt: new Date().toISOString(),
+                    refundedBy: 'Sunita Jadhav',
+                  },
+                ],
+        },
+      });
+    }
+    const body = request.postDataJSON() as Record<string, unknown>;
+    state.writes.push({ path: 'refund', body, key: '' });
+    given = body['amountPaise'] as number;
+    return route.fulfill({ json: { result: { refundId: 'x' } } });
+  });
+
+  await page.goto(`/#/patients/${patientId}`);
+  const bills = page.getByRole('region', { name: 'Bills', exact: true });
+  await expect(bills.getByText('Cancelled · ₹100 extra is held for the patient')).toBeVisible();
+  await bills.getByText('4KH/2627-00002').click();
+  await expect(bills.getByText('Cancelled by credit note 4KHN/2627-00001')).toBeVisible();
+  await expect(bills.getByRole('button', { name: 'Cancel bill' })).toHaveCount(0);
+  await expect(bills.getByRole('button', { name: /^Wrong entry/ })).toHaveCount(0);
+
+  await bills.getByRole('button', { name: 'Give money back' }).click();
+  const form = bills.getByRole('form', { name: 'Money back to Asha Pawar' });
+  await expect(form.getByLabel('Amount given back (₹)')).toHaveValue('100');
+  await form.getByLabel('Amount given back (₹)').fill('150');
+  await expect(form.getByRole('alert')).toHaveText('Only ₹100 can be given back.');
+  await form.getByLabel('Amount given back (₹)').fill('60');
+  await form.getByLabel('Reason (required)').fill('Not needed');
+  await look(page, info, 'refund');
+  await form.getByRole('button', { name: 'Record ₹60 given back' }).click();
+  await expect(bills.getByText('₹60 recorded as given back.')).toBeVisible();
+  await expect(bills.getByText('Money held for the patient: ₹40')).toBeVisible();
+  expect(state.writes.at(-1)?.body).toEqual({
+    patientId,
+    branchId,
+    method: 'cash',
+    amountPaise: 6_000,
+    reason: 'Not needed',
+  });
+  await look(page, info, 'refunded');
 });

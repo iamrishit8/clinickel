@@ -4,9 +4,11 @@ import { BILLING_PERMISSIONS, type StaffRole } from '@clinickel/core';
 import { formatDateTime, formatMoney } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button } from '@clinickel/ui';
+import { useState } from 'react';
 import { allows } from '../patients/allows.ts';
 import { useSave } from '../setup/useSave.ts';
 import { patientHref } from '../shell/routes.ts';
+import { ReasonForm } from './ReasonForm.tsx';
 
 export function PaymentList({
   payments,
@@ -26,6 +28,9 @@ export function PaymentList({
   const words = t.payments;
   const { pending, error, save } = useSave(onChanged);
   const mayCheck = allows(roles, BILLING_PERMISSIONS.checkPayments);
+  const mayStrike = allows(roles, BILLING_PERMISSIONS.strikePayments);
+  /** The payment being struck off. */
+  const [striking, setStriking] = useState<string>();
 
   return (
     <>
@@ -59,6 +64,7 @@ export function PaymentList({
                     formatDateTime(locale, new Date(one.receivedAt)),
                     one.reference,
                     one.receivedBy,
+                    one.struckReason,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -82,6 +88,29 @@ export function PaymentList({
                     {words.notArrived}
                   </Button>
                 </div>
+              )}
+              {mayStrike && one.mayStrike && striking !== one.id && (
+                <Button
+                  variant="quiet"
+                  aria-label={words.strikeNamed(amount)}
+                  onClick={() => setStriking(one.id)}
+                >
+                  {words.strike}
+                </Button>
+              )}
+              {mayStrike && one.mayStrike && striking === one.id && (
+                <ReasonForm
+                  title={words.strikeTitle(amount)}
+                  help={words.strikeHelp}
+                  confirm={words.strikeConfirm}
+                  path="/api/billing/strike"
+                  body={{ paymentId: one.id }}
+                  onDone={() => {
+                    setStriking(undefined);
+                    onChanged();
+                  }}
+                  onDiscard={() => setStriking(undefined)}
+                />
               )}
             </li>
           );

@@ -16,6 +16,8 @@ import { useAnswer } from '../patients/useAnswer.ts';
 import { BillForm } from './BillForm.tsx';
 import { BillList } from './BillList.tsx';
 import { PaymentList } from './PaymentList.tsx';
+import { useRefreshOnReturn } from './useRefreshOnReturn.ts';
+import { RefundList } from './RefundList.tsx';
 
 function FindPatient({ onPick }: { onPick: (patient: PatientSummary) => void }) {
   const { t, locale } = useI18n();
@@ -68,12 +70,13 @@ function FindPatient({ onPick }: { onPick: (patient: PatientSummary) => void }) 
   );
 }
 
-export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
+export function DayBills({ roles, active }: { roles: readonly StaffRole[]; active: boolean }) {
   const { locale, t } = useI18n();
   const words = t.billing;
   /** Empty means today, as the hub has it. */
   const [date, setDate] = useState('');
   const { answer, problem, refresh } = useAnswer<Day>('/api/billing/day', date ? { date } : {});
+  useRefreshOnReturn(active, refresh);
   const [starting, setStarting] = useState(false);
   const [patient, setPatient] = useState<PatientSummary>();
   const [issued, setIssued] = useState<string>();
@@ -81,7 +84,9 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
     setStarting(false);
     setPatient(undefined);
   };
-  const total = answer?.bills.reduce((sum, bill) => sum + bill.totalPaise, 0) ?? 0;
+  // A cancelled bill is still listed, and counts for nothing.
+  const charged = answer?.bills.filter((bill) => !bill.creditNote) ?? [];
+  const total = charged.reduce((sum, bill) => sum + bill.totalPaise, 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -140,6 +145,15 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
           ).join(' · ')}
         </p>
       )}
+      {answer && answer.refunds.length > 0 && (
+        <section
+          aria-label={t.payments.refunds}
+          className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+        >
+          <h2 className="text-heading">{t.payments.refunds}</h2>
+          <RefundList refunds={answer.refunds} label={t.payments.refunds} named />
+        </section>
+      )}
       {answer && answer.toVerify.length > 0 && (
         <section
           aria-label={t.payments.toVerifyTitle}
@@ -161,10 +175,7 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
         ) : (
           <>
             <p className="font-medium">
-              {words.dayTotal(
-                formatNumber(locale, answer.bills.length),
-                formatMoney(locale, total),
-              )}
+              {words.dayTotal(formatNumber(locale, charged.length), formatMoney(locale, total))}
             </p>
             <BillList
               bills={answer.bills}
