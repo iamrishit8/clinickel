@@ -31,6 +31,7 @@ import { PatientList } from './PatientList.tsx';
 import { useAnswer } from './useAnswer.ts';
 import { VisitNote } from './VisitNote.tsx';
 import { VisitInk } from './ink/VisitInk.tsx';
+import { PaperSection } from './paper/PaperSection.tsx';
 import { VitalsSection } from '../vitals/VitalsSection.tsx';
 
 function FormDialog({
@@ -168,6 +169,11 @@ function Profile({
 
       {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
         <VisitInk key={`ink ${patient.id}`} patient={patient} records={merged.length} />
+      )}
+
+      {allows(roles, CLINICAL_PERMISSIONS.writeNotes) && (
+        // Also on the device's own copy: a photo waits here for the hub.
+        <PaperSection key={`paper ${patient.id} ${String(merged.length)}`} patient={patient} />
       )}
 
       {allows(roles, PRESCRIPTION_PERMISSIONS.writePrescriptions) && (

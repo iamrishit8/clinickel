@@ -72,3 +72,8 @@ export * from './sync/merge.ts';
 export * from './visit/permissions.ts';
 export * from './visit/visit.ts';
 export * from './patients/edit.ts';
+export * from './paper/edges.ts';
+export * from './paper/image.ts';
+export * from './paper/quality.ts';
+export * from './paper/straighten.ts';
+export { EDGE_RESULTS, GLARE_RESULTS, SHARPNESS_RESULTS } from '@clinickel/contracts';

@@ -531,3 +531,11 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 ## D083 Full tests queued on GitHub, demo data with every feature (2027-01-02)
 
 Each commit is pushed to `ci-queue`, where CI runs the full suite while the next package is built; a failure is handed to the next session. Sessions run only affected browser specs. Rejected: a local parallel queue, which an 8 GB machine already swapping cannot carry; running fewer tests. Demo data grows with each feature and is removed before shipping (16.8). `main` is still pushed only at the end of a phase.
+
+## D084 Paper is photographed, straightened and checked on the device (2027-01-02)
+
+- **Camera:** a file input with `capture`, which opens the phone's own camera (focus, flash, full size) with no connection and no camera permission. Rejected: our own live viewfinder, which needs a trusted address and handles focus worse.
+- **Image work:** our own small code in `core/paper`: the page as the bright part of the photo, or as what a visible edge shuts in; the corners can always be moved. Rejected: OpenCV (megabytes of WebAssembly in the offline app) and a model for finding pages.
+- **Warnings:** blur and glare warn and never block; a check that cannot judge says "Not checked". The limits are set on drawn pictures and need real photos (6.7).
+- **Kept:** the straightened page only, doctors only, never changed, through the outbox, as base64 text in `paper_pages` so sync carries it unchanged. Rejected: the original photo (large, and shows the table and whatever is on it), and files on disk (a second thing to sync and back up).
+- **Cost:** each page adds up to 600 KB to the database and backups. A page photographed on the wrong record cannot yet be taken off it.

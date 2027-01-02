@@ -156,6 +156,14 @@ Rules in `core/encounters/ink.ts`, server in `apps/server/src/encounters` (`/api
 - `ink_entries` is append-only. A sheet is every stroke added for one patient record, doctor and date, less every one rubbed out.
 - A save sends only what was drawn and rubbed out since the device last heard from the hub. `/save-ink` alone takes a large body (`MAX_INK_BODY`).
 
+## Photos of paper
+
+Image rules in `core/paper` (plain pixels, no library), server in `apps/server/src/paper` (`/api/paper/list`, `/page`, `/keep`), screen `apps/web/src/patients/paper` (D084). Doctors only, with the visit note's permissions.
+
+- The photo comes from the device's own camera through a file input. On the device: `findPage` marks the corners (a person can move them), `straighten` flattens the page, `checkPage` warns of blur and glare, or says "Not checked".
+- The straightened JPEG (at most 1800 px and `MAX_PAGE_IMAGE`) is sent through the outbox, so it is kept with the hub out of reach. The original photo is not kept.
+- `paper_pages` is append-only and synced; the picture is base64 text in the row. Lists carry no pictures; each is asked for on its own, and both are logged.
+
 ## Visit notes
 
 Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/api/clinical/notes`, `/save-note`), screen `apps/web/src/patients/VisitNote.tsx` under the summary, device side `apps/web/src/device/notes.ts` (D073).
@@ -248,7 +256,7 @@ A hub with `CLINICKEL_CLOUD_URL` and `CLINICKEL_SYNC_KEY` runs a round every 15 
 - **Change log:** `sync_changes`, filled by the `sync_log` trigger on each synced table. Storage and applying are in `packages/db/src/sync.ts`.
 - **Resumable:** each page is applied with its cursor (`sync_state`) in one transaction, and applying a change again does nothing. A hub with an empty database and a key fetches its whole clinic.
 - **Applying:** by the conflict rules below; a change breaking a constraint waits in `sync_held`. While anything is held, **hub and cloud do not match**, and the hub logs how many. A membership travels with its phone number, and switching one off ends its sessions on the receiving side.
-- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries, clinical entries, visit notes, medicines. The audit log too, as below.
+- **Synced:** clinics, branches, memberships and their branches, patients, consent, opening hours, doctor profiles, letterheads, doctors' schedules, holidays, appointments, queue entries, clinical entries, visit notes, photos of paper, medicines. The audit log too, as below.
 - **Audit log:** each server numbers and hashes its own entries as one chain (`origin`). After the records, a round copies entries both ways, unchanged, over `/api/sync/pull-log` and `/push-log` (`db/src/audit-sync.ts`, D052). `position` is the order of arrival and drives the cursors (`sync_state`); the viewer orders by when things happened.
 - **Restored cloud:** each pull says which database answered (`app.server_id()`) and how far its logs go. A new ID, or logs shorter than the hub has already read, means a restore: the hub starts its cursors again and sends everything it holds, not only what it made (`sync_state.resend`, D059).
 - **Clocks:** each round stores how far the hub's clock is from the cloud's; over two minutes, the owner's screen says so. Times are not corrected.
@@ -289,6 +297,7 @@ In `apps/web/src/device` (D054). IndexedDB database `clinickel`: `outbox` (entri
 | Register a patient, edit details | Kept, shown as waiting on every screen, sent oldest first when the hub answers. The duplicate check is shown as "Not checked" and runs on the hub |
 | Open or search patients          | The device's copies, marked with their age; only those recently shown                                                                             |
 | Ask for a token                  | Kept and sent after any registration before it; no number is shown until the hub gives one                                                        |
+| Photograph a page                | Straightened and checked on the device, kept and sent when the hub answers                                                                        |
 | Type a visit note                | Kept and sent when the hub answers; a clash with a change made meanwhile is put to the doctor                                                     |
 | Consent, merge, separate         | Not offered; consent reads "Not checked"                                                                                                          |
 | Anything else                    | Not saved, and the banner says so                                                                                                                 |

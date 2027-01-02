@@ -109,6 +109,25 @@ describe('sync between a hub and the cloud', () => {
     SLOW,
   );
 
+  it(
+    'carries a photo of paper as it was taken',
+    async () => {
+      const patientId = await register(hub, 'Photographed At Hub', '+915550003090');
+      const image = `/9j/${'A'.repeat(599_000)}`;
+      await hub.asOwner(
+        `insert into paper_pages (id, clinic_id, patient_id, membership_id, date, image, width,
+           height, edges, sharpness, glare)
+         values (gen_random_uuid(), $1, $2, gen_random_uuid(), current_date, $3, 900, 1200,
+           'found', 'sharp', 'none')`,
+        [clinicId, patientId, image],
+      );
+      await sync();
+      expect(await cloud.asOwner('select image from paper_pages')).toEqual([{ image }]);
+      await expectSame();
+    },
+    SLOW,
+  );
+
   it('has nothing to do a second time', async () => {
     const nothing = { received: 0, sent: 0, held: 0, logReceived: 0, logSent: 0 };
     expect(await sync()).toEqual(nothing);

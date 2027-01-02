@@ -10,6 +10,7 @@ import { post } from '../auth/api.ts';
 import { showPhone } from '../patients/describe.ts';
 import { detailsOf } from '../patients/details.ts';
 import { PatientList } from '../patients/PatientList.tsx';
+import { jpegAddress } from '../patients/paper/picture.ts';
 import { InkSheet } from '../patients/ink/InkSheet.tsx';
 import { PrescriptionLines } from '../prescriptions/PrescriptionLines.tsx';
 import { patientHref } from '../shell/routes.ts';
@@ -20,12 +21,14 @@ import { notes } from './notes.ts';
 import { useOutbox } from './outbox.ts';
 import {
   device,
+  isPageEntry,
   isPatientEntry,
   isVitalsEntry,
   type VitalsEntry,
   type Entry,
   type InkDraft,
   type NoteDraft,
+  type PageEntry,
   type PatientEntry,
   type PrescriptionDraft,
 } from './store.ts';
@@ -93,6 +96,47 @@ function VitalsItem({ entry }: { entry: VitalsEntry }) {
         </p>
       )}
       <div className="flex flex-col items-start gap-2">
+        {entry.status === 'refused' && (
+          <Button onClick={() => void device.retry(entry.seq).then(send)}>{words.retry}</Button>
+        )}
+        <ConfirmDialog
+          title={words.discardTitle}
+          description={words.discardHelp(entry.label)}
+          confirmLabel={words.discard}
+          destructive
+          trigger={<Button variant="quiet">{words.discard}</Button>}
+          onConfirm={() => void device.discard(entry.seq)}
+        />
+      </div>
+    </li>
+  );
+}
+
+/** A photo of paper taken while the hub was away. */
+function PageItem({ entry, onOpen }: { entry: PageEntry; onOpen: () => void }) {
+  const { locale, t } = useI18n();
+  const words = t.device;
+  const { send } = useOutbox();
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2">
+      <p className="font-medium">
+        {words.page}: <span className="ck-user-text">{entry.label}</span>
+      </p>
+      <p className="text-muted">{words.savedAt(formatDateTime(locale, new Date(entry.madeAt)))}</p>
+      <img
+        src={jpegAddress(entry.body.image)}
+        alt={words.page}
+        className="max-h-48 max-w-full self-start rounded-md"
+      />
+      {entry.status === 'refused' && (
+        <p className="text-danger">
+          {entry.code === 'forbidden' ? words.reasons.forbidden : words.reasons.pageRefused}
+        </p>
+      )}
+      <div className="flex flex-col items-start gap-2">
+        <a href={patientHref(entry.body.patientId)} onClick={onOpen} className="underline">
+          {words.openRecord}
+        </a>
         {entry.status === 'refused' && (
           <Button onClick={() => void device.retry(entry.seq).then(send)}>{words.retry}</Button>
         )}
@@ -383,6 +427,8 @@ export function OutboxBanner() {
                       <Item key={entry.key} entry={entry} onOpen={() => setOpen(false)} />
                     ) : isVitalsEntry(entry) ? (
                       <VitalsItem key={entry.key} entry={entry} />
+                    ) : isPageEntry(entry) ? (
+                      <PageItem key={entry.key} entry={entry} onOpen={() => setOpen(false)} />
                     ) : (
                       <TokenItem key={entry.key} entry={entry} />
                     ),

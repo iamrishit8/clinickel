@@ -1,11 +1,20 @@
 /** What doctors record about patients: the summary's lists and visit notes. */
-import { type InkStroke, CLINICAL_KINDS, END_REASONS, NOTE_SECTIONS } from '@clinickel/core';
+import {
+  type InkStroke,
+  CLINICAL_KINDS,
+  EDGE_RESULTS,
+  END_REASONS,
+  GLARE_RESULTS,
+  NOTE_SECTIONS,
+  SHARPNESS_RESULTS,
+} from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
   check,
   date,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -109,5 +118,38 @@ export const inkEntries = pgTable(
       foreignColumns: [patients.clinicId, patients.id],
     }),
     index('ink_entries_patient_id').on(table.clinicId, table.patientId),
+  ],
+);
+
+/**
+ * Photos of paper, straightened, with what the device's checks said of them. Only ever added: it is
+ * the source that a record made from it can be compared with.
+ */
+export const paperPages = pgTable(
+  'paper_pages',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    /** The doctor who photographed it. */
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    /** A JPEG as base64 text, so that it travels between hub and cloud as it is. */
+    image: text('image').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    edges: text('edges', { enum: EDGE_RESULTS }).notNull(),
+    sharpness: text('sharpness', { enum: SHARPNESS_RESULTS }).notNull(),
+    glare: text('glare', { enum: GLARE_RESULTS }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'paper_pages_patient',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    index('paper_pages_patient_id').on(table.clinicId, table.patientId),
+    check('paper_pages_edges', sql`${table.edges} in (${oneOf(EDGE_RESULTS)})`),
+    check('paper_pages_sharpness', sql`${table.sharpness} in (${oneOf(SHARPNESS_RESULTS)})`),
+    check('paper_pages_glare', sql`${table.glare} in (${oneOf(GLARE_RESULTS)})`),
   ],
 );

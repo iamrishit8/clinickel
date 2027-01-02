@@ -1,6 +1,6 @@
 /**
  * What this device keeps in IndexedDB: entries waiting to reach the hub (the outbox), visit notes,
- * prescriptions and handwriting made here and not yet saved on the hub, the patient records recently
+ * prescriptions, handwriting and photos of paper made here and not yet saved on the hub, the patient records recently
  * shown here, and which of
  * them were shown with the hub out of reach.
  *
@@ -11,6 +11,7 @@ import type {
   ErrorCode,
   Identity,
   InkStroke,
+  KeepPage,
   NoteText,
   PatientProfile,
   PatientSummary,
@@ -66,6 +67,12 @@ type Request =
       label: string;
     }
   | {
+      path: '/api/paper/keep';
+      body: KeepPage;
+      /** Who it is of, to show while it waits. Not sent. */
+      label: string;
+    }
+  | {
       path: '/api/queue/check-in';
       body: CheckInBody;
       /** Who it is for, to show while it waits. Not sent. */
@@ -79,6 +86,9 @@ export const isPatientEntry = (entry: Entry): entry is PatientEntry =>
 export type VitalsEntry = Extract<Entry, { path: '/api/vitals/record' }>;
 export const isVitalsEntry = (entry: Entry): entry is VitalsEntry =>
   entry.path === '/api/vitals/record';
+
+export type PageEntry = Extract<Entry, { path: '/api/paper/keep' }>;
+export const isPageEntry = (entry: Entry): entry is PageEntry => entry.path === '/api/paper/keep';
 
 export type NewEntry = Request & Pick<EntryBase, 'key' | 'clinicId' | 'staffId' | 'staffName'>;
 

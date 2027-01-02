@@ -30,6 +30,8 @@ Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs 
 - The device outbox and kept records: `apps/web/src/device/device.test.ts` (fake IndexedDB) and `e2e/offline.ts`, run inside the patients test. The medicine catalogue with the hub out of reach (nothing searched or saved, and said so): `e2e/medicines.ts`. Visit notes kept and sent from the device: `device/notes.test.ts` and `e2e/notes.ts`, in the same test.
 - Who sees what: `access.db.test.ts` calls every route as each role, and as another clinic holding the first one's record IDs. A new route fails it until listed. `isolation.db.test.ts` checks every table's row-level security.
 
+Photos of paper: finding, straightening and the warnings on drawn pictures in `core/paper/paper.test.ts`; keeping and showing in `server/src/paper/paper.db.test.ts`; capture, the hub out of reach and the saved page in `e2e/paper.ts`, inside the patients test. **Not tested:** a real camera, real paper or handwriting.
+
 Booking for a caller runs against the real hub in `e2e/booking.ts`, inside the patients test; `appointments.spec.ts` gives its own answers for attendance, bookings to move, roles and the hub out of reach.
 
 `owner-hub.spec.ts` gives the "Hub and devices" screen its answers itself (a healthy hub, an unwell one, the cloud) and runs axe in both themes at phone and desktop width; the real answers are tested in `apps/server`. The QR code is decoded again in `ui`'s `qr.test.ts`; no phone camera has scanned it.

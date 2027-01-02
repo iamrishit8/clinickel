@@ -25,3 +25,4 @@ export * from './templates.ts';
 export * from './safety.ts';
 export * from './certificates.ts';
 export * from './ink.ts';
+export * from './paper.ts';

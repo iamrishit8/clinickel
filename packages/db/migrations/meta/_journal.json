@@ -372,6 +372,20 @@
       "when": 1798867832317,
       "tag": "0052_protect-ink-entries",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798873182098,
+      "tag": "0053_paper-pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798873182889,
+      "tag": "0054_protect-paper-pages",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
 import { visitNotes } from './notes.ts';
 import { handwriting } from './ink.ts';
+import { paper } from './paper.ts';
 import { vitals } from './vitals.ts';
 import { prescriptionWriter } from './prescriptions.ts';
 import { quickPrescribing } from './quick-prescribing.ts';
@@ -197,6 +198,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await patientSummary(page, info);
   await visitNotes(page, info);
   await handwriting(page, info);
+  await paper(page, info);
   await vitals(page, info);
   await prescriptionWriter(page, info);
   await quickPrescribing(page, info);

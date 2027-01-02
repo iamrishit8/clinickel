@@ -3,7 +3,7 @@ import { AppError } from '@clinickel/core';
 import type { DrugCatalogue, Sms, SmsSimulator } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
-import { MAX_LOGO_URL_LENGTH, MAX_INK_BODY } from '@clinickel/contracts';
+import { MAX_LOGO_URL_LENGTH, MAX_INK_BODY, MAX_PAGE_BODY } from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
@@ -31,6 +31,7 @@ import { scheduleRoutes } from './schedule/routes.ts';
 import { createPhoneProof } from './visit/phone.ts';
 import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
+import { paperRoutes } from './paper/routes.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
 import { webFiles } from './web.ts';
 import type { Logger } from './logger.ts';
@@ -155,14 +156,16 @@ export function createApp({
   }
 
   if (api) {
-    // Every write is small but a letterhead, which carries its logo, and handwriting.
+    // Every write is small but a letterhead, which carries its logo, handwriting and a photo.
     const small = bodyLimit({ maxSize: 16 * 1024 });
     const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
     const ofInk = bodyLimit({ maxSize: MAX_INK_BODY });
+    const ofPage = bodyLimit({ maxSize: MAX_PAGE_BODY });
     const ofSync = bodyLimit({ maxSize: MAX_SYNC_BODY });
     app.use('/api/*', (c, next) => {
       if (c.req.path === '/api/identity/set-letterhead') return withLogo(c, next);
       if (c.req.path === '/api/clinical/save-ink') return ofInk(c, next);
+      if (c.req.path === '/api/paper/keep') return ofPage(c, next);
       return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
     });
     // Only the cloud is synced to.
@@ -171,6 +174,7 @@ export function createApp({
     app.route('/api/auth', authRoutes(api.auth, config.mode === 'cloud'));
     app.route('/api/identity', identityRoutes(api.database, api.auth));
     app.route('/api/clinical', clinicalRoutes(api.database, api.auth));
+    app.route('/api/paper', paperRoutes(api.database, api.auth));
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

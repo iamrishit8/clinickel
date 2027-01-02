@@ -1,7 +1,7 @@
 /** Clinical summary entries, which can only be added and read, and visit notes. */
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
-import { clinicalEntries, inkEntries, visitNotes } from './schema/index.ts';
+import { clinicalEntries, inkEntries, paperPages, visitNotes } from './schema/index.ts';
 
 export type ClinicalEntryRow = typeof clinicalEntries.$inferSelect;
 export type InkEntryRow = typeof inkEntries.$inferSelect;
@@ -61,4 +61,31 @@ export const inkEntriesFor = (tx: TenantTx, patientIds: string[]) =>
 
 export async function insertInkEntry(tx: TenantTx, entry: typeof inkEntries.$inferInsert) {
   await tx.insert(inkEntries).values(entry);
+}
+
+export type PaperPageRow = typeof paperPages.$inferSelect;
+
+/** Without their pictures, which are large and asked for one at a time. Latest first. */
+export const paperPagesFor = (tx: TenantTx, patientIds: string[]) =>
+  tx
+    .select({
+      id: paperPages.id,
+      membershipId: paperPages.membershipId,
+      date: paperPages.date,
+      width: paperPages.width,
+      height: paperPages.height,
+      sharpness: paperPages.sharpness,
+      glare: paperPages.glare,
+    })
+    .from(paperPages)
+    .where(inArray(paperPages.patientId, patientIds))
+    .orderBy(desc(paperPages.date), desc(paperPages.createdAt), desc(paperPages.id));
+
+export async function findPaperPage(tx: TenantTx, id: string): Promise<PaperPageRow | undefined> {
+  const [page] = await tx.select().from(paperPages).where(eq(paperPages.id, id));
+  return page;
+}
+
+export async function insertPaperPage(tx: TenantTx, page: typeof paperPages.$inferInsert) {
+  await tx.insert(paperPages).values(page);
 }

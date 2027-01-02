@@ -107,6 +107,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/clinical/save-note': ['doctor'],
   'POST /api/clinical/ink': ['doctor'],
   'POST /api/clinical/save-ink': ['doctor'],
+  'POST /api/paper/list': ['doctor'],
+  'POST /api/paper/page': ['doctor'],
+  'POST /api/paper/keep': ['doctor'],
   'POST /api/vitals/read': ['doctor', 'receptionist'],
   'POST /api/vitals/record': ['doctor', 'receptionist'],
   'POST /api/vitals/strike': ['doctor', 'receptionist'],
@@ -581,6 +584,8 @@ describe('another clinic', () => {
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
       ['POST /api/clinical/ink', { patientId }],
+      ['POST /api/paper/list', { patientId }],
+      ['POST /api/paper/page', { id: patientId }],
       ['POST /api/vitals/read', { patientId }],
       ['POST /api/prescriptions/read', { patientId }],
       ['POST /api/prescriptions/check', { patientId, items: [] }],
@@ -598,7 +603,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/keep|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -608,7 +613,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|clinical\/ink|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|clinical\/ink|paper\/|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -710,6 +715,19 @@ describe('another clinic', () => {
       [
         'POST /api/clinical/save-ink',
         { patientId, date: todayInIndia(new Date()), added: [], erased: [] },
+      ],
+      [
+        'POST /api/paper/keep',
+        {
+          patientId,
+          date: todayInIndia(new Date()),
+          image: '/9j/AAAA',
+          width: 1,
+          height: 1,
+          edges: 'found',
+          sharpness: 'sharp',
+          glare: 'none',
+        },
       ],
       [
         'POST /api/clinical/save-note',

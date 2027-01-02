@@ -168,6 +168,15 @@ describe('handwriting', () => {
   });
 });
 
+describe('photos of paper', () => {
+  it('cannot be changed or removed by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`update paper_pages set image = ''`), DENIED);
+    await rejectsWith(write(sql`delete from paper_pages`), DENIED);
+  });
+});
+
 describe('certificates and their cancellations', () => {
   it('cannot be changed or removed by the application', async () => {
     const write = (statement: ReturnType<typeof sql>) =>

@@ -43,6 +43,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   delay_message: DELAY_PERMISSIONS.list,
   consent: CONSENT_PERMISSIONS.read,
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
+  paper_page: CLINICAL_PERMISSIONS.readNotes,
   vitals: VITALS_PERMISSIONS.read,
   medicine: MEDICINE_PERMISSIONS.readMedicines,
   certificate: CERTIFICATE_PERMISSIONS.readCertificates,
