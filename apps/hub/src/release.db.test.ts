@@ -109,7 +109,11 @@ describe('an installed hub', () => {
         await until(async () => {
           const state = await readState(at);
           // Say so at once: waiting cannot help a version the hub has given up on.
-          if (state.bad.includes('1.1.0')) throw new Error('The hub rejected the good update');
+          // The hub's own log says why; without it a failure on GitHub cannot be explained.
+          if (state.bad.includes('1.1.0')) {
+            const log = await readFile(at.log, 'utf8');
+            throw new Error(`The hub rejected the good update:\n${log.slice(-4000)}`);
+          }
           return state.current === '1.1.0' && !state.trial;
         }, 'the update');
         await until(() => healthy(port), 'the new version');

@@ -10,7 +10,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { writeState, type HubState, type Layout, type Settings } from './layout.ts';
 import { run } from './run.ts';
-import { runtimeOf, startServer } from './server-process.ts';
+import { runtimeOf, startServer, type ServerProcess } from './server-process.ts';
 
 export interface TrialTimings {
   /** For the new release to say it is ready, migrations included. */
@@ -69,6 +69,18 @@ async function ready(port: string): Promise<boolean> {
   }
 }
 
+/** One slow answer must not condemn a good release, which is never tried again. */
+const LAST_LOOKS = 3;
+
+async function stillReady(server: ServerProcess, port: string, pollMs: number): Promise<boolean> {
+  for (let look = 1; server.running(); look += 1) {
+    if (await ready(port)) return server.running();
+    if (look === LAST_LOOKS) break;
+    await Promise.race([wait(pollMs), server.exited]);
+  }
+  return false;
+}
+
 async function proves(context: Context, version: string): Promise<boolean> {
   const { at, timings } = context;
   const port = await unusedPort();
@@ -90,10 +102,13 @@ async function proves(context: Context, version: string): Promise<boolean> {
     while (server.running() && Date.now() < deadline && !context.signal?.aborted) {
       if (await ready(port)) {
         await Promise.race([wait(timings.steadyMs), server.exited]);
-        return server.running() && (await ready(port));
+        if (await stillReady(server, port, timings.pollMs)) return true;
+        context.log('trial failed', { why: server.running() ? 'stopped answering' : 'ended' });
+        return false;
       }
       await Promise.race([wait(timings.pollMs), server.exited]);
     }
+    context.log('trial failed', { why: server.running() ? 'not ready' : 'ended' });
     return false;
   } finally {
     await server.stop();
