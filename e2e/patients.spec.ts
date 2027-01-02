@@ -102,8 +102,9 @@ test('a family on one number, a second record, merged and separated', async ({ p
   const project = PROJECTS[info.project.name];
   test.skip(!project, 'one desktop and one phone');
   if (!project) return;
-  // Several journeys on one sign-in, with many accessibility scans: long on a busy machine.
-  test.setTimeout(210_000);
+  // Every journey on one sign-in, with many accessibility scans: each new screen makes it longer,
+  // and the iPhone project on GitHub already takes over three and a half minutes.
+  test.setTimeout(420_000);
   const { doctor, family, phone } = project;
   const [mother, son] = [`Vidya ${family}`, `Tanmay ${family}`];
   const dialog = page.getByRole('dialog', { name: FORMS });
