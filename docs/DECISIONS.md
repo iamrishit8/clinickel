@@ -501,3 +501,14 @@ The 80-patient day is a database test (`faults/busy-day.db.test.ts`) that drives
 - **Offline:** every reading goes to the device's outbox first and from there to the hub, online or not. It keeps the time measured and is accepted up to 30 days later. Earlier readings and growth charts need the hub; nothing read is kept on the device. Striking out needs the hub.
 - **Growth:** WHO Child Growth Standards to five years (weight, length or height, head, BMI) and the WHO 2007 reference after (height and BMI to 19, weight to 10), bundled, with percentiles 3, 15, 50, 85 and 97. Beyond 3 SD only the side is said, as the WHO computes those differently. No chart for an age typed in years, or sex "other"; prematurity is not corrected. Not bundled: the Indian Academy of Pediatrics 2015 charts for 5 to 18 years, which Indian paediatricians prefer and whose numbers are not published as tables we can use.
 - **Child's weight on the prescription:** under 18, the latest weight of the past 30 days, with its date, copied into the signed sheet. A weight recorded after signing appears only when a changed prescription is signed.
+
+## D080 A certificate is issued once, only cancelled, and checked online by a code (2027-01-02)
+
+- **Shape:** issued in one step after a confirmation, into a table the application can only add to, with the letterhead and patient as they stood. No draft is kept and nothing is edited or versioned: a wrong one is cancelled, with a reason, and a new one issued, so each paper has its own code. Rejected: versions as prescriptions have, which would leave one code naming two papers.
+- **Who:** doctors only, to issue, read, print and cancel. Any doctor may cancel, so that a doctor who has left does not leave a certificate standing; who did is recorded.
+- **Dates:** rest or fitness may start up to 30 days before or after the day of issue; rest runs 180 days at most. These are our own limits against slips, not a legal rule.
+- **Code:** 128 random bits in the part of the address after `#`. Rejected: a signature inside the QR code, checkable offline, which needs keys to be handed to strangers and still could not tell of a cancellation.
+- **What a check shows:** enough to compare with the paper (name, dates, doctor, registration number), not the illness or why someone was referred, as the checker is often an employer.
+- **Record in a letter:** "Add from the record" copies allergies, conditions, medicines and vital signs into the box as text the doctor reads and changes; what is issued is what was on screen. Allergies never asked about read "Not recorded".
+- **Language:** printed in English; the check page is translated.
+- **Offline:** the hub is needed and the internet is not; issuing is never queued, like signing (D078).

@@ -18,16 +18,12 @@ import {
 } from '@clinickel/core';
 import {
   addSignedPrescription,
-  findClinic,
-  findLetterhead,
-  findMembership,
-  listBranches,
-  listDoctorProfiles,
   patientGroup,
   signedFor,
   type PatientRow,
   type TenantTx,
 } from '@clinickel/db';
+import { sheetFor } from '../identity/sheet.ts';
 import { holdPatients } from '../patients/commands.ts';
 import { recentWeight } from '../vitals/readings.ts';
 import { defineCommand } from '../pipeline/command.ts';
@@ -35,52 +31,18 @@ import { asWritten, logged, writtenFor } from './prescriptions.ts';
 import type { ReferenceFor } from './reference.ts';
 import { reportFor } from './safety.ts';
 
-/** Everything printed around the medicines, copied so that a reprint is what was signed. */
-async function sheetFor(
+/** Everything printed around the medicines; a child's sheet also carries a recent weight. */
+async function prescriptionSheet(
   tx: TenantTx,
   staffId: string,
   patient: PatientRow,
   date: string,
 ): Promise<PrescriptionSheet> {
-  const clinic = await findClinic(tx);
-  const doctor = await findMembership(tx, staffId);
-  if (!clinic || !doctor?.registrationNumber) {
-    throw new AppError('validation_failed', 'A registration number is needed to sign.');
-  }
-  const letterhead = await findLetterhead(tx);
-  const profile = (await listDoctorProfiles(tx)).find((one) => one.staffId === staffId);
+  const sheet = await sheetFor(tx, staffId, patient);
   const child =
     patient.dateOfBirth && ageOn(patient.dateOfBirth, date) < WEIGHT_ON_PRESCRIPTION_UNDER;
   const weight = child ? await recentWeight(tx, patient.id, date) : null;
-  return {
-    ...(weight && { weight }),
-    clinic: {
-      name: clinic.name,
-      tagline: letterhead?.tagline ?? null,
-      footer: letterhead?.footer ?? null,
-    },
-    branches: (await listBranches(tx))
-      .filter((branch) => branch.active)
-      .map(({ name, address, city, state, pinCode, phone }) => ({
-        name,
-        address,
-        city,
-        state,
-        pinCode,
-        phone,
-      })),
-    doctor: {
-      name: doctor.fullName,
-      registrationNumber: doctor.registrationNumber,
-      qualifications: profile?.qualifications ?? null,
-    },
-    patient: {
-      name: patient.fullName,
-      sex: patient.sex,
-      dateOfBirth: patient.dateOfBirth,
-      dateOfBirthEstimated: patient.dateOfBirthEstimated,
-    },
-  };
+  return { ...sheet, ...(weight && { weight }) };
 }
 
 export function signingOperations(referenceFor: ReferenceFor) {
@@ -171,7 +133,7 @@ export function signingOperations(referenceFor: ReferenceFor) {
           advice: saved.advice,
           overrides: overrides.length > 0 ? overrides : null,
           safety: report,
-          sheet: await sheetFor(tx, actor.staffId, patient, date),
+          sheet: await prescriptionSheet(tx, actor.staffId, patient, date),
         });
         return {
           result: { signedId },

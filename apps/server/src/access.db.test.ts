@@ -1,4 +1,4 @@
-import type { ClinicSetup } from '@clinickel/contracts';
+import type { Certificates, ClinicSetup } from '@clinickel/contracts';
 /** Each role, over HTTP, can do exactly what is written here and nothing else. */
 import { createSmsSimulator } from '@clinickel/adapters';
 import type { Identity } from '@clinickel/contracts';
@@ -115,6 +115,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/prescriptions/habits': ['doctor'],
   'POST /api/prescriptions/templates/save': ['doctor'],
   'POST /api/prescriptions/templates/remove': ['doctor'],
+  'POST /api/certificates/read': ['doctor'],
+  'POST /api/certificates/issue': ['doctor'],
+  'POST /api/certificates/cancel': ['doctor'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -371,6 +374,7 @@ describe('another clinic', () => {
     screenId: '',
     medicineId: '',
     templateId: '',
+    certificateId: '',
   };
   const booked = { date: '', time: '' };
   const secrets: string[] = [];
@@ -476,7 +480,26 @@ describe('another clinic', () => {
         },
       )
     ).result.id;
+    await body(as('doctor'), 'POST /api/certificates/issue', {
+      patientId: theirs.patientId,
+      content: {
+        kind: 'referral',
+        to: 'Zubin Heart Centre',
+        urgent: false,
+        reason: 'Zubin palpitations',
+        history: '',
+        remarks: '',
+      },
+    });
+    theirs.certificateId =
+      (
+        await body<Certificates>(as('doctor'), 'POST /api/certificates/read', {
+          patientId: theirs.patientId,
+        })
+      ).certificates[0]?.id ?? '';
     secrets.push(
+      'Zubin Heart Centre',
+      'Zubin palpitations',
       'Zubin fever',
       'Zubin rest',
       'Zubinamide',
@@ -540,6 +563,7 @@ describe('another clinic', () => {
       ['POST /api/prescriptions/read', { patientId }],
       ['POST /api/prescriptions/check', { patientId, items: [] }],
       ['POST /api/prescriptions/habits', {}],
+      ['POST /api/certificates/read', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
       ['POST /api/consent/overview', { patientId }],
@@ -552,7 +576,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
           route,
         ),
     );
@@ -562,7 +586,7 @@ describe('another clinic', () => {
       const response = await outsider.send(route, input);
       // A record of another clinic is simply not there.
       const missing =
-        /profile|overview|summary|notes|vitals\/read|prescriptions\/(read|check)|appointments\/patient/.test(
+        /profile|overview|summary|notes|vitals\/read|certificates\/read|prescriptions\/(read|check)|appointments\/patient/.test(
           route,
         );
       expect(response.status, route).toBe(missing ? 404 : 200);
@@ -686,6 +710,20 @@ describe('another clinic', () => {
       ['POST /api/hubs/revoke', { hubId }],
       ['POST /api/medicines/remove', { medicineId: theirs.medicineId }],
       ['POST /api/prescriptions/templates/remove', { templateId: theirs.templateId }],
+      [
+        'POST /api/certificates/issue',
+        {
+          patientId,
+          content: {
+            kind: 'fitness',
+            purpose: 'Changed',
+            fitFrom: todayInIndia(new Date()),
+            findings: '',
+            remarks: '',
+          },
+        },
+      ],
+      ['POST /api/certificates/cancel', { certificateId: theirs.certificateId, reason: 'Changed' }],
     ];
     for (const [route, input] of writes) {
       expect((await outsider.send(route, input)).status, route).toBe(404);

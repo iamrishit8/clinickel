@@ -23,3 +23,4 @@ export * from './medicines.ts';
 export * from './prescriptions.ts';
 export * from './templates.ts';
 export * from './safety.ts';
+export * from './certificates.ts';

@@ -4,6 +4,7 @@ import { useI18n } from '@clinickel/i18n/react';
 import { SelectField } from '@clinickel/ui';
 import { useHash } from '../shell/routes.ts';
 import { BookingPage } from './BookingPage.tsx';
+import { CertificatePage } from './CertificatePage.tsx';
 import { pageFromHash } from './links.ts';
 import { StatusPage } from './StatusPage.tsx';
 
@@ -27,6 +28,9 @@ export function VisitApp() {
       )}
       {page.page === 'visit' && (
         <StatusPage key={page.visitId} clinicId={page.clinicId} visitId={page.visitId} />
+      )}
+      {page.page === 'certificate' && (
+        <CertificatePage key={page.code} clinicId={page.clinicId} code={page.code} />
       )}
       {page.page === 'none' && <p>{t.visit.noPage}</p>}
     </main>

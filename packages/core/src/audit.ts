@@ -1,4 +1,5 @@
 /** Who may read the audit log, and how much of each entry. */
+import { CERTIFICATE_PERMISSIONS } from './certificates/permissions.ts';
 import { CONSENT_PERMISSIONS } from './consent/permissions.ts';
 import { CLINICAL_PERMISSIONS } from './encounters/permissions.ts';
 import { IDENTITY_PERMISSIONS } from './identity/permissions.ts';
@@ -44,6 +45,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   clinical_note: CLINICAL_PERMISSIONS.readNotes,
   vitals: VITALS_PERMISSIONS.read,
   medicine: MEDICINE_PERMISSIONS.readMedicines,
+  certificate: CERTIFICATE_PERMISSIONS.readCertificates,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };

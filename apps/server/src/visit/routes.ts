@@ -23,6 +23,7 @@ import type { z } from 'zod';
 import type { AppEnv } from '../app.ts';
 import { requireSession } from '../auth/routes.ts';
 import type { Auth } from '../auth/service.ts';
+import { verifyCertificate } from '../certificates/queries.ts';
 import { jsonBody } from '../http.ts';
 import { execute, query, type Query } from '../pipeline/command.ts';
 import { parseInput } from '../validate.ts';
@@ -48,6 +49,7 @@ export function visitRoutes(database: Database, phones: PhoneProof) {
   ask('/clinic', readVisitClinic);
   ask('/slots', readVisitSlots);
   ask('/status', readVisit);
+  ask('/certificate', verifyCertificate);
 
   routes.post('/code', async (c) => {
     const { clinicId, phone } = parseInput(visitCodeInput, await jsonBody(c));

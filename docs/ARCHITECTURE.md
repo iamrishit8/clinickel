@@ -207,6 +207,15 @@ Rules in `core/prescribing/line.ts`, server in `apps/server/src/prescribing/pres
 
 Growth references are L, M, S by age in days in `core/vitals/growth-data.ts` (weekly to 13 weeks, monthly after, linear between). `childFor` says whether a chart may be drawn, `standingOf` places a reading, `growthChart` gives the percentile lines; `CurveChart` (ui) draws them.
 
+## Certificates and letters
+
+Medical and fitness certificates and referral letters (D080): rules in `core/certificates`, server in `apps/server/src/certificates` (`/api/certificates/read`, `/issue`, `/cancel`), screen `apps/web/src/certificates`. What every printed clinical document shares is in `apps/web/src/documents/PrintedSheet.tsx`; the letterhead snapshot in `server/src/identity/sheet.ts`.
+
+- `certificates` and `certificate_cancellations` can only be added to. A certificate keeps its content, the letterhead, doctor and patient as they stood, and a random `code`.
+- The printed QR code is `<public site>/visit.html#/c/<clinic>/<code>`, the address composed at printing from `/api/site`. With no public site it is left off, and the screen says so.
+- `/api/public/certificate` answers whoever has the code with the clinic, doctor, registration number, patient's name, type, dates and whether it is cancelled: never the illness or a referral's reason. A copy that has not heard from the clinic lately says a cancellation may be missing.
+- **Offline:** issuing, cancelling, the list and printing need the hub and no internet. Nothing is queued: with the hub away the screen says so and what is typed stays until the page is closed or reloaded. Checking a code needs the certificate to have reached the cloud; until then the page says it was not found, and why that can be.
+
 ## Sign-in
 
 `apps/server/src/auth` serves `/api/auth` (D040 to D042): `service.ts` has the rules' use, `routes.ts` the cookies. Every other route starts with `requireSession`, which builds the `Actor` from an active membership, leaving out `owner` until the second factor is in. Sign-in writes go straight through `withTenant` and append their own audit entries: there is no `Actor` yet, and a wrong guess must be saved although the request fails.

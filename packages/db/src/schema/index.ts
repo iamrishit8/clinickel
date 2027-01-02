@@ -22,4 +22,5 @@ export { syncChanges, syncHeld, syncHubs, syncState } from './sync.ts';
 export { delayMessages, delayNotices } from './delay.ts';
 export { medicines } from './medicines.ts';
 export { prescriptions, signedPrescriptions } from './prescriptions.ts';
+export { certificateCancellations, certificates } from './certificates.ts';
 export { prescriptionTemplates } from './templates.ts';

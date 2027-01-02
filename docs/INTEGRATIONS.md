@@ -41,6 +41,10 @@ The browser's `speechSynthesis` on the display; no account or key. Which voices 
 
 No integration: the signed prescription goes through the browser's print dialog, which also saves it as a PDF, so there is nothing to simulate. Browser tests stand in for the dialog and make a PDF from the print layout in Chromium. No real printer has been tried. Signing is not a digital signature: no certificate provider is connected.
 
+## Certificate checking
+
+No outside account: the QR code is drawn by our own code and checked on our own public page, so it has the same limit as "Public pages": **no hosted cloud exists**, and a code printed by a real clinic cannot be checked until one does. A hub with no cloud prints without a code. Before a live clinic: fix the cloud's address for good, as printed codes carry it; scan a printed sheet with a phone; have the wording of all three documents checked by a doctor (and the certificate format against the state medical council's).
+
 ## Child growth references
 
 Not a service: WHO numbers bundled in the code, so they need no internet, account or adapter. `packages/core/src/vitals/growth-data.ts` was generated from `data-raw/growthstandards` in the WHO's `anthro` and `anthroplus` packages (github.com/WorldHealthOrganization, fetched 2027-01-02): columns sex, age, L, M, S; those packages are GPL-3, and only the published figures were taken. **Before a live clinic:** the owner should confirm the WHO's terms allow this use, and a paediatrician should check a few placements against the printed WHO charts.

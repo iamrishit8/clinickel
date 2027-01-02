@@ -159,6 +159,17 @@ describe('vital readings', () => {
   });
 });
 
+describe('certificates and their cancellations', () => {
+  it('cannot be changed or removed by the application', async () => {
+    const write = (statement: ReturnType<typeof sql>) =>
+      test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.execute(statement));
+    await rejectsWith(write(sql`update certificates set code = 'x'`), DENIED);
+    await rejectsWith(write(sql`delete from certificates`), DENIED);
+    await rejectsWith(write(sql`update certificate_cancellations set reason = 'x'`), DENIED);
+    await rejectsWith(write(sql`delete from certificate_cancellations`), DENIED);
+  });
+});
+
 describe('users, shared by all clinics', () => {
   const userCount = (clinicId: string) =>
     test.database.withTenant(clinicId, async (tx) => (await tx.select().from(users)).length);

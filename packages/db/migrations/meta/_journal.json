@@ -344,6 +344,20 @@
       "when": 1798863190214,
       "tag": "0048_protect-vital-readings",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798864838708,
+      "tag": "0049_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798864839447,
+      "tag": "0050_protect-certificates",
+      "breakpoints": true
     }
   ]
 }

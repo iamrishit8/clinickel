@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingHref, pageFromHash, visitHref } from './links.ts';
+import { certificateHref, bookingHref, pageFromHash, visitHref } from './links.ts';
 
 const clinicId = '019b76da-a800-7000-8000-000000000001';
 const other = '019b76da-a800-7000-8000-000000000002';
@@ -23,5 +23,18 @@ describe('public addresses', () => {
     for (const hash of ['', '#/book/', `#/v/${clinicId}`, '#/book/not-an-id']) {
       expect(pageFromHash(hash).page).toBe('none');
     }
+  });
+});
+
+describe('a certificate’s address', () => {
+  it('is read back from what its code carries', () => {
+    const clinicId = '01890000-0000-7000-8000-000000000001';
+    const code = 'Ab3_-'.padEnd(22, 'x');
+    expect(pageFromHash(certificateHref(clinicId, code))).toEqual({
+      page: 'certificate',
+      clinicId,
+      code,
+    });
+    expect(pageFromHash(`#/c/${clinicId}/short`)).toEqual({ page: 'none' });
   });
 });

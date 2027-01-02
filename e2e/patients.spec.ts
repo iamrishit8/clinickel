@@ -6,6 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
 import { bookingForACaller } from './booking.ts';
+import { certificates } from './certificates.ts';
 import { consentForAChild } from './consent.ts';
 import { medicineCatalogue } from './medicines.ts';
 import { expect, test } from './fixtures.ts';
@@ -198,6 +199,7 @@ test('a family on one number, a second record, merged and separated', async ({ p
   await quickPrescribing(page, info);
   await safetyCheck(page, info);
   await signing(page, info);
+  await certificates(page, info);
   await medicineCatalogue(page, info);
   await page.goto('/#/patients');
   const { away, awayPhone } = project;

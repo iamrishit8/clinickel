@@ -54,5 +54,7 @@ export async function consentForAChild(
   await expect(
     page.getByRole('list', { name: 'Consent history' }).getByRole('listitem'),
   ).toHaveCount(2);
+  // Wherever the page has scrolled to, a button may lie half under the top bar.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await look(page, info, 'consent-history');
 }

@@ -1,5 +1,6 @@
 import { PATIENT_LANGUAGES, type PatientProfile, type PatientSummary } from '@clinickel/contracts';
 import {
+  CERTIFICATE_PERMISSIONS,
   CLINICAL_PERMISSIONS,
   CONSENT_PERMISSIONS,
   PATIENT_PERMISSIONS as may,
@@ -12,6 +13,7 @@ import { useI18n } from '@clinickel/i18n/react';
 import { Button, ConfirmDialog, DataView, Dialog, useToast, type DataState } from '@clinickel/ui';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../auth/api.ts';
+import { CertificatesSection } from '../certificates/CertificatesSection.tsx';
 import { useRepeatablePost } from '../auth/useRepeatablePost.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { withWaiting } from '../device/send.ts';
@@ -171,6 +173,16 @@ function Profile({
           onSigned={() => setSignings((count) => count + 1)}
         />
       )}
+
+      {allows(roles, CERTIFICATE_PERMISSIONS.issueCertificates) &&
+        (copy ? (
+          <p className="text-warning">{t.certificates.needsHub}</p>
+        ) : (
+          <CertificatesSection
+            key={`certificates ${patient.id} ${String(merged.length)}`}
+            patient={patient}
+          />
+        ))}
 
       {duplicates.length > 0 && (
         <section className="flex flex-col gap-2">

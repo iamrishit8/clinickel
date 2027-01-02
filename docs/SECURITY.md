@@ -103,6 +103,10 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `prescription.read`   |       | yes    |              |            |     |            |        |
 | `prescription.write`  |       | yes    |              |            |     |            |        |
 | `prescription.sign`   |       | yes    |              |            |     |            |        |
+| `certificate.read`    |       | yes    |              |            |     |            |        |
+| `certificate.issue`   |       | yes    |              |            |     |            |        |
+| `certificate.cancel`  |       | yes    |              |            |     |            |        |
+| `certificate.verify`  |       |        |              |            |     |            | yes    |
 | `medicine.read`       | yes   | yes    |              | yes        |     |            |        |
 | `medicine.add`        |       | yes    |              | yes        |     |            |        |
 | `medicine.remove`     |       | yes    |              | yes        |     |            |        |
@@ -115,6 +119,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
 - Prescriptions (`prescription.read`, `prescription.write`, `prescription.sign`) are clinical: doctors only. Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
 - Signed prescriptions (`signed_prescriptions`) can only be added: the application has no permission to update or delete them. Each holds the letterhead, registration number, safety findings and reasons as they stood; signing is in the log. A doctor signs only their own. Signing is an electronic record in the clinic's system, not a digital signature under the IT Act, so the printed sheet has a space to sign by hand (D078).
+- Certificates and referral letters (`certificates`, `certificate_cancellations`) are doctors' alone and can only be added; each read, issue, cancellation and public check is in the log. The printed code holds 128 random bits after the `#`, so it stays out of server logs. Whoever holds it sees the clinic, doctor, registration number, patient's name, type and dates, never the illness or the reason for a referral (D080).
 - The logo is the only part of a printed sheet not kept with the signed record.
 - Templates and usual medicines are the asking doctor's own and name no patient; changes to templates are logged. A copy is kept on the device and removed when someone else signs in (D076).
 - The safety check (`prescription.read`, doctors) names the patient's allergies and current medicines; each check is logged as a view. Reasons for overriding a warning are in the log with the change.
