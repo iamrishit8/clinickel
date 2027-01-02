@@ -1,12 +1,31 @@
 /** The price list and bills over HTTP. */
+import type { UpiGateway } from '@clinickel/adapters';
 import type { IssuingPoint } from '@clinickel/core';
 import type { Database } from '@clinickel/db';
 import { apiRoutes } from '../api.ts';
 import type { Auth } from '../auth/service.ts';
-import { issueBill, saveService, setGstin } from './commands.ts';
-import { readDayBills, readPatientBills, readPriceList } from './queries.ts';
+import {
+  checkPayment,
+  issueBill,
+  saveService,
+  setGstin,
+  setUpiId,
+  takePayment,
+} from './commands.ts';
+import {
+  readDayBills,
+  readPatientBills,
+  readPriceList,
+  readUpiQr,
+  readUpiStatus,
+} from './queries.ts';
 
-export function billingRoutes(database: Database, auth: Auth, point: IssuingPoint) {
+export function billingRoutes(
+  database: Database,
+  auth: Auth,
+  point: IssuingPoint,
+  upi?: UpiGateway,
+) {
   const { routes, read, ask, write } = apiRoutes(database, auth);
 
   read('/prices', readPriceList);
@@ -15,5 +34,10 @@ export function billingRoutes(database: Database, auth: Auth, point: IssuingPoin
   ask('/day', readDayBills);
   ask('/patient', readPatientBills);
   write('/issue', issueBill(point));
+  write('/upi-id', setUpiId);
+  ask('/upi/code', readUpiQr(upi));
+  ask('/upi/status', readUpiStatus(upi));
+  write('/pay', takePayment(upi));
+  write('/payment-check', checkPayment);
   return routes;
 }

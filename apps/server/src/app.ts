@@ -7,6 +7,7 @@ import type {
   Transcriber,
   Sms,
   SmsSimulator,
+  UpiGateway,
 } from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
@@ -74,6 +75,8 @@ export interface AppOptions {
    * for the cloud, as patients cannot reach a hub.
    */
   publicPages?: { sms: Sms };
+  /** The payment gateway. Without one, UPI money is recorded as to be verified. */
+  upi?: UpiGateway;
   /** The hub computer's facts, for the owner's screen. Absent in the cloud. */
   hubMachine?: HubMachine;
   /** The connected medicine database. Without one, only a clinic's own medicines are listed. */
@@ -109,6 +112,7 @@ export function createApp({
   hubMachine,
   publicPages,
   drugs,
+  upi,
   pageReader,
   transcriber,
   spokenReader,
@@ -221,7 +225,7 @@ export function createApp({
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route(
       '/api/billing',
-      billingRoutes(api.database, api.auth, config.mode === 'cloud' ? 'C' : 'H'),
+      billingRoutes(api.database, api.auth, config.mode === 'cloud' ? 'C' : 'H', upi),
     );
     app.route('/api/consent', consentRoutes(api.database, api.auth));
     app.route('/api/prescriptions', prescriptionRoutes(api.database, api.auth, drugs));

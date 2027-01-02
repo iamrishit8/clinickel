@@ -69,6 +69,97 @@ export const issueBillInput = z.strictObject({
   lines: z.array(billLineInput).min(1).max(MAX_BILL_LINES),
 });
 
+export const PAYMENT_METHODS = ['cash', 'upi', 'card'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** `to-verify`: UPI money nobody has yet seen arrive. */
+export type PaymentState = 'received' | 'to-verify' | 'not-received';
+
+export const MAX_PAYMENT_REFERENCE = 40;
+
+const amount = z.int().min(1).max(MAX_BILL_PAISE);
+
+export const paymentPartInput = z.strictObject({
+  method: z.enum(PAYMENT_METHODS),
+  amountPaise: amount,
+  /** A UPI transaction number or a card slip number. Never a card number. */
+  reference: z.string().trim().min(1).max(MAX_PAYMENT_REFERENCE).optional(),
+  /** The reference in the QR code shown, so that the gateway can be asked about it. */
+  upiRequest: z
+    .string()
+    .regex(/^CK[0-9A-F]{20}$/)
+    .optional(),
+});
+export type PaymentPartInput = z.infer<typeof paymentPartInput>;
+
+export const takePaymentInput = z.strictObject({
+  patientId: z.uuid(),
+  branchId: z.uuid(),
+  /** Absent: the money is an advance, held for later bills. */
+  billId: z.uuid().optional(),
+  /** One for each way of paying: a split payment has several. */
+  parts: z.array(paymentPartInput).max(5),
+  fromAdvancePaise: z.int().min(0).max(MAX_BILL_PAISE),
+});
+
+export const checkPaymentInput = z.strictObject({
+  paymentId: z.uuid(),
+  received: z.boolean(),
+});
+
+export const upiQrInput = z.strictObject({ branchId: z.uuid(), amountPaise: amount });
+export const upiStatusInput = z.strictObject({
+  upiRequest: z.string().regex(/^CK[0-9A-F]{20}$/),
+  amountPaise: amount,
+});
+
+export const setUpiIdInput = z.strictObject({
+  branchId: z.uuid(),
+  /** Null where the branch takes no UPI. Its shape is tested by the rules. */
+  upiId: z.string().trim().max(170).nullable(),
+});
+
+export interface UpiLinkParts {
+  upiId: string;
+  payeeName: string;
+  amountPaise: number;
+  reference: string;
+}
+
+export interface UpiQr {
+  upiRequest: string;
+  /** What the QR code holds. */
+  link: string;
+  /** False: no gateway can say whether the money arrived, so someone must look. */
+  confirms: boolean;
+}
+
+export type UpiStatus = 'paid' | 'unpaid' | 'unknown';
+
+export interface Payment {
+  id: string;
+  patientId: string;
+  patientName: string | null;
+  /** Null: an advance. */
+  billId: string | null;
+  billNumber: string | null;
+  method: PaymentMethod;
+  amountPaise: number;
+  reference: string | null;
+  state: PaymentState;
+  date: string;
+  receivedAt: string;
+  receivedBy: string | null;
+}
+
+export interface BillStanding {
+  paidPaise: number;
+  advanceUsedPaise: number;
+  toVerifyPaise: number;
+  duePaise: number;
+  overpaidPaise: number;
+}
+
 export const billsOnInput = z.strictObject({ date: z.iso.date().optional() });
 
 export interface Service {
@@ -92,7 +183,7 @@ export interface PriceList {
     followUpFeePaise: number;
   }[];
   /** Open branches the person asking works at. */
-  branches: { id: string; name: string; gstin: string | null }[];
+  branches: { id: string; name: string; gstin: string | null; upiId: string | null }[];
 }
 
 /** One line as billed, with the tax inside its amount. */
@@ -145,15 +236,30 @@ export interface Bill extends BillTotals {
   date: string;
   issuedAt: string;
   patientId: string;
+  branchId: string;
   document: BillDocument;
   lines: BillLine[];
   sheet: BillSheet;
   issuedBy: string | null;
+  standing: BillStanding;
+  payments: Payment[];
 }
 
 export interface Bills {
   today: string;
   bills: Bill[];
+}
+
+export interface DayBills extends Bills {
+  /** Money taken that day by method, advances included and money not received left out. */
+  collected: Record<PaymentMethod, number>;
+  /** Every UPI payment still to verify, whatever its day. */
+  toVerify: Payment[];
+}
+
+export interface PatientBills extends Bills {
+  advanceHeldPaise: number;
+  advances: Payment[];
 }
 
 export type SaveServiceInput = z.infer<typeof saveServiceInput>;

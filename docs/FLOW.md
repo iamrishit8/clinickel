@@ -89,6 +89,11 @@ flowchart LR
   D -->|price changed| C
   D -->|hub out of reach| C
   D -->|accepted| E[Numbered bill, never edited]
+  E --> F[Take payment: cash, UPI, card, advance, or a mix]
+  F -->|gateway confirms UPI| G[Received]
+  F -->|not confirmed| H[To verify]
+  H -->|money arrived| G
+  H -->|did not arrive| I[Due again]
 ```
 
 ## Build loop

@@ -121,9 +121,13 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `tax.set`              | yes   |        |              |            |     |            |        |
 | `bill.read`            | yes   |        | yes          | yes        |     | yes        |        |
 | `bill.issue`           | yes   |        | yes          |            |     |            |        |
+| `payment.take`         | yes   |        | yes          |            |     |            |        |
+| `payment.check`        | yes   |        | yes          |            |     | yes        |        |
+| `upi.set`              | yes   |        |              |            |     |            |        |
 
 - Hours, fees and the letterhead are readable by all staff (`clinic.read`) and set by the owner. The logo must be a PNG or JPEG data address, never SVG, and that route accepts a larger body for it. The audit log keeps a fingerprint of the logo, not the picture.
 - Money: only the owner sets prices and GSTINs. A bill line names a listed item or a doctor’s fee, and the server takes the price and tax from its own lists, so the desk cannot bill another price. `bills` can only be added to. The log keeps each issue, with its items, against the patient (`bill.read`, so a doctor who is not also at the counter sees that it happened, not what was billed).
+- Payments: `payments`, `advance_uses` and `payment_checks` can only be added to, and the log keeps each against the patient. Only the owner sets the UPI ID that patients pay into, and each change is logged with the old one. UPI money is shown as received only if the gateway confirmed that amount or someone said they saw it; otherwise “to verify”. Card numbers are never asked for, and a reference holding 13 or more digits in a row is refused. The desk can mark its own UPI entry received or not: the log names who did.
 - The server takes roles from the membership on each request, so a change applies at once. `owner` counts only after the second factor (D042).
 - Prescriptions (`prescription.read`, `prescription.write`, `prescription.sign`) are clinical: doctors only. Every read and change is logged against the patient, the change with each line in words; an owner who is not a doctor sees that it happened, not what was written. The application cannot delete the rows.
 - Signed prescriptions (`signed_prescriptions`) can only be added: the application has no permission to update or delete them. Each holds the letterhead, registration number, safety findings and reasons as they stood; signing is in the log. A doctor signs only their own. Signing is an electronic record in the clinic's system, not a digital signature under the IT Act, so the printed sheet has a space to sign by hand (D078).

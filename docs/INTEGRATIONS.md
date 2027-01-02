@@ -6,7 +6,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | ------------------- | -------------- | --------- | --------------------------------------------- |
 | AI reading (Claude) | 6.2            | in place  | API key                                       |
 | Speech              | 6.6            | in place  | provider key                                  |
-| Payments            | 7              | pending   | gateway account, KYC                          |
+| Payments            | 7.2            | in place  | gateway account, KYC; the clinic's UPI ID     |
 | SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
 | WhatsApp            | 8              | pending   | business account, number, sender registration |
 | Hub updates         | 3.5            | in place  | a web address for files; a signing key        |
@@ -14,6 +14,15 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | Drug database       | 5.3            | in place  | licence (e.g. MIMS/CIMS)                      |
 | Labs                | 11             | pending   | partner agreements                            |
 | ABDM / ABHA         | 14             | pending   | sandbox access, certification                 |
+
+## Payments (UPI)
+
+`UpiGateway` in `packages/adapters/src/upi`: `create` makes the QR link for an amount under our reference; `check` says whether it was paid, how much, and the bank's transaction number.
+
+- **Simulator** (`simulator.ts`): says paid five seconds after the code is made. Moves no money. Used **only with demo data**, so it can never confirm a real clinic's payment; it forgets on restart.
+- **No gateway** (every real clinic today): the code comes from the branch's UPI ID and each UPI payment is “to verify” (D097). Cash and card are only recorded; no card terminal is connected.
+- **Demo:** `sahyadri.demo@example` belongs to no bank, so a real phone cannot pay it.
+- **Go live (16.2):** pick a gateway with dynamic QR, complete KYC, write the adapter with a timeout of a few seconds on `check` (it is asked while the payment is being recorded), keep keys in the hub's environment, and pay ₹1 from a real phone. Before that, have the owner scan a code made from their own UPI ID and confirm the name shown. Webhooks, settlement matching and gateway refunds are not built.
 
 ## Hub certificates
 

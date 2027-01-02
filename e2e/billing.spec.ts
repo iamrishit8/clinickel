@@ -70,6 +70,8 @@ async function hub(page: Page) {
     services: [dressing, peel],
     gstin: '27AAAAA0000A1Z2' as string | null,
     bills: [] as object[],
+    payments: [] as Record<string, unknown>[],
+    held: 0,
     /** The next issue is refused, as when a price has changed. */
     conflict: false,
     writes: [] as { path: string; body: Record<string, unknown>; key: string }[],
@@ -94,13 +96,73 @@ async function hub(page: Page) {
               followUpFeePaise: 20_000,
             },
           ],
-          branches: [{ id: branchId, name: 'Kothrud', gstin: state.gstin }],
+          branches: [
+            { id: branchId, name: 'Kothrud', gstin: state.gstin, upiId: 'clinic@example' },
+          ],
         },
       });
     }
-    if (path === 'billing/day') return route.fulfill({ json: { today, bills: state.bills } });
+    if (path === 'billing/day') {
+      return route.fulfill({
+        json: {
+          today,
+          bills: state.bills,
+          collected: { cash: 0, upi: 0, card: 0 },
+          toVerify: state.payments.filter((one) => one['state'] === 'to-verify'),
+        },
+      });
+    }
+    if (path === 'billing/patient') {
+      return route.fulfill({
+        json: { today, bills: state.bills, advanceHeldPaise: state.held, advances: [] },
+      });
+    }
+    if (path === 'billing/upi/code') {
+      return route.fulfill({
+        json: {
+          upiRequest: 'CK0123456789ABCDEF0123',
+          link: 'upi://pay?pa=clinic@example&am=100.00&cu=INR',
+          confirms: true,
+        },
+      });
+    }
+    if (path === 'billing/upi/status') return route.fulfill({ json: { status: 'unpaid' } });
     const body = request.postDataJSON() as Record<string, unknown>;
     state.writes.push({ path, body, key: request.headers()['idempotency-key'] ?? '' });
+    if (path === 'billing/payment-check') {
+      for (const one of state.payments) one['state'] = 'received';
+      return route.fulfill({ json: { result: {} } });
+    }
+    if (path === 'billing/pay') {
+      const parts = body['parts'] as { method: string; amountPaise: number }[];
+      const paid = parts.map((part, index) => ({
+        id: `019b76da-a800-7000-8000-0000000000f${String(index)}`,
+        patientId,
+        patientName: patient.fullName,
+        billId: '019b76da-a800-7000-8000-0000000000e1',
+        billNumber: '4KH/2627-00001',
+        method: part.method,
+        amountPaise: part.amountPaise,
+        reference: null,
+        state: part.method === 'upi' ? 'to-verify' : 'received',
+        date: today,
+        receivedAt: new Date().toISOString(),
+        receivedBy: 'Sunita Jadhav',
+      }));
+      state.payments = paid;
+      state.bills = state.bills.map((bill) => ({
+        ...bill,
+        payments: paid,
+        standing: {
+          paidPaise: 36_000,
+          advanceUsedPaise: 5_000,
+          toVerifyPaise: 11_000,
+          duePaise: 0,
+          overpaidPaise: 0,
+        },
+      }));
+      return route.fulfill({ json: { result: { paymentIds: [], toVerifyPaise: 11_000 } } });
+    }
     if (path !== 'billing/issue') return route.fulfill({ json: { result: {} } });
     if (state.conflict) {
       state.conflict = false;
@@ -128,6 +190,15 @@ async function hub(page: Page) {
         date: today,
         issuedAt: new Date().toISOString(),
         patientId,
+        branchId,
+        standing: {
+          paidPaise: 0,
+          advanceUsedPaise: 0,
+          toVerifyPaise: 0,
+          duePaise: 36_000,
+          overpaidPaise: 0,
+        },
+        payments: [],
         document: 'bill-of-supply',
         lines: [line],
         sheet: {
@@ -194,14 +265,53 @@ test('the desk raises a bill, seeing the tax before it is issued', async ({ page
 
   await expect(page.getByText('Bill 4KH/2627-00001 issued.')).toBeVisible();
   await expect(page.getByText('Bills: 1 · Total billed: ₹360')).toBeVisible();
+  expect(state.writes.find((one) => one.path === 'billing/issue')?.body).toBeDefined();
   expect(state.writes.at(-1)?.body).toEqual({
     patientId,
     branchId,
     lines: [{ kind: 'service', serviceId: dressing.id, quantity: 2, pricePaise: 18_000 }],
   });
-  await page.getByText('4KH/2627-00001', { exact: true }).click();
+  // The bill just issued is open, ready for its payment.
   await expect(page.getByText('Bill of supply', { exact: false })).toBeVisible();
   await look(page, info, 'day-bills');
+
+  // A split payment: advance, cash and UPI with a QR code.
+  state.held = 5_000;
+  await page.getByRole('button', { name: 'Take payment' }).click();
+  const paying = page.getByRole('form', { name: 'Payment for 4KH/2627-00001' });
+  await paying.getByLabel(/^From advance/).fill('50');
+  await paying.getByLabel('Cash (₹)').fill('200');
+  await paying.getByLabel('UPI (₹)').fill('500');
+  await expect(paying.getByRole('alert')).toContainText('more than the ₹360 due');
+  await paying.getByLabel('UPI (₹)').fill('');
+  await paying.getByRole('button', { name: 'All ₹110 as UPI' }).click();
+  await paying.getByRole('button', { name: 'Show UPI QR code' }).click();
+  await expect(paying.getByRole('img', { name: 'UPI QR code for ₹110' })).toBeVisible();
+  await paying.getByRole('button', { name: 'Check if paid' }).click();
+  await expect(paying.getByRole('status')).toHaveText('Not paid yet.');
+  await look(page, info, 'payment');
+
+  state.reachable = false;
+  await paying.getByRole('button', { name: 'Record ₹360' }).click();
+  await expect(paying.getByRole('alert')).toContainText('did not answer');
+  state.reachable = true;
+  await paying.getByRole('button', { name: 'Record ₹360' }).click();
+  await expect(page.getByText('UPI ₹110 is still to be verified.')).toBeVisible();
+  expect(state.writes.at(-1)?.body).toEqual({
+    patientId,
+    branchId,
+    billId: '019b76da-a800-7000-8000-0000000000e1',
+    parts: [
+      { method: 'cash', amountPaise: 20_000 },
+      { method: 'upi', amountPaise: 11_000, upiRequest: 'CK0123456789ABCDEF0123' },
+    ],
+    fromAdvancePaise: 5_000,
+  });
+
+  const unseen = page.getByRole('region', { name: 'UPI payments to verify' });
+  await look(page, info, 'to-verify');
+  await unseen.getByRole('button', { name: 'Money arrived: ₹110' }).click();
+  await expect(unseen).toHaveCount(0);
 
   // The desk reads the price list and cannot change it.
   await page.getByRole('tab', { name: 'Price list' }).click();

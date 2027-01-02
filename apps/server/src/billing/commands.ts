@@ -1,10 +1,17 @@
-/** The price list, GST registrations and issuing bills. An issued bill is never edited. */
+/**
+ * The price list, GST and UPI registrations, issuing bills and taking money. Bills, payments and
+ * checks are only ever added.
+ */
 import {
+  checkPaymentInput,
   issueBillInput,
   MAX_BILL_PAISE,
   saveServiceInput,
   setGstinInput,
+  setUpiIdInput,
+  takePaymentInput,
   type BillLineInput,
+  type PaymentPartInput,
 } from '@clinickel/contracts';
 import {
   AppError,
@@ -16,13 +23,25 @@ import {
   billTotals,
   financialYear,
   isGstin,
+  isUpiId,
+  looksLikeCardNumber,
+  refusePayment,
   todayInIndia,
   type Charge,
   type IssuingPoint,
 } from '@clinickel/core';
 import {
+  addAdvanceUse,
   addBill,
+  addPaymentCheck,
+  addPayments,
   addService,
+  billById,
+  checksOn,
+  paymentById,
+  setUpiAccount,
+  listUpiAccounts,
+  upiRequestUsed,
   changeService,
   findClinic,
   findMembership,
@@ -36,8 +55,11 @@ import {
   type ServiceRow,
   type TenantTx,
 } from '@clinickel/db';
+import type { UpiGateway } from '@clinickel/adapters';
 import { holdPatients, inUse } from '../patients/commands.ts';
 import { defineCommand, staffOf } from '../pipeline/command.ts';
+import { askGateway } from './gateway.ts';
+import { advanceOf, standingOf } from './standing.ts';
 
 /** Human health services, which the law exempts from GST. */
 const CONSULTATION_CODE = '999312';
@@ -219,3 +241,186 @@ export const issueBill = (point: IssuingPoint) =>
       };
     },
   });
+
+export const setUpiId = defineCommand({
+  permission: may.setUpiId,
+  input: setUpiIdInput,
+  async run({ tx, actor, input: { branchId, upiId } }) {
+    await holdPatients(tx);
+    if (!(await listBranches(tx)).some((one) => one.id === branchId)) {
+      throw new AppError('not_found', 'That branch was not found.');
+    }
+    if (upiId !== null && !isUpiId(upiId)) {
+      throw new AppError('validation_failed', 'That is not a UPI ID.');
+    }
+    const before = (await listUpiAccounts(tx)).find((one) => one.branchId === branchId);
+    await setUpiAccount(tx, { clinicId: actor.clinicId, branchId, upiId });
+    return {
+      result: { branchId },
+      audit: [
+        {
+          entityType: 'upi_account',
+          entityId: branchId,
+          before: { upiId: before?.upiId ?? null },
+          after: { upiId },
+        },
+      ],
+    };
+  },
+});
+
+const REFUSALS = {
+  nothing: ['validation_failed', 'No amount was entered.'],
+  'advance-without-bill': ['validation_failed', 'Advance can only be used on a bill.'],
+  'over-due': ['conflict', 'That is more than is due on the bill.'],
+  'over-advance': ['conflict', 'That is more advance than is held.'],
+} as const;
+
+/** What is stored for one way of paying. A UPI payment is received only if the gateway says so. */
+async function received(tx: TenantTx, upi: UpiGateway | undefined, part: PaymentPartInput) {
+  const { method, amountPaise, reference, upiRequest } = part;
+  if (reference && looksLikeCardNumber(reference)) {
+    throw new AppError('validation_failed', 'Never enter a card number. Use the slip number.');
+  }
+  const base = { method, amountPaise, reference: reference ?? null };
+  if (method !== 'upi') return { ...base, upiRequest: null, toVerify: false };
+  if (upiRequest && (await upiRequestUsed(tx, upiRequest))) {
+    throw new AppError('conflict', 'That UPI code’s payment is already recorded.');
+  }
+  const answer = upiRequest ? await askGateway(upi, upiRequest) : undefined;
+  const paid = answer?.status === 'paid' && answer.amountPaise === amountPaise ? answer : undefined;
+  return {
+    ...base,
+    reference: paid?.transactionId ?? base.reference,
+    upiRequest: upiRequest ?? null,
+    toVerify: !paid,
+  };
+}
+
+export const takePayment = (upi: UpiGateway | undefined) =>
+  defineCommand({
+    permission: may.takePayments,
+    input: takePaymentInput,
+    async run({ tx, actor, input }) {
+      const { staffId } = staffOf(actor);
+      // The gateway is asked before the clinic is held, so a slow answer blocks nobody else.
+      const parts = [];
+      for (const part of input.parts) parts.push(await received(tx, upi, part));
+      const requests = parts.flatMap((one) => one.upiRequest ?? []);
+      if (new Set(requests).size !== requests.length) {
+        throw new AppError('validation_failed', 'One UPI code was entered twice.');
+      }
+      // Held, so that two counters cannot both take what is due, or both use an advance.
+      await holdPatients(tx);
+      for (const request of requests) {
+        if (await upiRequestUsed(tx, request)) {
+          throw new AppError('conflict', 'That UPI code’s payment is already recorded.');
+        }
+      }
+      const patient = await inUse(tx, input.patientId);
+      const member = await findMembership(tx, staffId);
+      const branch = (await listBranches(tx)).find((one) => one.id === input.branchId);
+      if (!branch?.active) throw new AppError('not_found', 'That branch was not found.');
+      if (member && member.branches !== 'all' && !member.branches.includes(branch.id)) {
+        throw new AppError('forbidden', 'You do not work at that branch.');
+      }
+      const advance = await advanceOf(tx, patient.id);
+      let bill;
+      if (input.billId) {
+        bill = await billById(tx, input.billId);
+        if (!bill || !advance.patientIds.includes(bill.patientId)) {
+          throw new AppError('not_found', 'That bill was not found.');
+        }
+      }
+      const refusal = refusePayment({
+        partsPaise: parts.map((one) => one.amountPaise),
+        fromAdvancePaise: input.fromAdvancePaise,
+        duePaise: bill && (await standingOf(tx, bill)).duePaise,
+        heldPaise: advance.heldPaise,
+      });
+      if (refusal) {
+        const [code, message] = REFUSALS[refusal];
+        throw new AppError(code, message);
+      }
+      const now = new Date();
+      const billId = bill?.id ?? null;
+      const added =
+        parts.length === 0
+          ? []
+          : await addPayments(
+              tx,
+              parts.map((one) => ({
+                ...one,
+                clinicId: actor.clinicId,
+                patientId: patient.id,
+                branchId: branch.id,
+                membershipId: staffId,
+                billId,
+                date: todayInIndia(now),
+                receivedAt: now,
+              })),
+            );
+      if (billId && input.fromAdvancePaise > 0) {
+        await addAdvanceUse(tx, {
+          clinicId: actor.clinicId,
+          patientId: patient.id,
+          billId,
+          membershipId: staffId,
+          amountPaise: input.fromAdvancePaise,
+          usedAt: now,
+        });
+      }
+      return {
+        result: {
+          paymentIds: added.map((one) => one.id),
+          toVerifyPaise: parts.reduce((sum, one) => sum + (one.toVerify ? one.amountPaise : 0), 0),
+        },
+        audit: [
+          {
+            entityType: 'payment',
+            entityId: patient.id,
+            after: {
+              ...(bill ? { bill: bill.number } : { advance: true }),
+              paid: parts.map(({ method, amountPaise, reference, toVerify }) => ({
+                method,
+                amountPaise,
+                reference,
+                toVerify,
+              })),
+              fromAdvancePaise: input.fromAdvancePaise,
+            },
+          },
+        ],
+      };
+    },
+  });
+
+export const checkPayment = defineCommand({
+  permission: may.checkPayments,
+  input: checkPaymentInput,
+  async run({ tx, actor, input: { paymentId, received: arrived } }) {
+    await holdPatients(tx);
+    const payment = await paymentById(tx, paymentId);
+    if (!payment) throw new AppError('not_found', 'That payment was not found.');
+    if (!payment.toVerify || (await checksOn(tx, [paymentId])).length > 0) {
+      throw new AppError('conflict', 'That payment has already been checked.');
+    }
+    await addPaymentCheck(tx, {
+      clinicId: actor.clinicId,
+      paymentId,
+      membershipId: staffOf(actor).staffId,
+      received: arrived,
+      checkedAt: new Date(),
+    });
+    return {
+      result: { paymentId },
+      audit: [
+        {
+          entityType: 'payment',
+          entityId: payment.patientId,
+          after: { amountPaise: payment.amountPaise, received: arrived },
+        },
+      ],
+    };
+  },
+});

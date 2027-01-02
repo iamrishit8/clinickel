@@ -136,6 +136,11 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/day': ['owner', 'receptionist', 'pharmacist', 'accountant'],
   'POST /api/billing/patient': ['owner', 'receptionist', 'pharmacist', 'accountant'],
   'POST /api/billing/issue': ['owner', 'receptionist'],
+  'POST /api/billing/upi-id': ownerOnly,
+  'POST /api/billing/upi/code': ['owner', 'receptionist'],
+  'POST /api/billing/upi/status': ['owner', 'receptionist'],
+  'POST /api/billing/pay': ['owner', 'receptionist'],
+  'POST /api/billing/payment-check': ['owner', 'receptionist', 'accountant'],
   'POST /api/medicines/search': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/own': ['owner', 'doctor', 'pharmacist'],
   'POST /api/medicines/add': ['doctor', 'pharmacist'],
@@ -648,7 +653,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay)|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -728,6 +733,17 @@ describe('another clinic', () => {
         },
       ],
       ['POST /api/billing/gstin', { branchId, gstin: null }],
+      ['POST /api/billing/upi-id', { branchId, upiId: null }],
+      [
+        'POST /api/billing/pay',
+        {
+          patientId,
+          branchId,
+          parts: [{ method: 'cash', amountPaise: 100 }],
+          fromAdvancePaise: 0,
+        },
+      ],
+      ['POST /api/billing/payment-check', { paymentId: patientId, received: false }],
       [
         'POST /api/billing/issue',
         {

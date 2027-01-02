@@ -40,6 +40,10 @@ import {
   certificateCancellations,
   certificates,
   bills,
+  payments,
+  advanceUses,
+  paymentChecks,
+  upiAccounts,
   services,
   taxRegistrations,
   prescriptions,
@@ -119,6 +123,10 @@ const TABLES: readonly SyncedTable[] = [
   { table: services, key: ['id'] },
   { table: taxRegistrations, key: ['clinic_id', 'branch_id'] },
   { table: bills, key: ['id'], appendOnly: true },
+  { table: upiAccounts, key: ['clinic_id', 'branch_id'] },
+  { table: payments, key: ['id'], appendOnly: true },
+  { table: advanceUses, key: ['id'], appendOnly: true },
+  { table: paymentChecks, key: ['id'], appendOnly: true },
 ];
 
 export const SYNCED_TABLE_NAMES = TABLES.map(({ table }) => getTableName(table));

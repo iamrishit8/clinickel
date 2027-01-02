@@ -255,9 +255,11 @@ The price list, GSTINs and bills (D094, D095): rules in `core/billing`, server i
 - `services`: the items a clinic charges for, each exempt or at a GST rate, price inclusive. Consultations are priced from `doctor_profiles`, not listed again.
 - `tax_registrations`: a branch's GSTIN, or none.
 - `bills` can only be added to. A bill keeps its lines, the tax in each, totals, and the clinic, branch and patient's name as they stood. Money is whole paise. Payments (7.2) and credit notes (7.3) refer to a bill; nothing rewrites it. Read a patient's bills across `patientGroup`.
+- `upi_accounts`: a branch's UPI ID, or none.
+- `payments`, `advance_uses`, `payment_checks` can only be added to (D096). `apps/server/src/billing/standing.ts` adds up what a bill has had and what advance is held across `patientGroup`; routes `/upi-id`, `/upi/code`, `/upi/status`, `/pay`, `/payment-check`. UPI goes through `UpiGateway` (D097).
 - `billLine`, `billTotals` and `billDocument` are used by both the screen's preview and the hub.
 - Numbers: one series per branch and issuing server (`H` hub, `C` cloud), restarting each April.
-- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub issues nothing and keeps nothing: the choices stay on screen, and pressing Issue again with them unchanged makes one bill. Between hub and cloud, bills are only added; a price or GSTIN changed on both takes the later save.
+- **Offline:** on the hub all of it works with no internet. A device that cannot reach the hub issues nothing and keeps nothing: the choices stay on screen, and pressing Issue again with them unchanged makes one bill. Between hub and cloud, bills are only added; a price, GSTIN or UPI ID changed on both takes the later save. Payments work like bills: recorded by the hub with no internet, a resend records once, UPI is then “to verify” unless a gateway answered, and between hub and cloud entries are only added.
 
 ## Sign-in
 

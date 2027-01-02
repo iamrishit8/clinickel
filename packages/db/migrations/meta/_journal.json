@@ -428,6 +428,20 @@
       "when": 1798884707029,
       "tag": "0060_protect-billing",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798886342075,
+      "tag": "0061_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798886342870,
+      "tag": "0062_protect-payments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-/** The price list and the branches' GSTINs. Everyone at the counter reads them; the owner sets. */
+/** The price list and the branches' GSTINs and UPI IDs. Everyone at the counter reads them; the owner sets. */
 import {
   GST_RATES,
   MAX_PRICE_PAISE,
@@ -10,6 +10,7 @@ import {
 import {
   BILLING_PERMISSIONS,
   isGstin,
+  isUpiId,
   paiseFromRupees,
   rupeesFromPaise,
   type StaffRole,
@@ -190,6 +191,49 @@ function GstinForm({
   );
 }
 
+function UpiIdForm({
+  branch,
+  onSaved,
+}: {
+  branch: PriceList['branches'][number];
+  onSaved: () => void;
+}) {
+  const words = useI18n().t.payments;
+  const { pending, error, save, clear } = useSave(onSaved);
+  const [typed, setTyped] = useState(branch.upiId ?? '');
+  const upiId = typed.trim();
+  const [checked, setChecked] = useState(false);
+  const wrong = upiId !== '' && !isUpiId(upiId);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setChecked(true);
+    if (!wrong) {
+      void save('/api/billing/upi-id', { branchId: branch.id, upiId: upiId || null });
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-2" onSubmit={submit} noValidate>
+      <TextField
+        label={words.upiIdFor(branch.name)}
+        hint={words.upiIdHelp}
+        maxLength={170}
+        autoComplete="off"
+        autoCapitalize="none"
+        error={checked && wrong ? words.badUpiId : undefined}
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setChecked(false);
+          clear();
+        }}
+      />
+      <SaveBar pending={pending} error={error} label={words.saveUpiId(branch.name)} />
+    </form>
+  );
+}
+
 export function PriceListPanel({
   prices,
   roles,
@@ -284,6 +328,12 @@ export function PriceListPanel({
             <h2 className="text-heading">{words.gstinTitle}</h2>
             {prices.branches.map((branch) => (
               <GstinForm key={branch.id} branch={branch} onSaved={onChanged} />
+            ))}
+          </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-heading">{t.payments.upiTitle}</h2>
+            {prices.branches.map((branch) => (
+              <UpiIdForm key={branch.id} branch={branch} onSaved={onChanged} />
             ))}
           </section>
         </>

@@ -630,3 +630,20 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Number:** two characters from the branch's ID, `H` for the hub or `C` for the cloud, the financial year and a serial, such as `4KH/2627-00001` (GST allows 16 characters and several series). The serial is the highest held plus one, taken with the clinic row locked.
 - **Why:** hub and cloud cannot ask each other during an outage. Rejected: numbers given later by the cloud, which would leave a printed bill without one.
 - **Risk:** a hub restored or replaced before it has every bill it issued back could reuse a number; two hubs billing for one branch would too. The second bill then cannot be applied on the other side and waits in `sync_held`, which the owner's screen reports.
+
+## D096 Money is a ledger of payments, advance uses and checks (2027-01-02)
+
+- **Entries:** `payments` (cash, UPI or card; with no bill it is an advance), `advance_uses` (advance put on a bill; no money moves) and `payment_checks`. All are only ever added. Paid, due and advance held are always added up (`core/billing/payments.ts`), so hub and cloud entries simply sum. Rejected: a status or balance column on the bill.
+- **Split:** one request with up to one amount each of cash, UPI, card and advance. Nothing over the amount due is accepted; extra money is taken as an advance, knowingly.
+- **Two servers:** each refuses overpaying or overusing from what it holds. If both took money or used an advance during an outage, both entries stand: the bill shows “paid twice over”, or the advance goes below zero, for the clinic to refund (7.3).
+- **A wrong entry** cannot yet be corrected, except UPI money that did not arrive. Refunds and reversals are 7.3.
+- **Who:** owner and receptionist take money; pharmacist and accountant read.
+- **Not yet:** numbered receipts. An advance against a taxed service may need a GST receipt voucher; ask the accountant.
+
+## D097 UPI: a QR code for the exact amount, and “received” only when something confirmed it (2027-01-02)
+
+- **Code:** from the branch's UPI ID, which only the owner sets, with the amount filled in. A gateway, when connected, makes the code and says whether it was paid; without one, or with it away, the hub writes the standard `upi://pay` link itself, which needs no internet on the hub. Rejected: UPI only through a gateway, which would stop working with the internet.
+- **Confirmed** only if the server itself asks the gateway at the time of recording and the amount matches. The screen's word is not taken. Otherwise the payment is recorded “to verify”, counts as paid, and is listed on the day's bills until someone says the money arrived or did not. “Did not arrive” makes the amount due again. One look per payment.
+- **Desk checks its own:** the receptionist may answer it, as they see the phone or soundbox; the log names who. Rejected: owner or accountant only, which would leave the list long all day.
+- **One code, one payment:** a second use is refused.
+- **Card:** recorded only, from the terminal's slip; no terminal integration. A reference with 13 or more digits in a row is refused, so no card number is kept.

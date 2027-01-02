@@ -12,4 +12,9 @@ export const BILLING_PERMISSIONS = {
   setGstin: { action: 'tax.set', roles: ['owner'] },
   readBills: { action: 'bill.read', roles: books },
   issueBills: { action: 'bill.issue', roles: counter },
+  takePayments: { action: 'payment.take', roles: counter },
+  /** Says whether UPI money reached the bank, which the books may see and the desk may not. */
+  checkPayments: { action: 'payment.check', roles: [...counter, 'accountant'] },
+  /** Where patients' money goes. */
+  setUpiId: { action: 'upi.set', roles: ['owner'] },
 } satisfies Record<string, Permission>;

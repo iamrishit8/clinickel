@@ -1,5 +1,13 @@
-/** The price list, GST registrations and bills. A bill is only ever added: money is a ledger. */
-import type { BillDocument, BillLine, BillSheet, GstRate, ServiceKind } from '@clinickel/core';
+/** The price list, GST registrations, bills and payments. Bills, payments and the checks on them are only ever added: money
+ * is a ledger. */
+import type {
+  BillDocument,
+  BillLine,
+  BillSheet,
+  GstRate,
+  PaymentMethod,
+  ServiceKind,
+} from '@clinickel/core';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -102,5 +110,118 @@ export const bills = pgTable(
       sql`${table.totalPaise} = ${table.taxablePaise} + ${table.cgstPaise} + ${table.sgstPaise}`,
     ),
     check('bills_lines', sql`jsonb_typeof(${table.lines}) = 'array'`),
+  ],
+);
+
+/** A branch's UPI ID: where its patients' money goes. */
+export const upiAccounts = pgTable(
+  'upi_accounts',
+  {
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id),
+    branchId: uuid('branch_id').notNull(),
+    upiId: text('upi_id'),
+    ...timestamps(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.clinicId, table.branchId] }),
+    foreignKey({
+      name: 'upi_accounts_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+  ],
+);
+
+/** Money received. With no bill it is an advance. */
+export const payments = pgTable(
+  'payments',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    billId: uuid('bill_id'),
+    method: text('method').$type<PaymentMethod>().notNull(),
+    amountPaise: integer('amount_paise').notNull(),
+    reference: text('reference'),
+    /** The reference in the UPI QR code, where one was shown. */
+    upiRequest: text('upi_request'),
+    /** Nobody had seen the money arrive when this was recorded. */
+    toVerify: boolean('to_verify').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('payments_clinic_id_id').on(table.clinicId, table.id),
+    index('payments_day').on(table.clinicId, table.date),
+    index('payments_patient').on(table.clinicId, table.patientId),
+    index('payments_bill').on(table.clinicId, table.billId),
+    foreignKey({
+      name: 'payments_patient_fk',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: 'payments_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    foreignKey({
+      name: 'payments_bill_fk',
+      columns: [table.clinicId, table.billId],
+      foreignColumns: [bills.clinicId, bills.id],
+    }),
+    check('payments_amount', sql`${table.amountPaise} > 0`),
+    check('payments_method', sql`${table.method} in ('cash', 'upi', 'card')`),
+  ],
+);
+
+/** Advance put towards a bill. No money moves. */
+export const advanceUses = pgTable(
+  'advance_uses',
+  {
+    ...tenantColumns(),
+    patientId: uuid('patient_id').notNull(),
+    billId: uuid('bill_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    amountPaise: integer('amount_paise').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('advance_uses_patient').on(table.clinicId, table.patientId),
+    index('advance_uses_bill').on(table.clinicId, table.billId),
+    foreignKey({
+      name: 'advance_uses_patient_fk',
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: 'advance_uses_bill_fk',
+      columns: [table.clinicId, table.billId],
+      foreignColumns: [bills.clinicId, bills.id],
+    }),
+    check('advance_uses_amount', sql`${table.amountPaise} > 0`),
+  ],
+);
+
+/** What someone found on looking for UPI money. The latest one stands. */
+export const paymentChecks = pgTable(
+  'payment_checks',
+  {
+    ...tenantColumns(),
+    paymentId: uuid('payment_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    received: boolean('received').notNull(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('payment_checks_payment').on(table.clinicId, table.paymentId),
+    foreignKey({
+      name: 'payment_checks_payment_fk',
+      columns: [table.clinicId, table.paymentId],
+      foreignColumns: [payments.clinicId, payments.id],
+    }),
   ],
 );

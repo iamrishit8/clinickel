@@ -14,3 +14,5 @@ export * from './speech/transcriber.ts';
 export * from './speech/sarvam.ts';
 export * from './speech/deepgram.ts';
 export * from './speech/demo.ts';
+export * from './upi/upi.ts';
+export * from './upi/simulator.ts';

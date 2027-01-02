@@ -39,6 +39,7 @@ describe('demo activity', () => {
       'demo-history',
       'demo-day:2027-01-02',
       'demo-bills:2027-01-02',
+      'demo-payments',
     ]);
     expect(await seedDemoActivity(test.database, saturday)).toEqual([]);
     const demo = await read();

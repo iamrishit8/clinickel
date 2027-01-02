@@ -1,4 +1,4 @@
-import type { BillLineInput, SaveServiceInput } from '@clinickel/contracts';
+import type { BillLineInput, PaymentPartInput, SaveServiceInput } from '@clinickel/contracts';
 import {
   billSeries,
   dateOfBirthFromAge,
@@ -13,6 +13,8 @@ import {
   DEMO_CLINIC_ID,
   listBranches,
   listMemberships,
+  paymentChecks,
+  payments,
   seedDemoClinic,
 } from '@clinickel/db';
 import { createTestDatabase, type TestDatabase } from '@clinickel/db/testing';
@@ -20,8 +22,22 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readAudit } from '../audit/queries.ts';
 import { registerPatient } from '../patients/commands.ts';
 import { execute, query } from '../pipeline/command.ts';
-import { issueBill, saveService, setGstin } from './commands.ts';
-import { readDayBills, readPatientBills, readPriceList } from './queries.ts';
+import { createUpiSimulator, type UpiGateway } from '@clinickel/adapters';
+import {
+  checkPayment,
+  issueBill,
+  saveService,
+  setGstin,
+  setUpiId,
+  takePayment,
+} from './commands.ts';
+import {
+  readDayBills,
+  readPatientBills,
+  readPriceList,
+  readUpiQr,
+  readUpiStatus,
+} from './queries.ts';
 
 let test: TestDatabase;
 let owner: Actor & { kind: 'staff' };
@@ -215,5 +231,188 @@ describe('billing', () => {
     expect(log.entries.map((entry) => entry.action)).toEqual(
       expect.arrayContaining(['bill.issue', 'bill.read']),
     );
+  });
+});
+
+const pay = (
+  patientId: string,
+  parts: PaymentPartInput[],
+  {
+    billId = undefined as string | undefined,
+    fromAdvancePaise = 0,
+    upi = gateway,
+    key = newId(),
+  } = {},
+) =>
+  execute(test.database, takePayment(upi), {
+    actor: desk,
+    input: { patientId, branchId, ...(billId && { billId }), parts, fromAdvancePaise },
+    idempotencyKey: key,
+  });
+const gateway = createUpiSimulator({ payAfterMs: 0 });
+const account = (patientId: string) =>
+  query(test.database, readPatientBills, { actor: desk, input: { patientId } });
+const cash = (amountPaise: number): PaymentPartInput => ({ method: 'cash', amountPaise });
+
+async function billed(pricePaise = 100_000) {
+  const id = await patient();
+  const { billId } = await issue(id, [line(await service({ pricePaise, gstRate: null }))]);
+  return { id, billId };
+}
+
+describe('payments', () => {
+  it('takes a split payment once, and refuses more than is due', async () => {
+    const { id, billId } = await billed();
+    const key = newId();
+    const parts: PaymentPartInput[] = [
+      cash(30_000),
+      { method: 'card', amountPaise: 20_000, reference: 'SLIP-1' },
+    ];
+    await pay(id, parts, { billId, key });
+    await pay(id, parts, { billId, key });
+    expect((await account(id)).bills[0]?.standing).toMatchObject({
+      paidPaise: 50_000,
+      duePaise: 50_000,
+    });
+    await expect(pay(id, [cash(50_001)], { billId })).rejects.toMatchObject({ code: 'conflict' });
+    await expect(pay(id, [], { billId })).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(
+      pay(id, [{ method: 'card', amountPaise: 100, reference: '4111 1111 1111 1111' }], { billId }),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    // Another person's bill.
+    await expect(pay(await patient(), [cash(100)], { billId })).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+
+  it('holds an advance and uses no more than is held', async () => {
+    const { id, billId } = await billed();
+    await pay(id, [cash(40_000)]);
+    expect((await account(id)).advanceHeldPaise).toBe(40_000);
+    await expect(pay(id, [], { billId, fromAdvancePaise: 40_001 })).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await pay(id, [cash(60_000)], { billId, fromAdvancePaise: 40_000 });
+    const after = await account(id);
+    expect(after.advanceHeldPaise).toBe(0);
+    expect(after.bills[0]?.standing).toMatchObject({ duePaise: 0, advanceUsedPaise: 40_000 });
+  });
+
+  it('marks UPI to verify unless the gateway saw that amount arrive', async () => {
+    await execute(test.database, setUpiId, {
+      actor: owner,
+      input: { branchId, upiId: 'clinic@example' },
+      idempotencyKey: newId(),
+    });
+    const code = (upi: UpiGateway | undefined, amountPaise: number) =>
+      query(test.database, readUpiQr(upi), { actor: desk, input: { branchId, amountPaise } });
+
+    const first = await billed();
+    const made = await code(gateway, 10_000);
+    expect(made).toMatchObject({ confirms: true });
+    expect(made.link).toContain('am=100.00');
+    expect(
+      await query(test.database, readUpiStatus(gateway), {
+        actor: desk,
+        input: { upiRequest: made.upiRequest, amountPaise: 10_000 },
+      }),
+    ).toEqual({ status: 'paid' });
+    const upiPart = (amountPaise: number, upiRequest?: string): PaymentPartInput => ({
+      method: 'upi',
+      amountPaise,
+      ...(upiRequest && { upiRequest }),
+    });
+    await pay(first.id, [upiPart(10_000, made.upiRequest)], { billId: first.billId });
+    // The same money cannot pay twice.
+    await expect(
+      pay(first.id, [upiPart(10_000, made.upiRequest)], { billId: first.billId }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    // A code for another amount, no code, and a gateway that is away: nothing is confirmed.
+    const other = await code(gateway, 5_000);
+    await pay(first.id, [upiPart(6_000, other.upiRequest)], { billId: first.billId });
+    await pay(first.id, [upiPart(1_000)], { billId: first.billId });
+    const away: UpiGateway = {
+      create: () => Promise.reject(new Error('offline')),
+      check: () => Promise.reject(new Error('offline')),
+    };
+    const offline = await code(away, 2_000);
+    expect(offline).toMatchObject({ confirms: false });
+    expect(offline.link).toContain('pa=clinic@example');
+    await pay(first.id, [upiPart(2_000, offline.upiRequest)], {
+      billId: first.billId,
+      upi: away,
+    });
+    const [bill] = (await account(first.id)).bills;
+    expect(bill?.payments.map((one) => one.state)).toEqual([
+      'received',
+      'to-verify',
+      'to-verify',
+      'to-verify',
+    ]);
+    expect(bill?.standing).toMatchObject({ paidPaise: 19_000, toVerifyPaise: 9_000 });
+  });
+
+  it('stops counting money found not to have arrived, once, by a check that cannot be changed', async () => {
+    const { id, billId } = await billed();
+    const { paymentIds } = await pay(id, [{ method: 'upi', amountPaise: 100_000 }], { billId });
+    const paymentId = paymentIds[0] ?? '';
+    const day = () => query(test.database, readDayBills, { actor: desk, input: {} });
+    const before = await day();
+    expect(before.toVerify.map((one) => one.id)).toContain(paymentId);
+    const check = (received: boolean) =>
+      execute(test.database, checkPayment, {
+        actor: desk,
+        input: { paymentId, received },
+        idempotencyKey: newId(),
+      });
+    await check(false);
+    await expect(check(true)).rejects.toMatchObject({ code: 'conflict' });
+    const after = await day();
+    expect(after.toVerify.map((one) => one.id)).not.toContain(paymentId);
+    expect(before.collected.upi - after.collected.upi).toBe(100_000);
+    expect((await account(id)).bills[0]?.standing).toMatchObject({ duePaise: 100_000 });
+    for (const table of [payments, paymentChecks]) {
+      await expect(
+        test.database.withTenant(DEMO_CLINIC_ID, (tx) => tx.delete(table)),
+      ).rejects.toThrow();
+    }
+  });
+
+  it('balances however bills, payments and advances are mixed', async () => {
+    const id = await patient();
+    const item = await service({ pricePaise: 7_300, gstRate: null });
+    let seed = 41;
+    const random = (below: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % below;
+    };
+    let takenIn = 0;
+    const bills: string[] = [];
+    for (let step = 0; step < 40; step += 1) {
+      const billId = bills[random(bills.length + 1)];
+      const amount = 1 + random(9_000);
+      if (step % 5 === 0) {
+        bills.push((await issue(id, [line(item)])).billId);
+        continue;
+      }
+      const fromAdvance = billId && random(2) ? random(5_000) : 0;
+      const money = random(3) ? amount : 0;
+      // Refusals are part of the mix: nothing may be half-recorded.
+      await pay(id, money ? [cash(money)] : [], {
+        ...(billId && { billId }),
+        fromAdvancePaise: fromAdvance,
+      }).then(
+        () => (takenIn += money),
+        () => undefined,
+      );
+    }
+    const end = await account(id);
+    const paid = end.bills.reduce((sum, bill) => sum + bill.standing.paidPaise, 0);
+    expect(paid + end.advanceHeldPaise).toBe(takenIn);
+    expect(end.advanceHeldPaise).toBeGreaterThanOrEqual(0);
+    for (const bill of end.bills) {
+      expect(bill.standing.paidPaise + bill.standing.duePaise).toBe(bill.totalPaise);
+      expect(bill.standing.overpaidPaise).toBe(0);
+    }
   });
 });

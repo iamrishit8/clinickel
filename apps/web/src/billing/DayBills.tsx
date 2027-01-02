@@ -1,5 +1,10 @@
 /** The bills of a day, and starting one by finding the patient. */
-import type { Bills, PatientSearchResult, PatientSummary } from '@clinickel/contracts';
+import {
+  PAYMENT_METHODS,
+  type DayBills as Day,
+  type PatientSearchResult,
+  type PatientSummary,
+} from '@clinickel/contracts';
 import { BILLING_PERMISSIONS, type StaffRole } from '@clinickel/core';
 import { formatMoney, formatNumber } from '@clinickel/i18n';
 import { useI18n } from '@clinickel/i18n/react';
@@ -10,6 +15,7 @@ import { summaryLine } from '../patients/describe.ts';
 import { useAnswer } from '../patients/useAnswer.ts';
 import { BillForm } from './BillForm.tsx';
 import { BillList } from './BillList.tsx';
+import { PaymentList } from './PaymentList.tsx';
 
 function FindPatient({ onPick }: { onPick: (patient: PatientSummary) => void }) {
   const { t, locale } = useI18n();
@@ -67,7 +73,7 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
   const words = t.billing;
   /** Empty means today, as the hub has it. */
   const [date, setDate] = useState('');
-  const { answer, problem, refresh } = useAnswer<Bills>('/api/billing/day', date ? { date } : {});
+  const { answer, problem, refresh } = useAnswer<Day>('/api/billing/day', date ? { date } : {});
   const [starting, setStarting] = useState(false);
   const [patient, setPatient] = useState<PatientSummary>();
   const [issued, setIssued] = useState<string>();
@@ -124,6 +130,31 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
           {problem === 'unreachable' ? words.needsHub : problem ? words.loadFailed : t.ui.loading}
         </p>
       )}
+      {answer && (
+        <p>
+          {t.payments.collected}
+          {': '}
+          {PAYMENT_METHODS.map(
+            (method) =>
+              `${t.payments.ways[method]} ${formatMoney(locale, answer.collected[method])}`,
+          ).join(' · ')}
+        </p>
+      )}
+      {answer && answer.toVerify.length > 0 && (
+        <section
+          aria-label={t.payments.toVerifyTitle}
+          className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
+        >
+          <h2 className="text-heading">{t.payments.toVerifyTitle}</h2>
+          <PaymentList
+            payments={answer.toVerify}
+            label={t.payments.toVerifyTitle}
+            roles={roles}
+            onChanged={refresh}
+            named
+          />
+        </section>
+      )}
       {answer &&
         (answer.bills.length === 0 ? (
           <p className="text-muted">{words.noneThatDay}</p>
@@ -135,7 +166,14 @@ export function DayBills({ roles }: { roles: readonly StaffRole[] }) {
                 formatMoney(locale, total),
               )}
             </p>
-            <BillList bills={answer.bills} label={words.bills} named />
+            <BillList
+              bills={answer.bills}
+              label={words.bills}
+              named
+              roles={roles}
+              onChanged={refresh}
+              open={issued}
+            />
           </>
         ))}
     </div>

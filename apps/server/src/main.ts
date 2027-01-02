@@ -10,6 +10,7 @@ import {
   createDemoDrugCatalogue,
   createDemoPageReader,
   createSmsSimulator,
+  createUpiSimulator,
 } from '@clinickel/adapters';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
@@ -114,6 +115,8 @@ async function start(): Promise<void> {
     ...(config.seedDemo && { drugs: createDemoDrugCatalogue() }),
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.
     ...(config.seedDemo && { smsInbox: sms }),
+    // No real gateway is connected yet, and an invented one must never confirm real money.
+    ...(config.seedDemo && { upi: createUpiSimulator() }),
     ...((config.mode === 'cloud' || config.seedDemo) && { publicPages: { sms } }),
     ...(webBuilt && { webDir }),
     ...(secure && { localTls: secure }),

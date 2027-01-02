@@ -19,7 +19,16 @@ import {
   type PrescriptionSheet,
 } from '@clinickel/core';
 import { eq } from 'drizzle-orm';
-import { addBill, lastBillSequence, listServices, listTaxRegistrations } from '../billing.ts';
+import {
+  addAdvanceUse,
+  addBill,
+  addPayments,
+  billsFor,
+  lastBillSequence,
+  listServices,
+  listTaxRegistrations,
+  setUpiAccount,
+} from '../billing.ts';
 import { insertConsentEvent } from '../consent.ts';
 import { addCancellation, addCertificate } from '../certificates.ts';
 import {
@@ -689,6 +698,62 @@ async function seedBills(tx: TenantTx, context: SeedContext, now: Date) {
   }
 }
 
+/**
+ * Money at the counter: a split payment with UPI still to verify, a card payment, an advance and
+ * part of it used, and money still due. The UPI ID belongs to no bank.
+ */
+async function seedPayments(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const [branch] = await listBranches(tx);
+  if (!branch) throw new Error('The demo clinic is not seeded');
+  await setUpiAccount(tx, { clinicId, branchId: branch.id, upiId: 'sahyadri.demo@example' });
+  const membershipId = id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`);
+  const billOf = async (who: Who) => (await billsFor(tx, [patientOf(context, who)])).at(-1);
+  const pay = (
+    who: Who,
+    billId: string | null,
+    method: 'cash' | 'upi' | 'card',
+    amountPaise: number,
+    { reference = null as string | null, toVerify = false } = {},
+  ) =>
+    addPayments(tx, [
+      {
+        clinicId,
+        patientId: patientOf(context, who),
+        branchId: branch.id,
+        membershipId,
+        billId,
+        method,
+        amountPaise,
+        reference,
+        toVerify,
+        date: dayFrom(now, 0),
+        receivedAt: new Date(now.getTime() - MINUTE),
+      },
+    ]);
+
+  const split = await billOf([0, 0]);
+  if (split) {
+    const cash = Math.floor(split.totalPaise / 2);
+    await pay([0, 0], split.id, 'cash', cash);
+    await pay([0, 0], split.id, 'upi', split.totalPaise - cash, { toVerify: true });
+  }
+  const card = await billOf([1, 0]);
+  if (card) await pay([1, 0], card.id, 'card', card.totalPaise, { reference: 'SLIP-0042' });
+  await pay([2, 0], null, 'cash', 20_000);
+  const part = await billOf([2, 0]);
+  if (part) {
+    await addAdvanceUse(tx, {
+      clinicId,
+      patientId: patientOf(context, [2, 0]),
+      billId: part.id,
+      membershipId,
+      amountPaise: Math.min(5_000, part.totalPaise),
+      usedAt: new Date(now.getTime() - MINUTE),
+    });
+  }
+}
+
 export function demoActivitySeeds(now: Date): Seed[] {
   return [
     {
@@ -723,6 +788,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: `demo-bills:${dayFrom(now, 0)}`,
       run: (tx, context) => seedBills(tx, context, now),
+    },
+    {
+      name: 'demo-payments',
+      run: (tx, context) => seedPayments(tx, context, now),
     },
   ];
 }
