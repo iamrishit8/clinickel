@@ -49,6 +49,40 @@ CLINICKEL_SARVAM_API_KEY=… CLINICKEL_DEEPGRAM_API_KEY=… node apps/server/src
 
 A service that writes a Hindi word in Latin letters, or a number in words, is counted wrong; read its output before deciding on a close result. Use no real patient's details, and keep recordings out of the repository.
 
+## Accuracy scorecard
+
+The results are in [ACCURACY.md](ACCURACY.md), with every earlier measurement. The test sets are `accuracy/paper.json` and `accuracy/dictation.json`: invented pages and dictations, what is really on each, and a recorded answer with mistakes written in. No key is needed:
+
+```
+node apps/server/src/accuracy/scorecard.ts
+```
+
+Run it after changing a set, tidying, matching, learning, the review rules or the demonstration catalogue: `pnpm check` fails while the history is out of date, and whenever a wrong medicine or dose could be added without a tick (the Phase 6 exit). Add a case for each mistake found in real use.
+
+To measure a real reader (costs money; not part of `pnpm check`), set `CLINICKEL_CLAUDE_API_KEY` and add `dictation`, for the set's transcripts, or `photos <folder>`. The folder is outside the repository and holds JPEG photos, each cropped to the page, and `cases.json`:
+
+```json
+[
+  {
+    "file": "001.jpg",
+    "adult": true,
+    "truth": [
+      {
+        "name": "Febrinil",
+        "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+        "strength": "650",
+        "frequency": "1-0-1",
+        "duration": "3 days"
+      }
+    ]
+  }
+]
+```
+
+`medicine` is the id in the demonstration catalogue (brand, salts, form, strength), or `null` where it has none, so a real clinic's brands score on name and figures only. Use only consented, anonymised photos: each goes to the reading service.
+
+Columns: **right**; **left blank** where something was there; **wrong**, which includes anything made up; **shown as sure**, wrong with no doubt marked on screen; **needing no tick**, wrong and addable without one. A medicine missed altogether is counted apart, and again where the draft did not say something was left out. Not scored: complaints, diagnosis and other note text, dates, follow-up, where on the photo each box sits, and speech to text (next section).
+
 ## Accessibility and visual
 
 - `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practice) on the gallery, its overlays and states, and the shell, in both themes and all four projects. Add each new screen or overlay there. Axe does not judge contrast inside charts or of focus rings; `tokens.test.ts` holds those pairs.

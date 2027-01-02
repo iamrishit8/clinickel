@@ -82,7 +82,7 @@ Progress of the build. The runner reads the checkbox lines: `[ ]` pending, `[~]`
 - [x] 6.5 Learning each doctor's abbreviations and handwriting corrections
 - [x] 6.6 Voice dictation, including mixed Hindi and English; provider bake-off
 - [x] 6.6b Medicines said in dictation onto the prescription: structured reading of the transcript (adapter and simulator), catalogue matching and confirmation as for paper
-- [ ] 6.7 Accuracy test set and scorecard, tracked over time
+- [x] 6.7 Accuracy test set and scorecard, tracked over time
 - [ ] 6.R Phase 6 review and exit test
 
 ## Phase 7: Money
@@ -210,6 +210,7 @@ None.
 
 ## Handoff notes
 
+- **6.7:** `node apps/server/src/accuracy/scorecard.ts` scores invented pages and dictations and writes `docs/ACCURACY.md` (D092; TESTING "Accuracy scorecard"). **No real reader has been measured** (no key, no real pages; owner: 100+ consented photos, PLAN 8). Developer tool only, so no demo-seed rows; no migration or screen change. 6.R: nothing wrong can be added without a tick, but some wrong values look sure and a line the reader silently skips is not caught; consider saying on the review screen "count the medicines against the paper". Dictation also shows two gaps to weigh: a name written in Devanagari never matches the catalogue, and a medicine to be stopped relies wholly on the reader and the tick.
 - **6.6b:** "Find the medicines" under a dictation picks them out, matches them and, once every part is ticked, adds them to today's unsigned prescription (D091; ARCHITECTURE "Dictation"). No migration; hub and web update together. Try it on any demo patient: press Dictate; the simulators answer with two medicines. The real reader has never run (no key). 6.7: score `tidySpoken` on transcripts with number words and Devanagari names; corrections made here are not stored, so the scorecard needs its own set. Not kept across a reload. Hindi words need native review.
 - **6.6:** "Dictate" on the visit note records, writes out and, after the doctor checks it, adds to the note (D090; ARCHITECTURE "Dictation"). No migration; hub and web update together. The demo clinic's simulator answers any recording. **The bake-off is built but has not been run**: no keys or recordings, so Sarvam is a provisional choice and accuracy is unknown (TESTING "Speech bake-off"; owner). 6.6b: reuse `paperDraft`, `matchMedicine` and the review rules; Sarvam takes up to 50 `keyterms`, such as the doctor's usual medicines. 6.7: add dictation to the scorecard. Not covered: a real microphone, phone, hub or speech service (browser tests stand in for the recorder). Recordings waiting to be written out show only on that patient's page. Hindi words need native review.
 - **6.5:** A doctor's earlier reviews now fill in abbreviations, misread words and medicine choices on later pages, each marked and ticked (D089; ARCHITECTURE "Photos of paper"). No migration; hub and web must update together. The demo's read page shows "URTI" written out, from a page seeded as checked. 6.7: score readings with and without what was learnt, and try the rules on real writing; capitals such as `SOB` are only matched in capitals. Hindi words need native review.

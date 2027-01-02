@@ -2,3 +2,4 @@ pnpm-lock.yaml
 docs/PLAN.md
 packages/db/migrations/meta/
 packages/ui/src/styles/theme.generated.css
+docs/ACCURACY.md

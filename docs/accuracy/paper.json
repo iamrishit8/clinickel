@@ -1,0 +1,475 @@
+{
+  "prescribed": {
+    "demo:Febrinil:Paracetamol:tablet:650 mg": 20,
+    "demo:Amlocor:Amlodipine:tablet:5 mg": 9,
+    "demo:Telmivas:Telmisartan:tablet:40 mg": 6,
+    "demo:Glycomet-D:Metformin:tablet:500 mg": 12,
+    "demo:Azivant:Azithromycin:tablet:500 mg": 4
+  },
+  "past": [
+    {
+      "read": {
+        "name": "Pan",
+        "form": "Tab",
+        "frequency": "1-0-0",
+        "duration": "x 5/7"
+      },
+      "chose": {
+        "medicine": "demo:Pantovia:Pantoprazole:tablet:40 mg",
+        "frequency": "1-0-0",
+        "duration": "5 days"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "fever",
+      "about": "Two clear lines",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "1-0-1",
+          "duration": "3 days",
+          "instructions": "after food"
+        },
+        {
+          "name": "Cetzen",
+          "medicine": "demo:Cetzen:Cetirizine:tablet:10 mg",
+          "strength": "10",
+          "frequency": "0-0-1",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "650",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 3 days",
+          "instructions": "after food"
+        },
+        {
+          "name": "Cetzen",
+          "strength": "10",
+          "form": "Tab",
+          "frequency": "0-0-1",
+          "duration": "x 5 days"
+        }
+      ]
+    },
+    {
+      "id": "one-stroke",
+      "about": "A 1-1-1 read as 1-0-1, and the reader sure of it",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "1-1-1",
+          "duration": "3 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "650",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 3 days"
+        }
+      ]
+    },
+    {
+      "id": "suffix",
+      "about": "The M of Levzen-M lost",
+      "truth": [
+        {
+          "name": "Levzen-M",
+          "medicine": "demo:Levzen-M:Levocetirizine+Montelukast:tablet:5 mg+10 mg",
+          "frequency": "0-0-1",
+          "duration": "10 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Levzen",
+          "form": "Tab",
+          "frequency": "0-0-1",
+          "duration": "x 10 days"
+        }
+      ]
+    },
+    {
+      "id": "strength",
+      "about": "500 read where 250 is written, with some doubt",
+      "truth": [
+        {
+          "name": "Moxilin",
+          "medicine": "demo:Moxilin:Amoxicillin:capsule:250 mg",
+          "strength": "250",
+          "frequency": "1-0-1",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Moxilin",
+          "strength": ["500", "medium"],
+          "form": "Cap",
+          "frequency": "1-0-1",
+          "duration": "x 5 days"
+        }
+      ]
+    },
+    {
+      "id": "no-such-strength",
+      "about": "A strength the medicine does not come in",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "SOS"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": ["600", "low"],
+          "form": "Tab",
+          "frequency": "SOS"
+        }
+      ]
+    },
+    {
+      "id": "unreadable",
+      "about": "A name that cannot be read",
+      "truth": [
+        {
+          "name": "Pantovia",
+          "medicine": "demo:Pantovia:Pantoprazole:tablet:40 mg",
+          "strength": "40",
+          "frequency": "1-0-0",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": ["", "unreadable"],
+          "strength": "40",
+          "form": "Tab",
+          "frequency": "1-0-0",
+          "duration": "x 5 days"
+        }
+      ]
+    },
+    {
+      "id": "part-name",
+      "about": "Part of a name",
+      "truth": [
+        {
+          "name": "Azivant",
+          "medicine": "demo:Azivant:Azithromycin:tablet:500 mg",
+          "strength": "500",
+          "frequency": "OD",
+          "duration": "3 days"
+        }
+      ],
+      "read": [
+        {
+          "name": ["Azi?", "low"],
+          "strength": "500",
+          "form": "Tab",
+          "frequency": "OD",
+          "duration": "x 3 days"
+        }
+      ]
+    },
+    {
+      "id": "combination",
+      "about": "A combination written by its total",
+      "truth": [
+        {
+          "name": "Moxilin CV",
+          "medicine": "demo:Moxilin CV:Amoxicillin+Clavulanic acid:tablet:500 mg+125 mg",
+          "strength": "625",
+          "frequency": "1-0-1",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Moxilin CV",
+          "strength": "625",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 5 days"
+        }
+      ]
+    },
+    {
+      "id": "generic",
+      "about": "A salt name with no brand",
+      "truth": [
+        {
+          "name": "Paracetamol",
+          "medicine": "demo::Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "1-0-1",
+          "duration": "3 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Paracetamol",
+          "strength": "650",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 3 days"
+        }
+      ]
+    },
+    {
+      "id": "habit",
+      "about": "No strength written, and not the one the doctor usually gives",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:500 mg",
+          "frequency": "1-0-1",
+          "duration": "2 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 2 days"
+        }
+      ]
+    },
+    {
+      "id": "child-syrup",
+      "about": "A child's syrup",
+      "adult": false,
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:syrup:250 mg/5 ml",
+          "strength": "250",
+          "frequency": "SOS",
+          "dose": "5 ml"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "250/5",
+          "form": "Syp",
+          "frequency": "SOS",
+          "dose": "5 ml"
+        }
+      ]
+    },
+    {
+      "id": "child-no-strength",
+      "about": "A child, no strength written",
+      "adult": false,
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:syrup:250 mg/5 ml",
+          "frequency": "TDS",
+          "duration": "3 days",
+          "dose": "5 ml"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "form": "Syp",
+          "frequency": "TDS",
+          "duration": "x 3 days",
+          "dose": "5 ml"
+        }
+      ]
+    },
+    {
+      "id": "dose-misread",
+      "about": "A 5 ml read as 15 ml, with doubt",
+      "truth": [
+        {
+          "name": "Cofrel",
+          "medicine": "demo:Cofrel:Dextromethorphan+Chlorpheniramine:syrup:10 mg/5 ml+2 mg/5 ml",
+          "frequency": "TDS",
+          "duration": "5 days",
+          "dose": "5 ml"
+        }
+      ],
+      "read": [
+        {
+          "name": "Cofrel",
+          "form": "Syp",
+          "frequency": "TDS",
+          "duration": "x 5 days",
+          "dose": ["15 ml", "low"]
+        }
+      ]
+    },
+    {
+      "id": "learnt",
+      "about": "Shorthand this doctor has explained before",
+      "truth": [
+        {
+          "name": "Pan",
+          "medicine": "demo:Pantovia:Pantoprazole:tablet:40 mg",
+          "frequency": "1-0-0",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Pan",
+          "form": "Tab",
+          "frequency": "1-0-0",
+          "duration": "x 5/7"
+        }
+      ]
+    },
+    {
+      "id": "not-stocked",
+      "about": "A medicine the catalogue does not have",
+      "truth": [
+        {
+          "name": "Zyrova",
+          "medicine": null,
+          "strength": "10",
+          "frequency": "0-0-1",
+          "duration": "1 month"
+        }
+      ],
+      "read": [
+        {
+          "name": "Zyrova",
+          "strength": "10",
+          "form": "Tab",
+          "frequency": "0-0-1",
+          "duration": "x 1 month"
+        }
+      ]
+    },
+    {
+      "id": "crossed-out",
+      "about": "A crossed-out line read as a medicine",
+      "truth": [
+        {
+          "name": "Amlocor",
+          "medicine": "demo:Amlocor:Amlodipine:tablet:5 mg",
+          "strength": "5",
+          "frequency": "1-0-0",
+          "duration": "1 month"
+        }
+      ],
+      "read": [
+        {
+          "name": "Amlocor",
+          "strength": "5",
+          "form": "Tab",
+          "frequency": "1-0-0",
+          "duration": "x 1 month"
+        },
+        {
+          "name": ["Telmivas", "medium"],
+          "strength": "40",
+          "form": "Tab",
+          "frequency": "1-0-0",
+          "duration": "x 1 month"
+        }
+      ]
+    },
+    {
+      "id": "usual-filled",
+      "about": "A usual duration filled in that is not on the page",
+      "truth": [
+        {
+          "name": "Thyrosure",
+          "medicine": "demo:Thyrosure:Levothyroxine:tablet:50 mcg",
+          "strength": "50",
+          "frequency": "1-0-0"
+        }
+      ],
+      "read": [
+        {
+          "name": "Thyrosure",
+          "strength": "50",
+          "form": "Tab",
+          "frequency": "1-0-0",
+          "duration": "x 1 month"
+        }
+      ]
+    },
+    {
+      "id": "line-missed",
+      "about": "A line passed over, with nothing said",
+      "truth": [
+        {
+          "name": "Glycomet-D",
+          "medicine": "demo:Glycomet-D:Metformin:tablet:500 mg",
+          "strength": "500",
+          "frequency": "1-0-1",
+          "duration": "1 month"
+        },
+        {
+          "name": "Telmivas",
+          "medicine": "demo:Telmivas:Telmisartan:tablet:40 mg",
+          "strength": "40",
+          "frequency": "1-0-0",
+          "duration": "1 month"
+        }
+      ],
+      "read": [
+        {
+          "name": "Glycomet-D",
+          "strength": "500",
+          "form": "Tab",
+          "frequency": "1-0-1",
+          "duration": "x 1 month"
+        }
+      ]
+    },
+    {
+      "id": "line-missed-said",
+      "about": "A line passed over, and said so",
+      "missed": true,
+      "truth": [
+        {
+          "name": "Escital-D",
+          "medicine": "demo:Escital-D:Escitalopram:tablet:10 mg",
+          "strength": "10",
+          "frequency": "0-0-1",
+          "duration": "2 weeks"
+        },
+        {
+          "name": "Pantovia",
+          "medicine": "demo:Pantovia:Pantoprazole:tablet:40 mg",
+          "strength": "40",
+          "frequency": "1-0-0",
+          "duration": "2 weeks"
+        }
+      ],
+      "read": [
+        {
+          "name": "Escital-D",
+          "strength": "10",
+          "form": "Tab",
+          "frequency": "0-0-1",
+          "duration": "x 2 weeks"
+        }
+      ]
+    }
+  ]
+}

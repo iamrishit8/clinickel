@@ -4,7 +4,7 @@
  */
 import type { DraftField, DraftMedicine, MedicineMatching, PaperDraft } from '@clinickel/contracts';
 import { NOTE_SECTIONS, type NoteSection } from '@clinickel/contracts';
-import { describeSalts, reviewKeys, todayInIndia } from '@clinickel/core';
+import { describeSalts, reviewKeys, todayInIndia, type OfferedOption } from '@clinickel/core';
 import { useI18n } from '@clinickel/i18n/react';
 import { Button, Checkbox, SelectField, TextField } from '@clinickel/ui';
 import { useRef, useState, type ReactNode } from 'react';
@@ -16,7 +16,6 @@ import {
   LINE_PARTS,
   openProblems,
   type MedicineItem,
-  type Option,
   type ReviewState,
   type TextItem,
 } from './reviewState.ts';
@@ -398,9 +397,9 @@ export function Medicine({
     );
   }
 
-  const labelled = ({ brand, salts, form }: Option) =>
+  const labelled = ({ brand, salts, form }: OfferedOption) =>
     [brand ?? describeSalts(salts), form && t.medicines.forms[form]].filter(Boolean).join(' · ');
-  const choose = (option: Option) => {
+  const choose = (option: OfferedOption) => {
     const options = [...item.options.filter((one) => one.value !== option.value), option];
     onItem({ ...item, options, chosen: option.value }, 'medicine');
     setSearching(false);

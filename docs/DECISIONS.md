@@ -601,3 +601,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Confirmation:** as for paper (D088): medicine, dose, frequency, duration and heard instructions are ticked. The server keeps no draft, so the request carries it; the rule for the four main parts does not depend on what the draft says.
 - **Not kept:** no table and no learning from these corrections; the audit log has the asking and the prescription before and after. Rejected: a ledger like `paper_reviews`, until the scorecard or learning needs it.
 - **Offline:** not queued. A list arriving later, away from the patient, is worse than typing two medicines.
+
+## D092 The scorecard scores what the doctor is offered, on invented sets until real ones exist (2027-01-02)
+
+- **Measured:** each medicine as the review screen fills it in (`core/paper/offered.ts`, now shared with the screen), after tidying, matching and learning. Rejected: scoring the reader's raw answer, which is not what reaches a prescription.
+- **"Passes unflagged"** (Phase 6 exit) means a wrong value that could be added without a tick. Every part of a medicine is ticked (D088), so a test holds this at nil. The stricter count, wrong and **shown as sure**, is published beside it and is not nil: a figure confidently misread, or a medicine to be stopped listed as prescribed, looks like any other. Neither is a missed line the reader does not mention.
+- **Recorded answers**, with mistakes written in, because there is no key and no real page. They test the app's handling, not the reader's accuracy, and the published page says so. Rejected: drawing synthetic pages in a handwriting font and calling the result accuracy.
+- **Over time:** `docs/accuracy/history.jsonl`, a line added when a set, reader or score changes, and `docs/ACCURACY.md` written from it. `pnpm check` fails while either is stale. Rejected: a database table and a screen; this is the makers' measure, not a clinic's.
+- **Real readers:** the same command with a Claude key, on the set's transcripts or a folder of photos kept outside the repository.
+- **Not measured:** speech to text (the bake-off, D090) and note text.

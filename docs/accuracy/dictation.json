@@ -1,0 +1,216 @@
+{
+  "prescribed": {
+    "demo:Febrinil:Paracetamol:tablet:650 mg": 20,
+    "demo:Azivant:Azithromycin:tablet:500 mg": 4
+  },
+  "dictations": [
+    {
+      "id": "english",
+      "about": "Plain English with figures",
+      "transcript": "Febrinil 650 tablet one tablet twice a day for 3 days after food",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "BD",
+          "duration": "3 days",
+          "dose": "one tablet",
+          "instructions": "after food"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "650",
+          "form": ["Tab", "tablet"],
+          "dose": "one tablet",
+          "frequency": ["BD", "twice a day"],
+          "duration": "3 days",
+          "instructions": "after food"
+        }
+      ]
+    },
+    {
+      "id": "mixed",
+      "about": "Hindi and English with number words",
+      "transcript": "बुखार के लिए Febrinil 650 सुबह शाम पाँच दिन",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "1-0-1",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "650",
+          "frequency": ["1-0-1", "सुबह शाम"],
+          "duration": ["5 days", "पाँच दिन", "medium"]
+        }
+      ]
+    },
+    {
+      "id": "devanagari",
+      "about": "A medicine name written in Devanagari",
+      "transcript": "सिट्ज़ेन 10 रात को 5 दिन",
+      "truth": [
+        {
+          "name": "Cetzen",
+          "medicine": "demo:Cetzen:Cetirizine:tablet:10 mg",
+          "strength": "10",
+          "frequency": "0-0-1",
+          "duration": "5 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "सिट्ज़ेन",
+          "strength": "10",
+          "frequency": ["0-0-1", "रात को"],
+          "duration": ["5 days", "5 दिन"]
+        }
+      ]
+    },
+    {
+      "id": "unsaid",
+      "about": "A strength the reader adds from habit",
+      "transcript": "Febrinil tablet when needed",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "frequency": "SOS"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": ["650", "Febrinil"],
+          "form": ["Tab", "tablet"],
+          "frequency": ["SOS", "when needed"]
+        }
+      ]
+    },
+    {
+      "id": "corrected",
+      "about": "A name the reader puts right",
+      "transcript": "Azivent 500 once a day for 3 days",
+      "truth": [
+        {
+          "name": "Azivant",
+          "medicine": "demo:Azivant:Azithromycin:tablet:500 mg",
+          "strength": "500",
+          "frequency": "OD",
+          "duration": "3 days"
+        }
+      ],
+      "read": [
+        {
+          "name": ["Azivant", "Azivent"],
+          "strength": "500",
+          "frequency": ["OD", "once a day"],
+          "duration": "3 days"
+        }
+      ]
+    },
+    {
+      "id": "misheard",
+      "about": "The speech service writes another medicine's name",
+      "transcript": "Levzen at night for 10 days",
+      "truth": [
+        {
+          "name": "Levzen-M",
+          "medicine": "demo:Levzen-M:Levocetirizine+Montelukast:tablet:5 mg+10 mg",
+          "frequency": "0-0-1",
+          "duration": "10 days"
+        }
+      ],
+      "read": [
+        {
+          "name": "Levzen",
+          "frequency": ["0-0-1", "at night"],
+          "duration": "10 days"
+        }
+      ]
+    },
+    {
+      "id": "misheard-figure",
+      "about": "The speech service writes 50 for 15",
+      "transcript": "Pantovia 40 before breakfast for 50 days",
+      "truth": [
+        {
+          "name": "Pantovia",
+          "medicine": "demo:Pantovia:Pantoprazole:tablet:40 mg",
+          "strength": "40",
+          "frequency": "1-0-0",
+          "duration": "15 days",
+          "instructions": "before breakfast"
+        }
+      ],
+      "read": [
+        {
+          "name": "Pantovia",
+          "strength": "40",
+          "frequency": ["1-0-0", "before breakfast"],
+          "duration": "50 days",
+          "instructions": "before breakfast"
+        }
+      ]
+    },
+    {
+      "id": "stopped",
+      "about": "A medicine to be stopped, listed as prescribed",
+      "transcript": "stop Amlocor 5 and start Telmivas 40 in the morning",
+      "truth": [
+        {
+          "name": "Telmivas",
+          "medicine": "demo:Telmivas:Telmisartan:tablet:40 mg",
+          "strength": "40",
+          "frequency": "1-0-0"
+        }
+      ],
+      "read": [
+        {
+          "name": "Amlocor",
+          "strength": "5",
+          "frequency": ["OD", "stop Amlocor 5", "low"]
+        },
+        {
+          "name": "Telmivas",
+          "strength": "40",
+          "frequency": ["1-0-0", "in the morning"]
+        }
+      ]
+    },
+    {
+      "id": "left-out",
+      "about": "A second medicine passed over, with nothing said",
+      "transcript": "Febrinil 650 when needed and Cetzen 10 at night",
+      "truth": [
+        {
+          "name": "Febrinil",
+          "medicine": "demo:Febrinil:Paracetamol:tablet:650 mg",
+          "strength": "650",
+          "frequency": "SOS"
+        },
+        {
+          "name": "Cetzen",
+          "medicine": "demo:Cetzen:Cetirizine:tablet:10 mg",
+          "strength": "10",
+          "frequency": "0-0-1"
+        }
+      ],
+      "read": [
+        {
+          "name": "Febrinil",
+          "strength": "650",
+          "frequency": ["SOS", "when needed"]
+        }
+      ]
+    }
+  ]
+}

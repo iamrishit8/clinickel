@@ -156,6 +156,10 @@ Rules in `core/encounters/ink.ts`, server in `apps/server/src/encounters` (`/api
 - `ink_entries` is append-only. A sheet is every stroke added for one patient record, doctor and date, less every one rubbed out.
 - A save sends only what was drawn and rubbed out since the device last heard from the hub. `/save-ink` alone takes a large body (`MAX_INK_BODY`).
 
+## Accuracy scorecard
+
+A developer tool, not part of the running product. Scoring rules in `core/accuracy`, over what `core/paper/offered.ts` fills into the review screen; test sets, history and the published page in `docs`; the runner in `apps/server/src/accuracy` (D092).
+
 ## Photos of paper
 
 Image rules in `core/paper` (plain pixels, no library), server in `apps/server/src/paper` (`/api/paper/list`, `/page`, `/keep`), screen `apps/web/src/patients/paper` (D084). Doctors only, with the visit note's permissions.
