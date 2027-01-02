@@ -42,6 +42,7 @@ describe('demo activity', () => {
       'demo-discounts:2027-01-02',
       'demo-payments',
       'demo-corrections',
+      'demo-cash:2027-01-02',
     ]);
     expect(await seedDemoActivity(test.database, saturday)).toEqual([]);
     const demo = await read();
@@ -71,6 +72,7 @@ describe('demo activity', () => {
       'demo-day:2027-01-03',
       'demo-bills:2027-01-03',
       'demo-discounts:2027-01-03',
+      'demo-cash:2027-01-03',
     ]);
     const after = await read();
     expect(after.signed).toHaveLength(before.signed.length);

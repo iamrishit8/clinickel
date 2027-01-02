@@ -23,6 +23,12 @@ import { eq } from 'drizzle-orm';
 import {
   addAdvanceUse,
   addBill,
+  refundsOn,
+  paymentsOn,
+  cashOpeningsOn,
+  cashCountsOn,
+  addCashOpening,
+  addCashCount,
   addDiscountDecision,
   addDiscountRequest,
   setDiscountLimitRow,
@@ -908,6 +914,60 @@ async function seedPayments(tx: TenantTx, context: SeedContext, now: Date) {
   }
 }
 
+/**
+ * The cash drawer: yesterday counted a little short, with the reason, and today opened with what
+ * was left. A day someone has already used is left alone.
+ */
+async function seedCash(tx: TenantTx, context: SeedContext, now: Date) {
+  const { clinicId, id } = context;
+  const [branch] = await listBranches(tx);
+  if (!branch) throw new Error('The demo clinic is not seeded');
+  const branchId = branch.id;
+  const membershipId = id(`staff:${DEMO_STAFF.findIndex(([, role]) => role === 'receptionist')}`);
+  const yesterday = dayFrom(now, -1);
+  const today = dayFrom(now, 0);
+
+  let left = (await cashCountsOn(tx, yesterday)).find((one) => one.branchId === branchId);
+  if (!left) {
+    // No payment of an earlier demo day was struck off, so all its cash counts.
+    const total = (rows: { method: string; amountPaise: number }[]) =>
+      rows.reduce((sum, one) => sum + (one.method === 'cash' ? one.amountPaise : 0), 0);
+    const receivedPaise = total(
+      (await paymentsOn(tx, yesterday)).filter((one) => one.branchId === branchId),
+    );
+    const returnedPaise = total(
+      (await refundsOn(tx, yesterday)).filter((one) => one.branchId === branchId),
+    );
+    const openingPaise = 200_000;
+    await addCashCount(tx, {
+      clinicId,
+      branchId,
+      membershipId,
+      date: yesterday,
+      openingPaise,
+      receivedPaise,
+      returnedPaise,
+      countedPaise: Math.max(openingPaise + receivedPaise - returnedPaise - 5_000, 0),
+      reason: 'Tea for the staff, paid from the drawer',
+      countedAt: new Date(now.getTime() - 24 * 60 * MINUTE),
+    });
+    left = (await cashCountsOn(tx, yesterday)).find((one) => one.branchId === branchId);
+  }
+
+  if (left && !(await cashOpeningsOn(tx, today)).some((one) => one.branchId === branchId)) {
+    await addCashOpening(tx, {
+      clinicId,
+      branchId,
+      membershipId,
+      date: today,
+      openingPaise: left.countedPaise,
+      carriedPaise: left.countedPaise,
+      reason: null,
+      recordedAt: new Date(now.getTime() - MINUTE),
+    });
+  }
+}
+
 export function demoActivitySeeds(now: Date): Seed[] {
   return [
     {
@@ -954,6 +1014,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-corrections',
       run: (tx, context) => seedCorrections(tx, context, now),
+    },
+    {
+      name: `demo-cash:${dayFrom(now, 0)}`,
+      run: (tx, context) => seedCash(tx, context, now),
     },
   ];
 }

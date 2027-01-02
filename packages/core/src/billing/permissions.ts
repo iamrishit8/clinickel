@@ -23,6 +23,9 @@ export const BILLING_PERMISSIONS = {
   strikePayments: { action: 'payment.strike', roles: ['owner', 'accountant'] },
   /** Where patients' money goes. */
   setUpiId: { action: 'upi.set', roles: ['owner'] },
+  readCash: { action: 'cash.read', roles: [...counter, 'accountant'] },
+  /** Whoever handles the drawer counts it. Every count is kept, so one cannot replace another unseen. */
+  countCash: { action: 'cash.count', roles: counter },
   setDiscountLimit: { action: 'discount.limit', roles: ['owner'] },
   readDiscounts: { action: 'discount.read', roles: counter },
   askDiscount: { action: 'discount.ask', roles: counter },

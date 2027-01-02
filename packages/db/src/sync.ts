@@ -44,6 +44,8 @@ import {
   advanceUses,
   creditNotes,
   refunds,
+  cashOpenings,
+  cashCounts,
   discountLimits,
   discountRequests,
   discountDecisions,
@@ -135,6 +137,8 @@ const TABLES: readonly SyncedTable[] = [
   { table: paymentChecks, key: ['id'], appendOnly: true },
   { table: creditNotes, key: ['id'], appendOnly: true },
   { table: refunds, key: ['id'], appendOnly: true },
+  { table: cashOpenings, key: ['id'], appendOnly: true },
+  { table: cashCounts, key: ['id'], appendOnly: true },
   { table: discountRequests, key: ['id'], appendOnly: true },
   { table: discountDecisions, key: ['id'], appendOnly: true },
 ];

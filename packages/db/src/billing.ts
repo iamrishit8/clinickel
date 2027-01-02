@@ -1,8 +1,10 @@
-import { and, asc, desc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, max, sql } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import {
   advanceUses,
   bills,
+  cashCounts,
+  cashOpenings,
   creditNotes,
   discountDecisions,
   discountLimits,
@@ -297,3 +299,81 @@ export const billsOfDiscountRequests = async (tx: TenantTx, requestIds: string[]
         .select({ requestId: bills.discountRequestId, number: bills.number })
         .from(bills)
         .where(inArray(bills.discountRequestId, requestIds));
+
+export type CashOpeningRow = typeof cashOpenings.$inferSelect;
+export type CashCountRow = typeof cashCounts.$inferSelect;
+
+export const addCashOpening = (tx: TenantTx, row: typeof cashOpenings.$inferInsert) =>
+  tx.insert(cashOpenings).values(row);
+
+export const addCashCount = (tx: TenantTx, row: typeof cashCounts.$inferInsert) =>
+  tx.insert(cashCounts).values(row);
+
+/** Latest first, so the first one found for a branch is the one that stands. */
+export const cashOpeningsOn = (tx: TenantTx, date: string) =>
+  tx
+    .select()
+    .from(cashOpenings)
+    .where(eq(cashOpenings.date, date))
+    .orderBy(desc(cashOpenings.recordedAt), desc(cashOpenings.id));
+
+/** Latest first, as above. */
+export const cashCountsOn = (tx: TenantTx, date: string) =>
+  tx
+    .select()
+    .from(cashCounts)
+    .where(eq(cashCounts.date, date))
+    .orderBy(desc(cashCounts.countedAt), desc(cashCounts.id));
+
+/** The standing count of each day before this one, latest day first. */
+export const standingCashCounts = (tx: TenantTx, branchId: string, before: string, limit: number) =>
+  tx
+    .selectDistinctOn([cashCounts.date])
+    .from(cashCounts)
+    .where(and(eq(cashCounts.branchId, branchId), lt(cashCounts.date, before)))
+    .orderBy(desc(cashCounts.date), desc(cashCounts.countedAt), desc(cashCounts.id))
+    .limit(limit);
+
+/** The latest opening of the latest day before this one. */
+export async function lastCashOpening(tx: TenantTx, branchId: string, before: string) {
+  const [found] = await tx
+    .select()
+    .from(cashOpenings)
+    .where(and(eq(cashOpenings.branchId, branchId), lt(cashOpenings.date, before)))
+    .orderBy(desc(cashOpenings.date), desc(cashOpenings.recordedAt), desc(cashOpenings.id))
+    .limit(1);
+  return found;
+}
+
+/**
+ * The branch's money on days before `before`: either all of it from a day on, or what was recorded
+ * after a moment.
+ */
+export async function moneyMoved(
+  tx: TenantTx,
+  branchId: string,
+  from: { date: string } | { after: Date },
+  before: string,
+) {
+  const paid = await tx
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.branchId, branchId),
+        'date' in from ? gte(payments.date, from.date) : gt(payments.receivedAt, from.after),
+        lt(payments.date, before),
+      ),
+    );
+  const returned = await tx
+    .select()
+    .from(refunds)
+    .where(
+      and(
+        eq(refunds.branchId, branchId),
+        'date' in from ? gte(refunds.date, from.date) : gt(refunds.refundedAt, from.after),
+        lt(refunds.date, before),
+      ),
+    );
+  return { payments: paid, refunds: returned };
+}

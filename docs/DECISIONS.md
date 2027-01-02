@@ -670,3 +670,13 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **What is approved** is stored with the request (items, prices, discount, reason). The desk issues the bill from the request alone, once, the same day; a changed price means asking again. Rejected: a code the owner reads out (can be passed around); the bill issuing itself on approval (the patient may have left).
 - **Two servers:** requests and answers are only added. A refusal beats an approval given on the other side. If both issued on one approval while apart, both bills are kept; cancel one.
 - Cancelling, striking off and refunds stay as they are (D098, D099): no phone approval.
+
+## D101 The cash drawer is matched by branch and day, and no count replaces another (2027-01-02)
+
+- **Expected** is the opening cash, plus cash payments that count, less cash given back, for the hub’s day. Added up on each read; no running balance.
+- **Opening** is entered each day. It is compared with what the last count left, plus cash recorded since; where a later day was opened and never counted, with that opening plus cash since. A difference (money banked or taken home overnight) needs a reason.
+- **Count** needs that day’s opening, and a reason for any difference. It stores what the ledgers said, so a later strike-off or late payment shows on the closed day. Money taken out during the day is a difference with its reason until 7.6 records expenses.
+- **Today only:** the drawer can be counted on its own day alone, as it holds the next day’s money afterwards. A missed day shows in the next opening.
+- **Who:** owner and receptionist record; accountant reads. One drawer per branch, not per person.
+- **Not a blind count:** the expected amount is on screen. Rejected for now: hiding it, which helps against careless counting but not against someone who can see the day’s bills.
+- **Two servers:** entries are only added; the latest by time stands, and all are kept.

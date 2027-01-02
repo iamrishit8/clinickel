@@ -394,3 +394,78 @@ export interface Dues extends Bills {
 }
 
 export type SaveServiceInput = z.infer<typeof saveServiceInput>;
+
+const cash = z.int().min(0).max(MAX_BILL_PAISE);
+
+export const cashOnInput = z.strictObject({ date: z.iso.date().optional() });
+
+/** The cash in the drawer at the start of today, before any of today's money. */
+export const openCashInput = z.strictObject({
+  branchId: z.uuid(),
+  openingPaise: cash,
+  /** Needed where it is not what the last count left. */
+  reason: reason.optional(),
+});
+
+/** The cash counted in the drawer today. */
+export const countCashInput = z.strictObject({
+  branchId: z.uuid(),
+  countedPaise: cash,
+  /** What the screen showed as expected, so that a difference is explained against that. */
+  expectedPaise: z.int(),
+  /** Needed where the count differs from it. */
+  reason: reason.optional(),
+});
+
+export interface CashOpening {
+  openingPaise: number;
+  /** What the last count left, where there was one. */
+  carriedPaise: number | null;
+  reason: string | null;
+  recordedBy: string | null;
+  recordedAt: string;
+}
+
+export interface CashCount {
+  id: string;
+  branchId: string;
+  date: string;
+  openingPaise: number;
+  receivedPaise: number;
+  returnedPaise: number;
+  expectedPaise: number;
+  countedPaise: number;
+  /** Counted less expected: below zero is cash short. */
+  differencePaise: number;
+  reason: string | null;
+  countedBy: string | null;
+  countedAt: string;
+}
+
+export interface CashDrawer {
+  branchId: string;
+  name: string;
+  opening: CashOpening | null;
+  /** What an opening recorded now should be. Null where the drawer was never counted. */
+  carriedPaise: number | null;
+  receivedPaise: number;
+  returnedPaise: number;
+  /** Null until the opening is recorded. */
+  expectedPaise: number | null;
+  /** That day's, latest first. The first one stands. */
+  counts: CashCount[];
+  /** Money or the opening changed after the standing count. */
+  changedSinceCount: boolean;
+}
+
+export interface CashDay {
+  today: string;
+  date: string;
+  /** One for each branch the person works at. */
+  drawers: CashDrawer[];
+  /** The standing count of each earlier day lately counted, latest first. */
+  earlier: CashCount[];
+}
+
+export type OpenCashInput = z.infer<typeof openCashInput>;
+export type CountCashInput = z.infer<typeof countCashInput>;

@@ -145,6 +145,9 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/billing/cancel': ownerOnly,
   'POST /api/billing/refund': ['owner', 'receptionist'],
   'POST /api/billing/strike': ['owner', 'accountant'],
+  'POST /api/billing/cash': ['owner', 'receptionist', 'accountant'],
+  'POST /api/billing/cash/open': ['owner', 'receptionist'],
+  'POST /api/billing/cash/count': ['owner', 'receptionist'],
   'POST /api/billing/discount-limit': ownerOnly,
   'POST /api/billing/discounts/ask': ['owner', 'receptionist'],
   'POST /api/billing/discounts/decide': ownerOnly,
@@ -653,6 +656,7 @@ describe('another clinic', () => {
       ['GET /api/billing/discounts/waiting'],
       ['POST /api/billing/day', {}],
       ['POST /api/billing/dues', {}],
+      ['POST /api/billing/cash', {}],
       ['POST /api/billing/patient', { patientId }],
       ['POST /api/medicines/search', { text: 'zubinol' }],
       ['POST /api/medicines/own', {}],
@@ -666,7 +670,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|billing\/(services|gstin|issue|upi|pay|cash\/|refund|strike|discount-limit|discounts\/(ask|decide|issue))|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe|dictation\/medicines/.test(
           route,
         ),
     );
@@ -757,6 +761,11 @@ describe('another clinic', () => {
         },
       ],
       ['POST /api/billing/payment-check', { paymentId: patientId, received: false }],
+      ['POST /api/billing/cash/open', { branchId, openingPaise: 100, reason: 'Changed' }],
+      [
+        'POST /api/billing/cash/count',
+        { branchId, countedPaise: 100, expectedPaise: 0, reason: 'Changed' },
+      ],
       ['POST /api/billing/discounts/decide', { requestId: patientId, approve: true }],
       ['POST /api/billing/discounts/issue', { requestId: patientId }],
       [

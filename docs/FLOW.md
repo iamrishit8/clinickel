@@ -104,6 +104,16 @@ flowchart LR
   F -->|typed wrongly| N[Owner or accountant strikes it off]
 ```
 
+```mermaid
+flowchart LR
+  A[Start of day: record opening cash] -->|differs from what was left| R[Say why]
+  A --> B[Cash payments and cash given back]
+  B --> C[Count the drawer]
+  C -->|matches| D[Day matched]
+  C -->|differs| E[Say why, then recorded]
+  D -->|entries change later| F[Shown on that day]
+```
+
 ## Build loop
 
 ```mermaid

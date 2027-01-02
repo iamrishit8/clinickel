@@ -316,6 +316,65 @@ export const refunds = pgTable(
   ],
 );
 
+/** The cash in a branch's drawer at the start of a day. Only ever added; the latest stands. */
+export const cashOpenings = pgTable(
+  'cash_openings',
+  {
+    ...tenantColumns(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    openingPaise: integer('opening_paise').notNull(),
+    /** What the last count left, where there was one. */
+    carriedPaise: integer('carried_paise'),
+    reason: text('reason'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('cash_openings_day').on(table.clinicId, table.date),
+    foreignKey({
+      name: 'cash_openings_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    check('cash_openings_amount', sql`${table.openingPaise} >= 0`),
+    check(
+      'cash_openings_reason',
+      sql`${table.carriedPaise} is null or ${table.openingPaise} = ${table.carriedPaise} or ${table.reason} is not null`,
+    ),
+  ],
+);
+
+/** The drawer counted, with what the ledgers said then. Only ever added; the latest stands. */
+export const cashCounts = pgTable(
+  'cash_counts',
+  {
+    ...tenantColumns(),
+    branchId: uuid('branch_id').notNull(),
+    membershipId: uuid('membership_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    openingPaise: integer('opening_paise').notNull(),
+    receivedPaise: integer('received_paise').notNull(),
+    returnedPaise: integer('returned_paise').notNull(),
+    countedPaise: integer('counted_paise').notNull(),
+    reason: text('reason'),
+    countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('cash_counts_day').on(table.clinicId, table.date),
+    foreignKey({
+      name: 'cash_counts_branch_fk',
+      columns: [table.clinicId, table.branchId],
+      foreignColumns: [branches.clinicId, branches.id],
+    }),
+    check('cash_counts_amount', sql`${table.countedPaise} >= 0`),
+    check(
+      'cash_counts_reason',
+      sql`${table.countedPaise} = ${table.openingPaise} + ${table.receivedPaise} - ${table.returnedPaise} or ${table.reason} is not null`,
+    ),
+  ],
+);
+
 /** The largest discount a role may give unasked, as a percent of the bill. */
 export const discountLimits = pgTable(
   'discount_limits',

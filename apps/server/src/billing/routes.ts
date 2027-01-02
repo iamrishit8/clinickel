@@ -4,6 +4,7 @@ import type { IssuingPoint } from '@clinickel/core';
 import type { Database } from '@clinickel/db';
 import { apiRoutes } from '../api.ts';
 import type { Auth } from '../auth/service.ts';
+import { countCash, openCash, readCash } from './cash.ts';
 import {
   cancelBill,
   checkPayment,
@@ -59,6 +60,9 @@ export function billingRoutes(
   write('/discounts/ask', askDiscount);
   write('/discounts/decide', decideDiscount);
   write('/discounts/issue', issueApprovedBill(point));
+  ask('/cash', readCash);
+  write('/cash/open', openCash);
+  write('/cash/count', countCash);
   read('/discounts', readDiscountRequests);
   poll('/discounts/waiting', readDiscountsWaiting);
   return routes;

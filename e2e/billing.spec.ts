@@ -63,6 +63,57 @@ const patient = {
 };
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
+/** A day with ₹500 of cash taken, and ₹2,000 left by the last count. */
+function cashDay({
+  opening,
+  counts,
+}: {
+  opening: number | null;
+  counts: { counted: number; reason: string | null }[];
+}) {
+  const expected = opening === null ? null : opening + 50_000;
+  return {
+    today,
+    date: today,
+    drawers: [
+      {
+        branchId,
+        name: 'Kothrud',
+        opening:
+          opening === null
+            ? null
+            : {
+                openingPaise: opening,
+                carriedPaise: 200_000,
+                reason: null,
+                recordedBy: 'Sunita Jadhav',
+                recordedAt: new Date().toISOString(),
+              },
+        carriedPaise: 200_000,
+        receivedPaise: 50_000,
+        returnedPaise: 0,
+        expectedPaise: expected,
+        counts: counts.map((one, index) => ({
+          id: `019b76da-a800-7000-8000-00000000009${String(counts.length - index)}`,
+          branchId,
+          date: today,
+          openingPaise: opening,
+          receivedPaise: 50_000,
+          returnedPaise: 0,
+          expectedPaise: expected,
+          countedPaise: one.counted,
+          differencePaise: one.counted - (expected ?? 0),
+          reason: one.reason,
+          countedBy: 'Sunita Jadhav',
+          countedAt: new Date().toISOString(),
+        })),
+        changedSinceCount: false,
+      },
+    ],
+    earlier: [],
+  };
+}
+
 /** Answers the reads, and keeps what is written. */
 async function hub(page: Page) {
   const state = {
@@ -73,6 +124,10 @@ async function hub(page: Page) {
     payments: [] as Record<string, unknown>[],
     held: 0,
     limit: 100,
+    cash: {
+      opening: null as number | null,
+      counts: [] as { counted: number; reason: string | null }[],
+    },
     discounts: [] as Record<string, unknown>[],
     /** The next issue is refused, as when a price has changed. */
     conflict: false,
@@ -139,6 +194,21 @@ async function hub(page: Page) {
       });
     }
     if (path === 'billing/upi/status') return route.fulfill({ json: { status: 'unpaid' } });
+    if (path === 'billing/cash') {
+      return route.fulfill({ json: cashDay(state.cash) });
+    }
+    if (path === 'billing/cash/open' || path === 'billing/cash/count') {
+      const body = request.postDataJSON() as Record<string, number | string>;
+      state.writes.push({ path, body, key: request.headers()['idempotency-key'] ?? '' });
+      if (path === 'billing/cash/open') state.cash.opening = Number(body['openingPaise']);
+      else {
+        state.cash.counts.unshift({
+          counted: Number(body['countedPaise']),
+          reason: typeof body['reason'] === 'string' ? body['reason'] : null,
+        });
+      }
+      return route.fulfill({ json: { result: { branchId } } });
+    }
     if (path === 'billing/discounts/waiting') {
       const count = (wanted: string) =>
         state.discounts.filter((one) => one['state'] === wanted).length;
@@ -694,4 +764,45 @@ test('the owner is told of a discount and approves it on a phone', async ({ page
   await page.getByRole('button', { name: 'Save discount limit' }).click();
   await expect.poll(() => state.writes.at(-1)?.path).toBe('billing/discount-limit');
   expect(state.writes.at(-1)?.body).toEqual({ role: 'receptionist', maxPercent: 15 });
+});
+
+test('the desk opens the drawer, counts it and says why it is short', async ({ page }, info) => {
+  test.slow();
+  await signInAs(page, ['receptionist']);
+  const state = await hub(page);
+  await page.goto('/#/billing');
+  await page.getByRole('tab', { name: 'Cash' }).click();
+  const drawer = page.getByRole('region', { name: 'Cash drawer' });
+  await expect(drawer.getByText('Needs the opening cash')).toBeVisible();
+
+  const opening = drawer.getByRole('form', { name: 'Opening cash' });
+  await expect(opening.getByText('The last count left ₹2,000.')).toBeVisible();
+  await opening.getByLabel('Opening cash (₹)').fill('1000');
+  // Less than was left: it needs a reason before it can be recorded.
+  await expect(opening.getByRole('button', { name: 'Record opening cash' })).toBeDisabled();
+  await opening.getByLabel('Why it differs').fill('Rest taken to the bank');
+  await opening.getByRole('button', { name: 'Record opening cash' }).click();
+  await expect(drawer.getByRole('status')).toHaveText('Opening cash recorded.');
+
+  const count = drawer.getByRole('form', { name: 'Count the drawer' });
+  await count.getByLabel('Cash counted (₹)').fill('1480');
+  await expect(count.getByText('Short by ₹20')).toBeVisible();
+  await count.getByLabel('Why it differs').fill('Tea for the staff');
+  await look(page, info, 'cash-count');
+
+  state.reachable = false;
+  await count.getByRole('button', { name: 'Record count' }).click();
+  await expect(count.getByRole('alert')).toContainText('nothing was recorded');
+  await expect(count.getByLabel('Cash counted (₹)')).toHaveValue('1480');
+  state.reachable = true;
+  await count.getByRole('button', { name: 'Record count' }).click();
+  await expect(drawer.getByRole('status')).toHaveText('Count recorded.');
+  await expect(drawer.getByText('Counted ₹1,480, expected ₹1,500 · Short by ₹20')).toBeVisible();
+  expect(state.writes.at(-1)?.body).toEqual({
+    branchId,
+    countedPaise: 148_000,
+    expectedPaise: 150_000,
+    reason: 'Tea for the staff',
+  });
+  await look(page, info, 'cash-counted');
 });

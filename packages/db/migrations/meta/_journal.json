@@ -470,6 +470,20 @@
       "when": 1798888858523,
       "tag": "0066_protect-discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798889737813,
+      "tag": "0067_cash-matching",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798889738648,
+      "tag": "0068_protect-cash",
+      "breakpoints": true
     }
   ]
 }

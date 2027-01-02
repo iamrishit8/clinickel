@@ -54,6 +54,7 @@ const DETAILS: Partial<Record<string, Permission>> = {
   payment: BILLING_PERMISSIONS.readBills,
   refund: BILLING_PERMISSIONS.readBills,
   upi_account: BILLING_PERMISSIONS.listServices,
+  cash_drawer: BILLING_PERMISSIONS.readCash,
   prescription: PRESCRIPTION_PERMISSIONS.readPrescriptions,
   prescription_template: PRESCRIPTION_PERMISSIONS.readPrescriptions,
 };
@@ -77,6 +78,7 @@ const NOT_ABOUT_PATIENTS = new Set([
   'medicine',
   'service',
   'tax_registration',
+  'cash_drawer',
   'waiting_screen',
   'delay_notice',
 ]);
