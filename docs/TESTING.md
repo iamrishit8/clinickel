@@ -7,7 +7,7 @@
 | `pnpm test:db`   | `*.db.test.ts`: anything that starts Postgres           |
 | `pnpm test:e2e`  | browser tests in `e2e/` (Playwright)                    |
 
-Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs `check` and the browser tests as two jobs; the runner runs both before pushing a phase. At a phase review, also run them from a clean clone on Linux (D020).
+Run `pnpm test:e2e:install` once, and again after upgrading Playwright. CI runs `check` and, in three parallel parts, the browser tests; the runner runs both before pushing a phase. At a phase review, also run them from a clean clone on Linux (D020).
 
 ## Unit and database
 
