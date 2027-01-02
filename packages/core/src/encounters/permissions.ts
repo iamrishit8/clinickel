@@ -9,6 +9,8 @@ const doctorOnly = (action: string): Permission => ({ action, roles: ['doctor'] 
 export const CLINICAL_PERMISSIONS = {
   readNotes: doctorOnly('clinical_note.read'),
   writeNotes: doctorOnly('clinical_note.write'),
+  /** Sending a recording to the speech service to be written out. */
+  dictate: doctorOnly('dictation.send'),
   /** Keeping what the reader answered. */
   recordReading: { action: 'paper_reading.record', roles: [], system: true },
 } satisfies Record<string, Permission>;

@@ -91,3 +91,5 @@ export {
   type PaperDraft,
   type ReadingFailure,
 } from '@clinickel/contracts';
+export * from './dictation/headings.ts';
+export * from './dictation/score.ts';

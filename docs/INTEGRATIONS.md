@@ -5,7 +5,7 @@ Every outside service has a simulator first. Each adapter records here: simulato
 | Service             | Built in phase | Simulator | Needs from owner                              |
 | ------------------- | -------------- | --------- | --------------------------------------------- |
 | AI reading (Claude) | 6.2            | in place  | API key                                       |
-| Speech              | 6              | pending   | provider key                                  |
+| Speech              | 6.6            | in place  | provider key                                  |
 | Payments            | 7              | pending   | gateway account, KYC                          |
 | SMS                 | 2.2            | in place  | provider account, DLT sender and template     |
 | WhatsApp            | 8              | pending   | business account, number, sender registration |
@@ -56,6 +56,15 @@ Not a service: WHO numbers bundled in the code, so they need no internet, accoun
 - **Simulator** (`demo.ts`): answers every photo with one invented reading, matching the page seeded for the demo clinic. Used only with demo data on and no key, and only for the demo clinic.
 - **Real** (`claude.ts`, `claude-opus-5-6`): used whenever `CLINICKEL_CLAUDE_API_KEY` is set. **Never yet called with a real key**; its tests use a stand-in client.
 - **To go live:** create a Claude Console account, agree the data terms (30-day retention for this model) and take advice on patient consent; set the key in the server's environment (`hub.env` on a hub, again after restoring one) and restart; then read real, consented pages and check them (6.7).
+
+## Speech (dictation)
+
+`Transcriber.transcribe({ audio, type })` in `packages/adapters/src/speech`: one clip of up to 30 seconds, answered with its words. The request carries only the sound (which may name the patient). `unreachable` (connection, 429, 5xx) is tried again by the device; `rejected` (wrong key, no credit) and `unusable` are shown.
+
+- **Simulator** (`demo.ts`): answers every clip with one invented Hindi and English note. Only with demo data on and no key, and only for the demo clinic.
+- **Sarvam** (`sarvam.ts`): used whenever `CLINICKEL_SARVAM_API_KEY` is set. **Never yet called with a real key**; written from its API reference (read 2027-01-02). Browser recordings are WebM or MP4, which it lists by name; not tried.
+- **Deepgram** (`deepgram.ts`): only a bake-off candidate (`CLINICKEL_DEEPGRAM_API_KEY`), asked with `mip_opt_out`. Also never called; whether its `multi` mode does well on Hindi is for the bake-off to show.
+- **To go live:** get both keys; record the sentences and run the bake-off (TESTING); record the result here and in DECISIONS (D090); read the chosen provider's data and retention terms (none found on Sarvam's API pages) and take advice on patient consent; set the key in `hub.env` and restart.
 
 ## Token printer
 

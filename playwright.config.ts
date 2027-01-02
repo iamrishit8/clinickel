@@ -47,6 +47,7 @@ export default defineConfig({
         CLINICKEL_SEED_DEMO: 'true',
         // Never the real reader, whatever this computer has set.
         CLINICKEL_CLAUDE_API_KEY: '',
+        CLINICKEL_SARVAM_API_KEY: '',
         // The journeys count tokens and bookings of their own, so the clinic starts with none.
         CLINICKEL_SEED_DEMO_ACTIVITY: 'false',
       },

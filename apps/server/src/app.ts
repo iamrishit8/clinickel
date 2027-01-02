@@ -1,9 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@clinickel/core';
-import type { DrugCatalogue, PageReader, Sms, SmsSimulator } from '@clinickel/adapters';
+import type {
+  DrugCatalogue,
+  PageReader,
+  Transcriber,
+  Sms,
+  SmsSimulator,
+} from '@clinickel/adapters';
 import type { Database } from '@clinickel/db';
 import { Hono } from 'hono';
-import { MAX_LOGO_URL_LENGTH, MAX_INK_BODY, MAX_PAGE_BODY } from '@clinickel/contracts';
+import {
+  MAX_CLIP_BODY,
+  MAX_LOGO_URL_LENGTH,
+  MAX_INK_BODY,
+  MAX_PAGE_BODY,
+} from '@clinickel/contracts';
 import { bodyLimit } from 'hono/body-limit';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
@@ -32,6 +43,7 @@ import { createPhoneProof } from './visit/phone.ts';
 import { siteRoutes, visitRoutes } from './visit/routes.ts';
 import { hubRoutes } from './sync/hub-routes.ts';
 import { readerFor } from './paper/reader.ts';
+import { dictationRoutes } from './dictation/routes.ts';
 import { paperRoutes } from './paper/routes.ts';
 import { referenceFor } from './prescribing/reference.ts';
 import { MAX_SYNC_BODY, syncRoutes } from './sync/routes.ts';
@@ -65,6 +77,8 @@ export interface AppOptions {
   drugs?: DrugCatalogue;
   /** The connected reader of photographed pages. Without one, photos are only kept. */
   pageReader?: PageReader;
+  /** The connected speech service. Without one, there is no dictation. */
+  transcriber?: Transcriber;
 }
 
 /** The staff app loads only its own files and talks only to the server that sent it. */
@@ -92,6 +106,7 @@ export function createApp({
   publicPages,
   drugs,
   pageReader,
+  transcriber,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
 
@@ -161,16 +176,19 @@ export function createApp({
   }
 
   if (api) {
-    // Every write is small but a letterhead, which carries its logo, handwriting and a photo.
+    // Every write is small but a letterhead, which carries its logo, handwriting, a photo and a
+    // recording.
     const small = bodyLimit({ maxSize: 16 * 1024 });
     const withLogo = bodyLimit({ maxSize: MAX_LOGO_URL_LENGTH + 4 * 1024 });
     const ofInk = bodyLimit({ maxSize: MAX_INK_BODY });
     const ofPage = bodyLimit({ maxSize: MAX_PAGE_BODY });
+    const ofClip = bodyLimit({ maxSize: MAX_CLIP_BODY });
     const ofSync = bodyLimit({ maxSize: MAX_SYNC_BODY });
     app.use('/api/*', (c, next) => {
       if (c.req.path === '/api/identity/set-letterhead') return withLogo(c, next);
       if (c.req.path === '/api/clinical/save-ink') return ofInk(c, next);
       if (c.req.path === '/api/paper/keep') return ofPage(c, next);
+      if (c.req.path === '/api/dictation/transcribe') return ofClip(c, next);
       return (c.req.path.startsWith('/api/sync/') ? ofSync : small)(c, next);
     });
     // Only the cloud is synced to.
@@ -183,6 +201,7 @@ export function createApp({
       '/api/paper',
       paperRoutes(api.database, api.auth, readerFor(pageReader), referenceFor(drugs)),
     );
+    app.route('/api/dictation', dictationRoutes(api.database, api.auth, transcriber));
     app.route('/api/vitals', vitalsRoutes(api.database, api.auth));
     app.route('/api/certificates', certificateRoutes(api.database, api.auth));
     app.route('/api/consent', consentRoutes(api.database, api.auth));

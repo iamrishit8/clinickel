@@ -39,6 +39,16 @@ Booking for a caller runs against the real hub in `e2e/booking.ts`, inside the p
 
 The hub's HTTPS listens on 3543. `connect.spec.ts` starts its own Chromium that trusts just the hub's key, with a fake camera, and reaches the hub by its network name. Nothing is installed in the computer's trust store. It does not show that Android, iOS or Windows accept the certificate.
 
+## Speech bake-off
+
+Run by hand with real keys; it costs money and is not part of `pnpm check`. Have several people, in a real clinic room, read the sentences in `docs/bakeoff/sentences.json` (invented) and save each recording (WAV, WebM, OGG or M4A, under 30 seconds) in one folder. Copy that file there as `samples.json`, setting each `file` and correcting `said` to what was really said: Hindi in Devanagari, English in Latin letters, numbers as digits. Then:
+
+```
+CLINICKEL_SARVAM_API_KEY=… CLINICKEL_DEEPGRAM_API_KEY=… node apps/server/src/dictation/bake.ts <folder>
+```
+
+A service that writes a Hindi word in Latin letters, or a number in words, is counted wrong; read its output before deciding on a close result. Use no real patient's details, and keep recordings out of the repository.
+
 ## Accessibility and visual
 
 - `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practice) on the gallery, its overlays and states, and the shell, in both themes and all four projects. Add each new screen or overlay there. Axe does not judge contrast inside charts or of focus rings; `tokens.test.ts` holds those pairs.

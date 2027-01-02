@@ -22,7 +22,7 @@ async function call<Result>(path: string, init: RequestInit): Promise<Result> {
     response = await fetch(path, {
       ...init,
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
     });
     body = await response.json();
   } catch {
@@ -38,9 +38,17 @@ export const get = <Result>(path: string) => call<Result>(path, {});
  * `key` is repeated when the same write is sent again, so that it is made only once. `staffId` is
  * who the write was made by: the hub refuses it if someone else is signed in by the time it arrives.
  */
-export const post = <Result>(path: string, body: unknown, key = newId(), staffId?: string) =>
+export const post = <Result>(
+  path: string,
+  body: unknown,
+  key = newId(),
+  staffId?: string,
+  /** For a request that takes longer than most to answer. */
+  waitMs = TIMEOUT_MS,
+) =>
   call<Result>(path, {
     method: 'POST',
+    signal: AbortSignal.timeout(waitMs),
     // Not `randomUUID`, which plain HTTP lacks.
     headers: {
       'content-type': 'application/json',

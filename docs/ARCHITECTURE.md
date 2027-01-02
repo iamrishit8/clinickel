@@ -178,6 +178,10 @@ Rules in `core/encounters/notes.ts`, server in `apps/server/src/encounters` (`/a
 - A note can be written on its date and the next. Signing and versions are 5.7.
 - **Offline:** every change is written to the device (`notes` in IndexedDB) before it is sent, and removed once the hub has it. With the hub out of reach it waits, survives reloads and sign-out, and goes when its writer is next signed in and connected. Saved text the device never loaded reads "Not loaded".
 
+## Dictation
+
+A doctor records on the visit note. The device cuts the recording into clips of 25 seconds, keeps each in IndexedDB (`device/clips.ts`) and sends it to `POST /api/dictation/transcribe`. The server authorises, records in the audit log that it is leaving, then calls the `Transcriber` adapter outside any transaction and answers the words; it keeps neither. The device drops the sound once it has the words. `splitDictation` (`core/dictation`) sorts them by spoken headings; the doctor edits, places each part and adds it to the note draft, which saves as any typing does. With the hub or the service out of reach, the clip waits and is tried again. Medicines are only words in the note (6.6b).
+
 ## Medicine catalogue
 
 Two sources searched as one (D074): the connected drug database (`packages/adapters/src/drugs`) and `medicines`, those a clinic added. Ranking is in `core/prescribing/search.ts`, the server in `apps/server/src/prescribing` (`/api/medicines/search`, `/own`, `/add`, `/remove`), screens in `apps/web/src/medicines` (on Consultations).

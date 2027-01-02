@@ -583,3 +583,11 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Medicines:** the choice made before for the same name, strength and form, if the name bears it out and the paper does not contradict it; with the strength not written, adults only, learnt from an adult.
 - **Shown:** pre-filled, marked as from an earlier correction, and ticked before it can be added, even where the reading was certain.
 - **Limits:** the doctor reviewing is taken to be the writer of the page. The rules have met no real handwriting (6.7).
+
+## D090 Dictation is written out in short clips, checked, then added to the note (2027-01-02)
+
+- **Provider:** Sarvam `saaras:v4` in `codemix` mode, **provisionally**: made for Indian languages, writes Hindi in Devanagari and English in Latin letters, takes key terms, billed in rupees (₹0.49 a minute plus GST, its price page, 2027-01-02). No key exists, so **no recording has been sent to any service and no accuracy is known**.
+- **Bake-off:** `server/dictation/bake.ts` scores Sarvam and Deepgram Nova-3 multilingual on the same recordings: word errors, key terms missed, and numbers never said (a wrong dose). Choose on medicine names and numbers first. Not compared: Google, OpenAI, ElevenLabs; each needs only an adapter.
+- **Clips of 25 seconds:** Sarvam takes at most 30 at once. A word at a cut may be lost; the doctor reads everything. Rejected: streaming, which has nothing to offer a weak connection.
+- **Nothing kept on the server:** the words are a draft on the device until the doctor adds them. So a sending is not idempotent: a lost answer is sent, and billed, again.
+- **Into the note only:** headings said aloud sort the words; where none was heard the doctor chooses. Medicines are not turned into prescription lines: that needs structured reading, matching and confirmation (6.6b).

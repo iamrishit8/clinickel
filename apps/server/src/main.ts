@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   claudeReaderWithKey,
+  createDemoTranscriber,
+  sarvamTranscriber,
   createDemoDrugCatalogue,
   createDemoPageReader,
   createSmsSimulator,
@@ -79,6 +81,12 @@ async function start(): Promise<void> {
       : undefined;
   const readers = readerFor(reader);
   await database.jobs.workReads((job) => readPageJob({ database, readers, logger }, job));
+  // With no key, only the demo clinic's recordings are "written out", by the simulator.
+  const transcriber = config.sarvamApiKey
+    ? sarvamTranscriber(config.sarvamApiKey)
+    : config.seedDemo
+      ? createDemoTranscriber()
+      : undefined;
   const webDir = config.webDir ?? WEB_DIR;
   const webBuilt = existsSync(join(webDir, 'index.html'));
   if (!webBuilt) logger.warn('web app not built, serving the API only');
@@ -92,6 +100,7 @@ async function start(): Promise<void> {
   const app = createApp({
     api: { database, auth: createAuth({ database, sms, logger }) },
     ...(reader && { pageReader: reader }),
+    ...(transcriber && { transcriber }),
     // Invented medicines go with invented people. No real medicine database is connected yet.
     ...(config.seedDemo && { drugs: createDemoDrugCatalogue() }),
     // Configuration refuses demo data in the cloud, so this shows invented people's codes only.

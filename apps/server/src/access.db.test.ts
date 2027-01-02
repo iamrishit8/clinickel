@@ -113,6 +113,8 @@ const ROUTES: Record<string, readonly StaffRole[]> = {
   'POST /api/paper/read': ['doctor'],
   'POST /api/paper/use': ['doctor'],
   'POST /api/paper/set-aside': ['doctor'],
+  'POST /api/dictation/state': ['doctor'],
+  'POST /api/dictation/transcribe': ['doctor'],
   'POST /api/vitals/read': ['doctor', 'receptionist'],
   'POST /api/vitals/record': ['doctor', 'receptionist'],
   'POST /api/vitals/strike': ['doctor', 'receptionist'],
@@ -587,6 +589,7 @@ describe('another clinic', () => {
       ['POST /api/clinical/summary', { patientId }],
       ['POST /api/clinical/notes', { patientId }],
       ['POST /api/clinical/ink', { patientId }],
+      ['POST /api/dictation/state', {}],
       ['POST /api/paper/list', { patientId }],
       ['POST /api/paper/page', { id: patientId }],
       ['POST /api/vitals/read', { patientId }],
@@ -606,7 +609,7 @@ describe('another clinic', () => {
     ];
     const listed = Object.keys(ROUTES).filter(
       (route) =>
-        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark/.test(
+        !/set-|add-|clinical\/add|clinical\/end|medicines\/add|medicines\/remove|save-note|save-ink|paper\/(keep|read|use)|vitals\/(record|strike)|prescriptions\/(save|sign)|templates\/|certificates\/issue|remove-|hubs\/add|update|rename|revoke|reset|register|merge|record|withdraw|viewed|cancel|check-in|priority|tell-|\/book|\/move|\/mark|transcribe/.test(
           route,
         ),
     );

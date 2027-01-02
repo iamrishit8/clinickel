@@ -5,9 +5,10 @@
  * them were shown with the hub out of reach.
  *
  * Records belong to one person with one set of roles, and go when that changes. Waiting entries, notes,
- * prescriptions and handwriting stay until they are sent or thrown away, and are sent only as the person who made them.
+ * prescriptions, handwriting and recordings stay until they are sent or thrown away, and are sent only as the person who made them.
  */
 import type {
+  ClipType,
   ErrorCode,
   Identity,
   InkStroke,
@@ -119,6 +120,27 @@ export type NoteDraft = Draft<NoteText>;
 export type PrescriptionDraft = Draft<Prescription>;
 export type InkDraft = Draft<InkStroke[]>;
 
+/**
+ * A recording of dictation, from when it is made until its words are in a note or thrown away. The
+ * sound goes as soon as the words are written out.
+ */
+export interface Clip {
+  seq: number;
+  clinicId: string;
+  staffId: string;
+  patientId: string;
+  /** When recording began: the order of the words. */
+  madeAt: number;
+  type: ClipType;
+  /** Base64, until written out. */
+  audio?: string | undefined;
+  text?: string | undefined;
+  /** The words are the simulator's, not what was said. */
+  demonstration?: boolean;
+  /** The service would not write it out. */
+  refused?: boolean;
+}
+
 export interface Kept {
   patientId: string;
   savedAt: number;
@@ -149,6 +171,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
     notes: Table<NoteDraft, string>;
     prescriptions: Table<PrescriptionDraft, string>;
     ink: Table<InkDraft, string>;
+    clips: EntityTable<Clip, 'seq'>;
     /** A doctor's templates and usual medicines, which name no patient. */
     habits: Table<{ staffId: string; habits: PrescribingHabits }, string>;
   };
@@ -162,6 +185,7 @@ export function createStore(name = 'clinickel', now: () => number = Date.now) {
   db.version(3).stores({ prescriptions: 'id' });
   db.version(4).stores({ habits: 'staffId' });
   db.version(5).stores({ ink: 'id' });
+  db.version(6).stores({ clips: '++seq, patientId' });
 
   const holds = async (owner: Owner) => (await db.meta.get('holder'))?.value === holderOf(owner);
 

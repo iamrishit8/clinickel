@@ -7,3 +7,7 @@ export * from './drugs/demo.ts';
 export * from './reader/reader.ts';
 export * from './reader/claude.ts';
 export * from './reader/demo.ts';
+export * from './speech/transcriber.ts';
+export * from './speech/sarvam.ts';
+export * from './speech/deepgram.ts';
+export * from './speech/demo.ts';

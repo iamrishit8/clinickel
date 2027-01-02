@@ -17,6 +17,7 @@ import { Button, TextArea } from '@clinickel/ui';
 import { notes } from '../device/notes.ts';
 import { useOutbox } from '../device/outbox.ts';
 import { device, type NoteDraft } from '../device/store.ts';
+import { Dictation } from './Dictation.tsx';
 import { NoteLines } from './NoteLines.tsx';
 import { useAnswer } from './useAnswer.ts';
 import { useDraft } from './useDraft.ts';
@@ -103,6 +104,14 @@ export function VisitNote({
               <Button onClick={refresh}>{words.noteLoadAgain}</Button>
             </div>
           )}
+          <Dictation
+            key={patient.id}
+            patientId={patient.id}
+            note={open.value}
+            onAdd={(next) => {
+              note.change(next);
+            }}
+          />
           {NOTE_SECTIONS.map((section) => (
             <TextArea
               key={section}

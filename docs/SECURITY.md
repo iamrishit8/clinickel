@@ -97,6 +97,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 | `consent.withdraw`     | yes   | yes    | yes          |            |     |            |        |
 | `clinical_note.read`   |       | yes    |              |            |     |            |        |
 | `clinical_note.write`  |       | yes    |              |            |     |            |        |
+| `dictation.send`       |       | yes    |              |            |     |            |        |
 | `paper_reading.record` |       |        |              |            |     |            | yes    |
 | `vitals.read`          |       | yes    | yes          |            |     |            |        |
 | `vitals.record`        |       | yes    | yes          |            |     |            |        |
@@ -134,6 +135,7 @@ Every write and patient-record view names one `Permission`; `ALL_PERMISSIONS` in
 - The medicine catalogue names no patient (D074): doctors and pharmacists keep it, the owner reads it. Searches are not logged; additions and removals are. The table refuses delete.
 - Vital signs (D079) are recorded and read by doctors and the desk, who measure them; each reading, strike and view is logged against the patient, and an owner who is neither sees only that it happened. The application cannot update or delete `vital_readings`. Nothing read is kept on the device; what is typed while the hub is away waits in the outbox, unencrypted like other entries.
 - Clinical notes are for doctors alone. An owner can give themselves the doctor role, with a registration number; that change is audited.
+- Dictation (D090) sends a recording of the doctor, which may name the patient, to an outside speech service. Each sending is logged against the patient; the server keeps neither the sound nor the words. The device keeps a recording until it is written out, and the words until they are added to the note or thrown away; these are kept like unsent drafts, shown only to the person who made them. Before a live clinic: agree the provider’s data terms and how long it keeps audio, and take advice on patient consent.
 - Acting on oneself needs a session and no role: setting a PIN, signing out. Only an owner can add an authenticator.
 - The screens offered to a role (`core/sections.ts`) are a convenience, never the protection.
 

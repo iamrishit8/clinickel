@@ -1,0 +1,32 @@
+[
+  {
+    "file": "fever.m4a",
+    "said": "Complaints: तीन दिन से बुखार और सूखी खांसी। Examination: throat थोड़ा लाल है, chest clear.",
+    "terms": ["बुखार", "throat", "chest clear"]
+  },
+  {
+    "file": "paracetamol.m4a",
+    "said": "Plan: Paracetamol 650 दिन में 3 बार खाने के बाद, 5 दिन तक।",
+    "terms": ["Paracetamol", "650", "3", "5"]
+  },
+  {
+    "file": "child.m4a",
+    "said": "Plan: Amoxicillin syrup 2.5 ml सुबह और रात को, 7 days.",
+    "terms": ["Amoxicillin", "2.5 ml", "7"]
+  },
+  {
+    "file": "sugar.m4a",
+    "said": "Diagnosis: type 2 diabetes. Plan: Metformin 500 रोज़ सुबह, fasting sugar 15 दिन बाद।",
+    "terms": ["diabetes", "Metformin", "500", "15"]
+  },
+  {
+    "file": "pressure.m4a",
+    "said": "Examination: BP 150 by 90. Plan: Amlodipine 5 जारी रखें, नमक कम खाएं।",
+    "terms": ["150", "90", "Amlodipine", "5"]
+  },
+  {
+    "file": "stomach.m4a",
+    "said": "Complaints: पेट में दर्द और दो बार उल्टी। Diagnosis: gastritis. Plan: Pantoprazole 40 खाली पेट।",
+    "terms": ["उल्टी", "gastritis", "Pantoprazole", "40"]
+  }
+]
