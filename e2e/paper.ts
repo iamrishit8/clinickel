@@ -99,6 +99,9 @@ export async function paper(page: Page, info: TestInfo) {
   // The medicine whose name could not be read is left out; the doubtful one is taken as written.
   await check.getByRole('button', { name: 'Leave out Medicine 3' }).click();
   await check.getByRole('combobox', { name: 'Medicine 2' }).selectOption('written');
+  // An abbreviation written out, which the next page is to remember.
+  const writtenOut = 'Upper respiratory tract infection';
+  await check.getByRole('textbox', { name: 'Diagnosis 1' }).fill(writtenOut);
   for (const tick of await check.getByRole('checkbox').all()) await tick.check();
   await expect(check).toContainText('Everything has been checked.');
   // A tick is for what was on screen: changing it asks again.
@@ -126,4 +129,23 @@ export async function paper(page: Page, info: TestInfo) {
   await expect(written).toContainText('Febrinil');
   await expect(written).toContainText('Cetzen 10');
   await look(page, info, 'paper-added');
+
+  // The next page with the same writing is filled from that, says so, and asks for a tick.
+  await choose();
+  await dialog.getByRole('button', { name: 'Keep this page' }).click();
+  await expect(saved).toHaveCount(2);
+  const next = saved.filter({ hasNotText: 'Added to the visit of' });
+  await next.getByRole('button', { name: /^Read the writing/ }).click();
+  await next.getByRole('button', { name: /^Check against the paper/ }).click({ timeout: 30_000 });
+  const diagnosis = check.getByRole('textbox', { name: 'Diagnosis 1' });
+  await expect(diagnosis).toHaveValue(writtenOut);
+  await expect(check).toContainText('Filled in from your earlier correction');
+  await expect(
+    check.getByRole('checkbox', { name: 'Checked against the paper: Diagnosis 1' }),
+  ).not.toBeChecked();
+  await diagnosis.scrollIntoViewIfNeeded();
+  await look(page, info, 'paper-learnt');
+  // By the keyboard: on a phone the notice of the kept photo lies over the button.
+  await page.keyboard.press('Escape');
+  await expect(check).toBeHidden();
 }

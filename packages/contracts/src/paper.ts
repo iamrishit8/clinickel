@@ -150,6 +150,8 @@ export const MATCH_DOUBTS = [
   'form_differs',
   'several',
   'unsure_reading',
+  /** Suggested because the doctor chose it before for this writing. */
+  'learnt',
 ] as const;
 export type MatchDoubt = (typeof MATCH_DOUBTS)[number];
 
@@ -177,6 +179,11 @@ export type PageReading =
       status: 'read';
       demonstration: boolean;
       draft: PaperDraft;
+      /**
+       * What to fill in instead of what was read, going by the asking doctor's earlier
+       * corrections, by the field's name in the review.
+       */
+      learnt: Record<string, string>;
       /** One for each medicine of the draft, in its order. */
       matches: MedicineMatching[];
       /** False: no medicine database is connected, and only the clinic's own list was searched. */

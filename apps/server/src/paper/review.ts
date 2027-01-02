@@ -7,6 +7,7 @@ import {
   addReadLines,
   addToNote,
   AppError,
+  applyLearnt,
   CLINICAL_PERMISSIONS as may,
   describeSalts,
   isAllowed,
@@ -28,6 +29,7 @@ import { notesOf, noteOf } from '../encounters/notes.ts';
 import { holdPatients } from '../patients/commands.ts';
 import { defineCommand, staffOf } from '../pipeline/command.ts';
 import { asWritten, logged, writtenFor } from '../prescribing/prescriptions.ts';
+import { learntBy } from './learning.ts';
 import { readingOf } from './reading.ts';
 
 /** The page, if nothing has been done with it yet. */
@@ -57,7 +59,8 @@ export const usePage = defineCommand({
     if (kept.status !== 'read') throw new AppError('conflict', 'That page has not been read.');
     const { review } = input;
     // The screen does not offer to save these; a request that has them is not to be trusted.
-    if (reviewProblem(kept.draft, review)) {
+    const filled = applyLearnt(kept.draft, await learntBy(tx, author));
+    if (reviewProblem(kept.draft, review, filled)) {
       throw new AppError('validation_failed', 'Not everything on the page has been checked.');
     }
     const date = todayInIndia(new Date());

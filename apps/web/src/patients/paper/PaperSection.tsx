@@ -134,7 +134,9 @@ function SavedPage({
   async function startChecking(read: Extract<PageReading, { status: 'read' }>) {
     if (!(await picture())) return;
     setNotAdded(undefined);
-    setReview((now) => now ?? startReview(read.draft, read.matches, check.followUpLine));
+    setReview(
+      (now) => now ?? startReview(read.draft, read.matches, check.followUpLine, read.learnt),
+    );
     setReviewing(true);
   }
 

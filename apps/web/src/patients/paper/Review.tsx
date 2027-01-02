@@ -81,7 +81,7 @@ export function Review({
   const fields = useRef<HTMLDivElement>(null);
 
   const problems = openProblems(draft, state);
-  const required = new Set(reviewKeys(draft, asReview(state)));
+  const required = new Set(reviewKeys(draft, asReview(state), Object.keys(state.learnt)));
   const ticked = new Set(state.confirmed);
 
   function labelOf(key: string): string {
@@ -140,6 +140,7 @@ export function Review({
         {read?.text && read.text !== now && (
           <span className="ck-user-text text-muted">{check.readAs(read.text)}</span>
         )}
+        {state.learnt[key] === now && <span className="text-warning">{check.learnt}</span>}
         {state.tried && problem && <span className="text-danger">{check.problems[problem]}</span>}
       </p>
     );

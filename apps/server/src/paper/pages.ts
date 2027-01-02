@@ -90,7 +90,12 @@ export const listPages = (readers: ReaderFor, referenceFor: ReferenceFor) =>
         if (kept.status === 'read') {
           matcher ??= await matcherFor(tx, actor, referenceFor, patient);
           const { databaseSearched } = matcher;
-          reading = { ...kept, matches: matcher.match(kept.draft), databaseSearched };
+          reading = {
+            ...kept,
+            matches: matcher.match(kept.draft),
+            learnt: matcher.fill(kept.draft),
+            databaseSearched,
+          };
         } else reading = kept;
         const done = reviews.get(page.id);
         pages.push({

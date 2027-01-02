@@ -277,6 +277,37 @@ const noteAndPrescription = async (patientId: string) => {
   return { note: notes.mine, prescription: written.mine };
 };
 
+describe("learning a doctor's corrections", () => {
+  it('fills the next page from them for that doctor, and has each filled field ticked', async () => {
+    const own = as('doctor');
+    const first = await readPage_();
+    const taught = reviewed(first.draft);
+    taught.note.diagnosis = ['Upper respiratory tract infection'];
+    await use(first.id, { ...taught, confirmed: reviewKeys(first.draft, taught) }, own);
+
+    const next = await readPage_();
+    const shown = async (actor: Actor) => {
+      const input = { patientId: next.patientId };
+      const reference = referenceFor(createDemoDrugCatalogue());
+      const listed = await query(test.database, listPages(readers, reference), { actor, input });
+      const reading = listed.pages[0]?.reading;
+      return reading?.status === 'read' ? reading.learnt : undefined;
+    };
+    await expect(shown(own)).resolves.toEqual({
+      'diagnosis.0': 'Upper respiratory tract infection',
+    });
+    await expect(shown(as('doctor'))).resolves.toEqual({});
+
+    const review = reviewed(next.draft);
+    review.note.diagnosis = ['Upper respiratory tract infection'];
+    // Read with certainty, and still to be compared: the paper does not say these words.
+    await expect(use(next.id, review, own)).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(
+      use(next.id, { ...review, confirmed: [...review.confirmed, 'diagnosis.0'] }, own),
+    ).resolves.toMatchObject({ alreadyThere: [] });
+  });
+});
+
 describe('taking a checked page into the visit', () => {
   it('writes under the note and after the prescription, once', async () => {
     const { patientId, id, draft } = await readPage_();

@@ -1,10 +1,11 @@
 /** Clinical summary entries, which can only be added and read, and visit notes. */
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { TenantTx } from './database.ts';
 import {
   clinicalEntries,
   inkEntries,
   paperPages,
+  patients,
   paperReadingRequests,
   paperReadings,
   paperReviews,
@@ -159,6 +160,29 @@ export async function insertPaperReview(tx: TenantTx, row: typeof paperReviews.$
 }
 
 /** The first thing done with each of these pages, by page: hub and cloud may each have acted. */
+/** A doctor's latest used pages, oldest first: what was read, and what they made of it. */
+export async function pastPageReviews(tx: TenantTx, membershipId: string, limit: number) {
+  const rows = await tx
+    .select({
+      date: paperReviews.date,
+      review: paperReviews.review,
+      draft: paperReadings.draft,
+      dateOfBirth: patients.dateOfBirth,
+    })
+    .from(paperReviews)
+    .innerJoin(paperPages, eq(paperPages.id, paperReviews.pageId))
+    .innerJoin(patients, eq(patients.id, paperPages.patientId))
+    .innerJoin(paperReadingRequests, eq(paperReadingRequests.pageId, paperPages.id))
+    .innerJoin(
+      paperReadings,
+      and(eq(paperReadings.requestId, paperReadingRequests.id), isNotNull(paperReadings.draft)),
+    )
+    .where(and(eq(paperReviews.membershipId, membershipId), eq(paperReviews.outcome, 'used')))
+    .orderBy(desc(paperReviews.createdAt), desc(paperReviews.id))
+    .limit(limit);
+  return rows.reverse();
+}
+
 export async function paperReviewsFor(tx: TenantTx, pageIds: string[]) {
   const rows = await tx
     .select()

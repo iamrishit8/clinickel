@@ -370,6 +370,7 @@ export const en = {
         checked: 'Checked against the paper',
         checkedNamed: (field: string) => `Checked against the paper: ${field}`,
         notRead: 'Nothing was read here',
+        learnt: 'Filled in from your earlier correction',
         readAs: (text: string) => `Read as: ${text}`,
         written: (text: string) => `Read as written: ${text}`,
         choose: 'Choose the medicine',
@@ -508,6 +509,7 @@ export const en = {
           form_differs: 'The form written is not one listed',
           several: 'More than one medicine fits',
           unsure_reading: 'The writing was not read with certainty',
+          learnt: 'Chosen by you before for this writing',
         },
       },
       medicine: {

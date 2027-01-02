@@ -574,3 +574,12 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Not taken:** vitals and the paper's date are shown only. Vitals need units and ranges that free text does not give.
 - **Wrong page:** it can be set aside, which is recorded in the same ledger and never undone.
 - **Kept for later:** `paper_reviews` holds what the doctor made of each field, for learning (6.5) and accuracy (6.7).
+
+## D089 Learning from a doctor's corrections is narrow, worked out each time, and always ticked (2027-01-02)
+
+- **Source:** the doctor's own used pages, latest winning. No table of rules: nothing new to sync, and putting the reading back unlearns. Rejected: a stored dictionary with its own screen (more to keep right; can be added if doctors ask).
+- **Words** (notes and instructions): carried only for what is written as an abbreviation (capitals, a stroke or stop, no vowel) and expands it letter for letter, or for one letter wrong inside a word of five or more with the same ends. Rejected: repeating any correction, which would turn "left" into "right" or "febrile" into "afebrile".
+- **Frequency and duration:** only where what was read means nothing to the app. **Dose:** never. **Figures:** no rule brings in one that was not read.
+- **Medicines:** the choice made before for the same name, strength and form, if the name bears it out and the paper does not contradict it; with the strength not written, adults only, learnt from an adult.
+- **Shown:** pre-filled, marked as from an earlier correction, and ticked before it can be added, even where the reading was certain.
+- **Limits:** the doctor reviewing is taken to be the writer of the page. The rules have met no real handwriting (6.7).

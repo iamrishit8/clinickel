@@ -21,12 +21,15 @@ const ALWAYS = ['medicine', 'dose', 'frequency', 'duration'] as const;
 export function reviewKeys(
   draft: PaperDraft,
   review: Pick<PageReview, 'note' | 'followUp' | 'medicines'>,
+  /** Fields filled from earlier corrections: the paper does not say it, so each is ticked. */
+  learnt: readonly string[] = [],
 ): string[] {
   const keys: string[] = [];
   for (const section of NOTE_SECTIONS) {
     draft[section].forEach((field, index) => {
       const kept = review.note[section][index] !== null;
-      if (kept && field.confidence !== 'high') keys.push(`${section}.${String(index)}`);
+      const key = `${section}.${String(index)}`;
+      if (kept && (field.confidence !== 'high' || learnt.includes(key))) keys.push(key);
     });
   }
   const { followUp } = draft;
@@ -45,7 +48,12 @@ export type ReviewProblem =
   /** The review is not of this draft. */
   'mismatch' | 'unconfirmed' | 'blank' | 'incomplete_line';
 
-export function reviewProblem(draft: PaperDraft, review: PageReview): ReviewProblem | undefined {
+export function reviewProblem(
+  draft: PaperDraft,
+  review: PageReview,
+  /** What `applyLearnt` offers the doctor. */
+  learnt: Record<string, string> = {},
+): ReviewProblem | undefined {
   const matches =
     NOTE_SECTIONS.every((section) => review.note[section].length === draft[section].length) &&
     review.medicines.length === draft.medicines.length &&
@@ -57,7 +65,15 @@ export function reviewProblem(draft: PaperDraft, review: PageReview): ReviewProb
     return 'incomplete_line';
   }
   const ticked = new Set(review.confirmed);
-  return reviewKeys(draft, review).every((key) => ticked.has(key)) ? undefined : 'unconfirmed';
+  const taken = NOTE_SECTIONS.flatMap((section) =>
+    review.note[section].flatMap((text, index) => {
+      const key = `${section}.${String(index)}`;
+      return text !== null && text === learnt[key] ? [key] : [];
+    }),
+  );
+  return reviewKeys(draft, review, taken).every((key) => ticked.has(key))
+    ? undefined
+    : 'unconfirmed';
 }
 
 /** The note with what was read written under it. Null where a section would not hold it. */

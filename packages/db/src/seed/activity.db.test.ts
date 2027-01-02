@@ -35,6 +35,7 @@ describe('demo activity', () => {
     expect(await seedDemoActivity(test.database, saturday)).toEqual([
       'demo-paper',
       'demo-paper-read',
+      'demo-paper-checked',
       'demo-history',
       'demo-day:2027-01-02',
     ]);

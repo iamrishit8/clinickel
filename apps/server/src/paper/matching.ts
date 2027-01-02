@@ -2,6 +2,7 @@
 import type { MedicineMatching, PaperDraft } from '@clinickel/contracts';
 import {
   ageOn,
+  applyLearnt,
   createNameIndex,
   matchMedicine,
   medicineKey,
@@ -15,10 +16,13 @@ import { staffOf } from '../pipeline/command.ts';
 import { own } from '../prescribing/medicines.ts';
 import type { ReferenceFor } from '../prescribing/reference.ts';
 import { pastPrescriptions } from '../prescribing/templates.ts';
+import { learntBy } from './learning.ts';
 
 export interface Matcher {
   databaseSearched: boolean;
   match(draft: PaperDraft): MedicineMatching[];
+  /** What to fill in instead of what was read. */
+  fill(draft: PaperDraft): Record<string, string>;
 }
 
 /** For the asking doctor, whose habits hint, and this patient. */
@@ -42,9 +46,11 @@ export async function matcherFor(
   const { dateOfBirth } = patient;
   const adult =
     dateOfBirth !== null && ageOn(dateOfBirth, todayInIndia(new Date())) >= USUAL_DOSE_AGE;
-  const context = { catalogues, prescribed, adult };
+  const learnt = await learntBy(tx, staffOf(actor).staffId);
+  const context = { catalogues, prescribed, adult, learnt: learnt.medicines };
   return {
     databaseSearched: reference !== null,
     match: (draft) => draft.medicines.map((line) => matchMedicine(line, context)),
+    fill: (draft) => applyLearnt(draft, learnt),
   };
 }

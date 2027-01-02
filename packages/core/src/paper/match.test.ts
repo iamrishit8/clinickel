@@ -1,6 +1,7 @@
 import type { DraftField, DraftMedicine, Medicine, MedicineForm } from '@clinickel/contracts';
 import { describe, expect, it } from 'vitest';
 import { medicineKey } from '../prescribing/medicine.ts';
+import { writtenKey } from './learning.ts';
 import { createNameIndex, matchMedicine } from './match.ts';
 
 let ids = 0;
@@ -168,5 +169,51 @@ describe('matching a medicine read from paper', () => {
       { catalogues: [catalogue], prescribed: new Map(), adult: true },
     );
     expect(found.doubts).toContain('unsure_reading');
+  });
+});
+
+describe("the doctor's earlier choice for the same writing", () => {
+  const line = (name: string, strength?: string): DraftMedicine => ({
+    name: field(name),
+    strength: strength === undefined ? null : field(strength),
+    form: null,
+    dose: null,
+    frequency: null,
+    duration: null,
+    instructions: null,
+  });
+  const chose = (
+    written: DraftMedicine,
+    chosen: Medicine,
+    { adult = true, then = true, now = written } = {},
+  ) =>
+    matchMedicine(now, {
+      catalogues: [catalogue],
+      prescribed: new Map(),
+      adult,
+      learnt: new Map([[writtenKey(written), { medicine: medicineKey(chosen), adult: then }]]),
+    });
+
+  it('is suggested for an abbreviation, and said to be from before', () => {
+    const { suggested, doubts } = chose(line('PCM', '650'), febrinil650);
+    expect(suggested?.medicine).toBe(febrinil650);
+    expect(doubts).toContain('learnt');
+    expect(doubts).not.toContain('not_found');
+  });
+
+  it('settles between strengths for an adult only', () => {
+    expect(chose(line('Febrinil'), febrinil500).suggested?.medicine).toBe(febrinil500);
+    expect(chose(line('Febrinil'), febrinil500, { adult: false }).suggested).toBeNull();
+    expect(chose(line('Febrinil'), febrinil500, { then: false }).suggested).toBeNull();
+  });
+
+  it('never goes against the paper', () => {
+    expect(chose(line('Febrinil', '650'), febrinil500).suggested?.medicine).toBe(febrinil650);
+    expect(chose(line('PCM', '650'), febrinil500).suggested).toBeNull();
+    // Another medicine in place of the one written out is a decision, not a reading.
+    expect(chose(line('Cetzen'), febrinil500).suggested?.medicine).toBe(cetzen);
+    expect(chose(line('Bruzen'), cetzen).suggested).toBeNull();
+    // Only the very same writing.
+    expect(chose(line('PCM'), febrinil650, { now: line('PCN') }).suggested).toBeNull();
   });
 });

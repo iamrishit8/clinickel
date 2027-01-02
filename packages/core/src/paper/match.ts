@@ -12,6 +12,7 @@ import type {
   MedicineMatching,
 } from '@clinickel/contracts';
 import { medicineKey } from '../prescribing/medicine.ts';
+import { isShortFor, writtenKey, type LearntMedicine } from './learning.ts';
 import { allowedErrors, distances } from '../prescribing/search.ts';
 
 const MAX_OTHERS = 5;
@@ -214,9 +215,66 @@ export interface MatchContext {
   prescribed: ReadonlyMap<string, number>;
   /** An adult of known age. Habit chooses nothing for anyone else. */
   adult: boolean;
+  /** What this doctor chose before for the same writing. */
+  learnt?: ReadonlyMap<string, LearntMedicine>;
 }
 
-export function matchMedicine(
+/**
+ * The doctor's earlier choice for this very writing, where the paper does not speak against it:
+ * never another brand for one written out, another strength or form, or, with the strength not
+ * written, anything for a child.
+ */
+function learntFor(line: DraftMedicine, context: MatchContext): Medicine | undefined {
+  const learnt = context.learnt?.get(writtenKey(line));
+  if (!learnt) return undefined;
+  const all = context.catalogues.flatMap((catalogue) => [...catalogue]);
+  const medicine = all
+    .flatMap(([, name]) => name.medicines)
+    .find((one) => medicineKey(one) === learnt.medicine);
+  if (!medicine) return undefined;
+
+  const parts = partsOfName(line.name.text, (key) =>
+    context.catalogues.some((catalogue) => catalogue.has(key)),
+  );
+  const written = joined(parts.name);
+  const salts = medicine.salts.map((salt) => salt.name);
+  const named = [medicine.brand, ...salts, salts.join(' ')].filter((name) => name !== null);
+  const exact = all.filter(([key]) => key === written).flatMap(([, name]) => name.medicines);
+  const bears = exact.length
+    ? exact.some((one) => medicineKey(one) === learnt.medicine)
+    : named.some((name) => resembles(written, joined(name)) || isShortFor(parts.name, name));
+  if (!bears) return undefined;
+
+  const formText = line.form?.text ?? '';
+  const forms = formText ? formsOf(formText) : parts.forms;
+  if (forms && !forms.includes(medicine.form)) return undefined;
+  const strength = line.strength ? line.strength.text : parts.strength;
+  if (line.strength && !amountsOf(strength).length) return undefined;
+  if (strength) return strengthFit(strength, medicine) === 'no' ? undefined : medicine;
+  const hasStrength = medicine.salts.some((salt) => salt.strength);
+  return !hasStrength || (context.adult && learnt.adult) ? medicine : undefined;
+}
+
+export function matchMedicine(line: DraftMedicine, context: MatchContext): MedicineMatching {
+  const matching = matchWritten(line, context);
+  const medicine = learntFor(line, context);
+  const { suggested, others, doubts, lookAlikes } = matching;
+  if (!medicine || (suggested && medicineKey(suggested.medicine) === medicineKey(medicine))) {
+    return matching;
+  }
+  const chosen = { medicine, times: context.prescribed.get(medicineKey(medicine)) ?? 0 };
+  const rest = [...(suggested ? [suggested] : []), ...others].filter(
+    (one) => medicineKey(one.medicine) !== medicineKey(medicine),
+  );
+  return {
+    suggested: chosen,
+    others: rest.slice(0, MAX_OTHERS),
+    doubts: [...doubts.filter((doubt) => doubt !== 'not_found'), 'learnt'],
+    lookAlikes,
+  };
+}
+
+function matchWritten(
   line: DraftMedicine,
   { catalogues, prescribed, adult }: MatchContext,
 ): MedicineMatching {

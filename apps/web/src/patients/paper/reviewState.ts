@@ -10,7 +10,14 @@ import type {
   PrescriptionLine,
 } from '@clinickel/contracts';
 import { NOTE_SECTIONS, type NoteSection } from '@clinickel/contracts';
-import { lineProblems, newId, readDuration, readFrequency, reviewKeys } from '@clinickel/core';
+import {
+  durationTyped,
+  lineProblems,
+  newId,
+  readDuration,
+  readFrequency,
+  reviewKeys,
+} from '@clinickel/core';
 
 export interface TextItem {
   keep: boolean;
@@ -39,20 +46,23 @@ export interface ReviewState {
   followUp: TextItem | null;
   medicines: MedicineItem[];
   confirmed: string[];
+  /** What was filled from earlier corrections when the review began, by field. */
+  learnt: Record<string, string>;
   /** An attempt to add was made: what is missing is pointed out. */
   tried: boolean;
 }
-
-/** "x 5 days" and "for 5 days" as the length alone. */
-const durationTyped = (read: string) => read.replace(/^(x|×|for)\s*/i, '');
 
 export function startReview(
   draft: PaperDraft,
   matches: MedicineMatching[],
   followUpLine: (text: string) => string,
+  learnt: Record<string, string>,
 ): ReviewState {
   const items = (section: NoteSection) =>
-    draft[section].map((field) => ({ keep: true, text: field.text }));
+    draft[section].map((field, index) => ({
+      keep: true,
+      text: learnt[`${section}.${String(index)}`] ?? field.text,
+    }));
   return {
     note: {
       complaints: items('complaints'),
@@ -73,18 +83,20 @@ export function startReview(
       if (medicine.name.text) {
         options.push({ value: 'written', brand: written, salts: [], form: null });
       }
+      const at = `medicines.${String(index)}`;
       return {
         id: newId(),
         keep: true,
         chosen: suggested?.medicine.id ?? '',
         options,
         dose: medicine.dose?.text ?? '',
-        frequency: medicine.frequency?.text ?? '',
-        duration: durationTyped(medicine.duration?.text ?? ''),
-        instructions: medicine.instructions?.text ?? '',
+        frequency: learnt[`${at}.frequency`] ?? medicine.frequency?.text ?? '',
+        duration: learnt[`${at}.duration`] ?? durationTyped(medicine.duration?.text ?? ''),
+        instructions: learnt[`${at}.instructions`] ?? medicine.instructions?.text ?? '',
       };
     }),
     confirmed: [],
+    learnt,
     tried: false,
   };
 }
@@ -144,7 +156,7 @@ export function openProblems(draft: PaperDraft, state: ReviewState): Map<string,
   });
   blank('followUp', state.followUp);
   const ticked = new Set(state.confirmed);
-  for (const key of reviewKeys(draft, review)) {
+  for (const key of reviewKeys(draft, review, Object.keys(state.learnt))) {
     if (!ticked.has(key) && !problems.has(key)) problems.set(key, 'unticked');
   }
   return problems;

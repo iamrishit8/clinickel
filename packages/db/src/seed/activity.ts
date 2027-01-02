@@ -20,6 +20,7 @@ import {
   insertInkEntry,
   insertPaperPage,
   insertPaperReading,
+  insertPaperReview,
   insertReadingRequest,
   saveNoteSection,
 } from '../clinical.ts';
@@ -420,6 +421,74 @@ async function seedReadPaper(tx: TenantTx, context: SeedContext, now: Date) {
   });
 }
 
+/**
+ * A page checked last week, on which the doctor wrote an abbreviation out. The page read above
+ * has the same one, so that what has been learnt from this shows there.
+ */
+async function seedCheckedPaper(tx: TenantTx, context: SeedContext, now: Date) {
+  const common = { clinicId: context.clinicId };
+  const patientId = patientOf(context, [0, 0]);
+  const membershipId = context.id('staff:0');
+  const date = dayFrom(now, -7);
+  const pageId = context.id('paper:2');
+  const requestId = context.id('paper-request:2');
+  const written = 'Upper respiratory tract infection';
+  await insertPaperPage(tx, {
+    ...common,
+    id: pageId,
+    patientId,
+    membershipId,
+    date,
+    image: DEMO_PAGE_IMAGE,
+    width: 600,
+    height: 800,
+    edges: 'found',
+    sharpness: 'sharp',
+    glare: 'none',
+  });
+  await insertReadingRequest(tx, { ...common, id: requestId, pageId, membershipId });
+  const [diagnosis] = DEMO_PAGE_DRAFT.diagnosis;
+  if (!diagnosis) throw new Error('The demo page has no diagnosis');
+  await insertPaperReading(tx, {
+    ...common,
+    requestId,
+    model: 'demonstration',
+    demonstration: true,
+    draft: {
+      date: null,
+      complaints: [],
+      examination: [],
+      diagnosis: [diagnosis],
+      plan: [],
+      vitals: [],
+      medicines: [],
+      followUp: null,
+      missed: false,
+    },
+  });
+  await saveNoteSection(tx, {
+    ...common,
+    patientId,
+    membershipId,
+    date,
+    section: 'diagnosis',
+    text: written,
+  });
+  await insertPaperReview(tx, {
+    ...common,
+    pageId,
+    membershipId,
+    date,
+    outcome: 'used',
+    review: {
+      note: { complaints: [], examination: [], diagnosis: [written], plan: [] },
+      followUp: null,
+      medicines: [],
+      confirmed: [],
+    },
+  });
+}
+
 /** Today's tokens: who, how far they have got, and how long ago they arrived. */
 const TODAY: readonly {
   who: Who;
@@ -560,6 +629,10 @@ export function demoActivitySeeds(now: Date): Seed[] {
     {
       name: 'demo-paper-read',
       run: (tx, context) => seedReadPaper(tx, context, now),
+    },
+    {
+      name: 'demo-paper-checked',
+      run: (tx, context) => seedCheckedPaper(tx, context, now),
     },
     {
       name: 'demo-history',

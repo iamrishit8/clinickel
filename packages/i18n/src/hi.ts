@@ -279,6 +279,7 @@ export const hi: Messages = {
         checked: 'काग़ज़ से मिलाया',
         checkedNamed: (field: string) => `काग़ज़ से मिलाया: ${field}`,
         notRead: 'यहाँ कुछ नहीं पढ़ा गया',
+        learnt: 'आपके पिछले सुधार से भरा गया',
         readAs: (text: string) => `पढ़ा गया: ${text}`,
         written: (text: string) => `जैसा लिखा पढ़ा गया: ${text}`,
         choose: 'दवा चुनें',
@@ -405,6 +406,7 @@ export const hi: Messages = {
           form_differs: 'लिखा हुआ रूप सूची में नहीं है',
           several: 'एक से ज़्यादा दवाएँ मेल खाती हैं',
           unsure_reading: 'लिखावट पक्के तौर पर पढ़ी नहीं गई',
+          learnt: 'इस लिखावट के लिए आपने पहले यही चुना था',
         },
       },
       medicine: {

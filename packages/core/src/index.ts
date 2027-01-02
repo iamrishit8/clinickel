@@ -74,6 +74,7 @@ export * from './visit/visit.ts';
 export * from './patients/edit.ts';
 export * from './paper/edges.ts';
 export * from './paper/image.ts';
+export * from './paper/learning.ts';
 export * from './paper/match.ts';
 export * from './paper/quality.ts';
 export * from './paper/reading.ts';
