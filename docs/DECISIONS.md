@@ -719,4 +719,3 @@ Each commit is pushed to `ci-queue`, where CI runs the full suite while the next
 - **Money:** payments that count, UPI not yet seen marked "not yet verified", and the balance due, as the screen has them when printed. A cancelled bill says so; its credit note prints separately for the whole bill. Money given back is not tied to a bill, so it is not printed.
 - **Language:** English, like other documents.
 - **Not done:** numbered receipts for payments, "original/duplicate" marking (prints are not counted), the patient's address (a tax invoice of ₹50,000 or more to an unregistered buyer needs it) and a print log. An accountant must check the wording.
-
